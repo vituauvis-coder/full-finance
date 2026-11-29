@@ -2,7 +2,36 @@ import { emptyExerciseDoc, exerciseTypeLabel, serializeExerciseDoc, type Exercis
 import { exerciseAppliesToDiscipline, exercisesForDiscipline } from './exerciseLinks';
 import type { EstudosStore, StudyDiscipline, StudyExercise, StudyProgram } from '../types';
 
-const STORAGE_KEY = 'meu-mundo:estudos:v1';
+/** Chave antiga (compartilhada entre contas no mesmo navegador). */
+const LEGACY_STORAGE_KEY = 'meu-mundo:estudos:v1';
+const STORAGE_KEY_PREFIX = 'meu-mundo:estudos:v1:';
+
+const DEFAULT_SEED_STUDY_IDS = new Set(['study_analytics', 'study_psicologia']);
+
+let estudosUserId: string | null = null;
+
+export function setEstudosStorageUserId(uid: string | null | undefined): void {
+    const next = String(uid ?? '').trim() || null;
+    if (next === estudosUserId) return;
+    estudosUserId = next;
+}
+
+function storageKeyForUser(uid: string): string {
+    return `${STORAGE_KEY_PREFIX}${uid}`;
+}
+
+function activeStorageKey(): string | null {
+    return estudosUserId ? storageKeyForUser(estudosUserId) : null;
+}
+
+export function emptyEstudosStore(): EstudosStore {
+    return { version: 1, studies: [], disciplines: [], exercises: [] };
+}
+
+function isDefaultEstudosSeed(store: EstudosStore): boolean {
+    if (store.studies.length !== 2) return false;
+    return store.studies.every((s) => DEFAULT_SEED_STUDY_IDS.has(s.id));
+}
 
 function nowIso() {
     return new Date().toISOString();
@@ -166,43 +195,73 @@ export function seedEstudosStore(): EstudosStore {
     });
 }
 
-export function readEstudosStore(): EstudosStore {
+function parseStoredEstudos(raw: string | null): EstudosStore | null {
+    if (!raw) return null;
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            const seeded = seedEstudosStore();
-            writeEstudosStore(seeded);
-            return seeded;
-        }
         const parsed = JSON.parse(raw) as EstudosStore;
         if (parsed?.version !== 1 || !Array.isArray(parsed.studies) || !Array.isArray(parsed.disciplines)) {
-            const seeded = seedEstudosStore();
-            writeEstudosStore(seeded);
-            return seeded;
+            return null;
         }
-        const normalized = normalizeEstudosStore({
+        return normalizeEstudosStore({
             version: 1,
             studies: parsed.studies,
             disciplines: parsed.disciplines,
             exercises: parsed.exercises ?? []
         });
-        const hadLegacy = parsed.disciplines.some((d) => d.kind === 'exercicio');
-        const missingExercises = !parsed.exercises?.length && normalized.exercises.length > 0;
-        if (hadLegacy || missingExercises || parsed.studies.some((s) => !s.exerciseIds)) {
+    } catch {
+        return null;
+    }
+}
+
+/** Migra dados personalizados da chave global antiga para a conta atual (uma vez). */
+function migrateLegacyStoreForUser(uid: string): EstudosStore | null {
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!legacyRaw) return null;
+    const legacy = parseStoredEstudos(legacyRaw);
+    try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        /* ignore */
+    }
+    if (!legacy || isDefaultEstudosSeed(legacy)) return null;
+    try {
+        localStorage.setItem(storageKeyForUser(uid), JSON.stringify(legacy));
+    } catch {
+        /* storage indisponível */
+    }
+    return legacy;
+}
+
+export function readEstudosStore(): EstudosStore {
+    const key = activeStorageKey();
+    if (!key) return emptyEstudosStore();
+
+    try {
+        let normalized = parseStoredEstudos(localStorage.getItem(key));
+        if (!normalized && estudosUserId) {
+            normalized = migrateLegacyStoreForUser(estudosUserId);
+        }
+        if (!normalized) return emptyEstudosStore();
+
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? (JSON.parse(raw) as EstudosStore) : null;
+        const hadLegacy = parsed?.disciplines?.some((d) => d.kind === 'exercicio');
+        const missingExercises = !parsed?.exercises?.length && normalized.exercises.length > 0;
+        if (hadLegacy || missingExercises || parsed?.studies?.some((s) => !s.exerciseIds)) {
             writeEstudosStore(normalized);
         }
         return normalized;
     } catch {
-        const seeded = seedEstudosStore();
-        writeEstudosStore(seeded);
-        return seeded;
+        return emptyEstudosStore();
     }
 }
 
 export function writeEstudosStore(store: EstudosStore): void {
+    const key = activeStorageKey();
+    if (!key) return;
     try {
         const normalized = normalizeEstudosStore(store);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        localStorage.setItem(key, JSON.stringify(normalized));
         window.dispatchEvent(new CustomEvent('meumundo-estudos-change'));
     } catch {
         /* storage indisponível */
