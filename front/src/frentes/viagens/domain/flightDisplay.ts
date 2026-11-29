@@ -122,3 +122,21 @@ export function ensureAfter(anchor: string | null, value: string | null): string
     }
     return formatFlightLocal(next);
 }
+
+/** Campo de escala na UI é em horas; persistência segue em minutos (como no app Mac). */
+export function layoverHoursFieldValue(minutes: number | null | undefined): string {
+    if (minutes == null || !Number.isFinite(minutes) || minutes <= 0) return '';
+    const h = minutes / 60;
+    if (Math.abs(h - Math.round(h)) < 1e-6) return String(Math.round(h));
+    const rounded = Math.round(h * 100) / 100;
+    return String(rounded);
+}
+
+export function layoverMinutesFromHoursField(raw: string): number | null {
+    const t = raw.trim().replace(',', '.');
+    if (!t) return null;
+    const h = Number(t);
+    if (!Number.isFinite(h) || h < 0) return null;
+    if (h === 0) return null;
+    return Math.round(h * 60);
+}

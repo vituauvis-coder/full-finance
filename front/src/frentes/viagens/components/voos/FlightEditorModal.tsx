@@ -15,7 +15,9 @@ import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import {
     ensureAfter,
     flightDurationLabel,
-    shiftKeepingDuration
+    shiftKeepingDuration,
+    layoverHoursFieldValue,
+    layoverMinutesFromHoursField
 } from '../../domain/flightDisplay';
 import { fetchEmissions, fetchMilesDashboard, fetchMilesPrograms, WALLET_CHANGED } from '../../api/miles';
 import type { ConversionRate, MilesProgram } from '../../pages/pontos/pontos-format';
@@ -81,17 +83,20 @@ function ConnectionList({
                         onChange={(place) => onChange(patchConnection(connections, c.id, { place }))}
                     />
                     <label className="voos-field voos-field--min">
-                        <span>Parada</span>
+                        <span>Espera</span>
                         <input
                             className="viagens-field"
                             type="number"
                             min={0}
-                            placeholder="min"
-                            value={c.layoverMinutes ?? ''}
+                            step="0.25"
+                            placeholder="h"
+                            inputMode="decimal"
+                            aria-label="Horas de espera na escala"
+                            value={layoverHoursFieldValue(c.layoverMinutes)}
                             onChange={(e) =>
                                 onChange(
                                     patchConnection(connections, c.id, {
-                                        layoverMinutes: numOrNull(e.target.value)
+                                        layoverMinutes: layoverMinutesFromHoursField(e.target.value)
                                     })
                                 )
                             }
