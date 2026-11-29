@@ -52,6 +52,10 @@
     --pt-accent: var(--viagens-accent, #0d9488);
 }
 
+.page-toolbar[data-toolbar-accent='estudos'] {
+    --pt-accent: var(--estudos-accent, #3b82f6);
+}
+
 .page-toolbar__clusters {
     display: flex;
     flex-wrap: wrap;

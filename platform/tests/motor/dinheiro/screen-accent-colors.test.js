@@ -43,6 +43,12 @@ test('buildScreenAccentCssProperties sets base and derived tokens', () => {
     assert.match(props['--expenses-accent-soft'], /^#[0-9a-f]{6}$/);
 });
 
+test('buildScreenAccentCssProperties exposes estudos tokens', () => {
+    const props = buildScreenAccentCssProperties({ estudos: '#6366f1' });
+    assert.equal(props['--estudos-accent'], '#6366f1');
+    assert.match(props['--estudos-accent-muted'], /^#[0-9a-f]{6}$/);
+});
+
 test('buildScreenAccentCssProperties uses legacy portal derivatives for coral expenses', () => {
     const props = buildScreenAccentCssProperties({ expenses: '#ff5a36' });
     assert.equal(props['--expenses-accent-strong'], '#e04a28');

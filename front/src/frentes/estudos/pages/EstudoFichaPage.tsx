@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { MaterialIcon } from '../../../components/icons/MaterialIcon';
 import { DisciplinaListItem } from '../components/DisciplinaListItem';
 import { ExercicioListItem } from '../components/ExercicioListItem';
+import { EstudosNameModal } from '../components/EstudosNameModal';
 import { NovoExercicioModal } from '../components/NovoExercicioModal';
 import { VincularExercicioModal } from '../components/VincularExercicioModal';
 import type { ExerciseType } from '../domain/exerciseDoc';
@@ -17,6 +18,7 @@ import {
 import { formatStudyDate, studyLevelLabel, studyStatusLabel } from '../domain/estudosLabels';
 import { useEstudosStore } from '../hooks/useEstudosStore';
 import type { StudyExercise } from '../types';
+import { EstudosPageShell } from '../components/EstudosPageShell';
 import '../../dashboard/styles/dashboard-tokens.css';
 import '../styles/estudos.css';
 
@@ -37,12 +39,12 @@ export function EstudoFichaPage() {
     const doneCount = disciplines.filter((d) => d.progress >= 100).length;
     const [tab, setTab] = useState<FichaTab>('disciplinas');
     const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
+    const [disciplineModalOpen, setDisciplineModalOpen] = useState(false);
     const [linkTarget, setLinkTarget] = useState<StudyExercise | null>(null);
 
-    const addDisciplina = () => {
-        const title = window.prompt('Nome da disciplina:');
-        if (!title?.trim()) return;
-        const created = appendDiscipline(study.id, { title: title.trim() });
+    const confirmNewDiscipline = (title: string) => {
+        setDisciplineModalOpen(false);
+        const created = appendDiscipline(study.id, { title });
         if (created) navigate(`/estudos/${study.id}/disciplinas/${created.id}`);
     };
 
@@ -67,7 +69,7 @@ export function EstudoFichaPage() {
     const emptyCourse = disciplines.length === 0 && exercises.length === 0;
 
     return (
-        <section id="estudos-page" className="page active estudos-page estudos-page--ficha">
+        <EstudosPageShell variant="ficha">
             <div className="estudos-page__inner estudos-page__inner--ficha">
                 <nav className="estudos-breadcrumb estudos-ficha-breadcrumb" aria-label="Trilha">
                     <Link to="/estudos">Estudos</Link>
@@ -140,7 +142,7 @@ export function EstudoFichaPage() {
                             <MaterialIcon name="menu_book" variant="app" />
                             <p>Nenhuma disciplina nem exercício ainda.</p>
                             <div className="estudos-ficha-empty__actions">
-                                <button type="button" className="estudos-btn-primary" onClick={addDisciplina}>
+                                <button type="button" className="estudos-btn-primary" onClick={() => setDisciplineModalOpen(true)}>
                                     Criar disciplina
                                 </button>
                                 <button type="button" className="estudos-btn-ghost" onClick={() => setExerciseModalOpen(true)}>
@@ -189,7 +191,7 @@ export function EstudoFichaPage() {
                             >
                                 <header className="estudos-ficha-tab-toolbar">
                                     <p className="estudos-ficha-tab-toolbar__lead">Caderno, materiais e andamento por matéria.</p>
-                                    <button type="button" className="estudos-btn-primary estudos-ficha-btn" onClick={addDisciplina}>
+                                    <button type="button" className="estudos-btn-primary estudos-ficha-btn" onClick={() => setDisciplineModalOpen(true)}>
                                         <MaterialIcon name="add" variant="app" />
                                         Nova disciplina
                                     </button>
@@ -198,7 +200,7 @@ export function EstudoFichaPage() {
                                     <div className="estudos-ficha-tab-empty">
                                         <MaterialIcon name="auto_stories" variant="app" />
                                         <p>Nenhuma disciplina ainda.</p>
-                                        <button type="button" className="estudos-btn-primary" onClick={addDisciplina}>
+                                        <button type="button" className="estudos-btn-primary" onClick={() => setDisciplineModalOpen(true)}>
                                             Adicionar primeira disciplina
                                         </button>
                                     </div>
@@ -255,6 +257,17 @@ export function EstudoFichaPage() {
                 )}
             </div>
 
+            <EstudosNameModal
+                open={disciplineModalOpen}
+                eyebrow="Nova disciplina"
+                title="Nome da disciplina"
+                fieldLabel="Disciplina"
+                placeholder="Ex.: Estatística, TCC"
+                submitLabel="Adicionar"
+                onClose={() => setDisciplineModalOpen(false)}
+                onSubmit={confirmNewDiscipline}
+            />
+
             <NovoExercicioModal
                 open={exerciseModalOpen}
                 disciplines={disciplines}
@@ -269,6 +282,6 @@ export function EstudoFichaPage() {
                 onClose={() => setLinkTarget(null)}
                 onSave={saveLinks}
             />
-        </section>
+        </EstudosPageShell>
     );
 }

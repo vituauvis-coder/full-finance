@@ -33,6 +33,7 @@ export type ScreenAccentKey =
     | 'debts'
     | 'viagens'
     | 'zeroBudget'
+    | 'estudos'
     | 'dashboard';
 
 export type ScreenAccentOverrides = Partial<Record<ScreenAccentKey, string>>;

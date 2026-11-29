@@ -1,0 +1,315 @@
+/* Estudos — stack home (paridade dashboard / cofrinhos) */
+
+#estudos-page.estudos-page--modern.estudos-page--home {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dash-stack-gap);
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    padding-bottom: 0;
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home > * {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home.movements-page--compact {
+    gap: calc(var(--dash-stack-gap) * 0.92);
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home .movements-treemap-hero {
+    display: grid;
+    grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+    gap: 0.7rem;
+    width: 100%;
+    align-items: stretch;
+}
+
+#estudos-page.estudos-page--modern .estudos-summary-metrics--stack.summary-cards,
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary.summary-cards {
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+    height: 100%;
+    gap: 0.45rem;
+    margin-bottom: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* KPIs empilhados — paridade Cofrinhos / Dívidas (ícone + texto em linha) */
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .movement-summary-card {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.62rem;
+    min-height: 0;
+    padding: 0.78rem 0.82rem;
+    border-radius: 12px;
+    border: 1px solid var(--estudos-canvas-border, var(--dash-surface-border));
+    box-shadow: none;
+    background: var(--estudos-canvas-panel, var(--dash-surface-bg));
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .movement-summary-card.card {
+    align-items: center;
+}
+
+#estudos-page .estudos-summary-metrics--stack .movement-summary-card .card-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-align: left;
+}
+
+#estudos-page .estudos-summary-metrics--stack .movement-summary-card .card-content h3 {
+    margin: 0;
+    font-size: 0.62rem;
+    line-height: 1.28;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--dash-text-tertiary);
+}
+
+#estudos-page .estudos-summary-metrics--stack .movement-summary-card .card-content p.movement-summary-card__value {
+    margin: 0.14rem 0 0;
+    font-size: 1.02rem;
+    line-height: 1.18;
+    font-weight: 700;
+    color: var(--dash-text-primary);
+}
+
+#estudos-page.movements-page--modern.movements-page--compact
+    .movements-treemap-hero__summary
+    .movement-summary-card__value {
+    font-size: 1.06rem;
+}
+
+#estudos-page .estudos-summary-metrics--stack .card-metric-hint {
+    display: block;
+    font-size: 0.6rem;
+    font-weight: 500;
+    margin-top: 0.12rem;
+    line-height: 1.22;
+    color: var(--dash-text-tertiary);
+}
+
+#estudos-page .estudos-summary-metrics--stack .movement-summary-card__footer {
+    margin-top: 0.02rem;
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .card-icon {
+    width: 2.45rem;
+    height: 2.45rem;
+    min-width: 2.45rem;
+    min-height: 2.45rem;
+    margin: 0;
+    flex-shrink: 0;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .card-icon.balance {
+    background: color-mix(in srgb, var(--estudos-accent, #3b82f6) 14%, var(--estudos-canvas-panel, var(--dash-surface-bg)));
+    color: var(--estudos-accent, #3b82f6);
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .card-icon.savings {
+    background: color-mix(in srgb, var(--dash-warning, #f59e0b) 14%, var(--estudos-canvas-panel, var(--dash-surface-bg)));
+    color: var(--dash-warning, #f59e0b);
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .card-icon.cofrinhos {
+    background: color-mix(in srgb, var(--cofrinhos-accent, #0ea5e9) 14%, var(--estudos-canvas-panel, var(--dash-surface-bg)));
+    color: var(--cofrinhos-accent, #0ea5e9);
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__summary .card-icon .app-icon {
+    font-size: 1.15rem;
+}
+
+#estudos-page.estudos-page--modern .movements-treemap-hero__map {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+}
+
+@media (max-width: 960px) {
+    #estudos-page.estudos-page--modern .movements-treemap-hero {
+        grid-template-columns: 1fr;
+        gap: var(--dash-stack-gap-tight);
+    }
+
+    #estudos-page.estudos-page--modern .movements-treemap-hero__summary.summary-cards {
+        flex-direction: row;
+        overflow-x: auto;
+        height: auto;
+        padding-bottom: 0.15rem;
+        scrollbar-width: thin;
+    }
+
+    #estudos-page.estudos-page--modern .movements-treemap-hero__summary .movement-summary-card {
+        flex: 0 0 min(14.5rem, 78vw);
+    }
+}
+
+.estudos-home-spotlight {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 12.5rem;
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.estudos-home-spotlight__empty {
+    text-align: center;
+    max-width: 26rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.estudos-home-spotlight__empty-icon {
+    font-size: 2.25rem;
+    color: var(--estudos-accent, #3b82f6);
+    opacity: 0.85;
+}
+
+.estudos-home-spotlight__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--dash-text-primary);
+}
+
+.estudos-home-spotlight__lead {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--dash-text-secondary);
+}
+
+.estudos-home-spotlight__hint {
+    margin: 0.5rem 0 0;
+    font-size: 0.82rem;
+    color: var(--dash-text-tertiary);
+}
+
+.estudos-home-spotlight__hint strong {
+    color: var(--dash-text-secondary);
+    font-weight: 650;
+}
+
+.estudos-home-spotlight__filled {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1.25rem, 4vw, 2.5rem);
+    width: 100%;
+}
+
+.estudos-home-spotlight__ring {
+    --ring-size: 7.5rem;
+    width: var(--ring-size);
+    height: var(--ring-size);
+    border-radius: 50%;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    background: conic-gradient(
+        var(--estudos-accent, #3b82f6) calc(var(--estudos-ring-pct, 0) * 1%),
+        color-mix(in srgb, var(--dash-text-primary) 8%, var(--dash-layer-inset)) 0
+    );
+    position: relative;
+}
+
+.estudos-home-spotlight__ring::after {
+    content: '';
+    position: absolute;
+    inset: 0.55rem;
+    border-radius: 50%;
+    background: var(--estudos-canvas-panel, var(--dash-layer-raised));
+}
+
+.estudos-home-spotlight__ring-value,
+.estudos-home-spotlight__ring-label {
+    position: relative;
+    z-index: 1;
+}
+
+.estudos-home-spotlight__ring-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--dash-text-primary);
+    line-height: 1.1;
+}
+
+.estudos-home-spotlight__ring-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--dash-text-secondary);
+}
+
+.estudos-home-spotlight__status-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 10rem;
+}
+
+.estudos-home-spotlight__status-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    color: var(--dash-text-secondary);
+}
+
+.estudos-home-spotlight__status-list strong {
+    color: var(--dash-text-primary);
+    font-weight: 700;
+}
+
+.estudos-home-catalog {
+    padding: var(--dash-surface-pad-y) 0 1.25rem;
+}
+
+.estudos-home-catalog__head {
+    margin-bottom: 0.85rem;
+}
+
+.estudos-home-catalog__head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--dash-text-primary);
+}
+
+.estudos-home-catalog__head p {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--dash-text-secondary);
+}
+
+@media (max-width: 768px) {
+    #estudos-page.estudos-page--modern.estudos-page--home .movements-treemap-hero {
+        grid-template-columns: 1fr;
+    }
+}

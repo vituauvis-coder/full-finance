@@ -1,0 +1,81 @@
+/**
+ * Estudos (home) — header e painéis integrados ao canvas (paridade cofrinhos/dívidas).
+ */
+
+#estudos-page.estudos-page--modern.estudos-page--home {
+    --estudos-canvas-shell: transparent;
+    --estudos-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --estudos-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
+    --estudos-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+}
+
+.page-content--dashboard-modern
+    > .app-header.app-header--estudos:has(+ #estudos-page.estudos-page--home) {
+    background: var(--estudos-canvas-shell);
+    border: none;
+    border-bottom: 1px solid var(--estudos-canvas-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* Material Symbols no header — paridade título (não herdar --dash-text-primary do chrome) */
+.page-content--dashboard-modern > .app-header.app-header--estudos .header-page-emoji .app-icon {
+    color: var(--estudos-accent-muted, var(--estudos-accent));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--estudos .header-page-title {
+    color: var(--estudos-accent-muted, var(--estudos-accent));
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home
+    .movements-treemap-hero__summary.movements-summary
+    .movement-summary-card {
+    background: var(--estudos-canvas-panel);
+    border-color: var(--estudos-canvas-border);
+    box-shadow: none;
+}
+
+.page-content--dashboard-modern
+    #estudos-page.estudos-page--modern.estudos-page--home
+    .movements-treemap-hero__summary
+    .card-icon.balance {
+    background: color-mix(in srgb, var(--estudos-accent) 14%, var(--estudos-canvas-panel));
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home .treemap-container.estudos-home-spotlight,
+#estudos-page.estudos-page--modern.estudos-page--home .estudos-card {
+    background: var(--estudos-canvas-panel);
+    border-color: var(--estudos-canvas-border);
+    box-shadow: none;
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home .estudos-card:hover {
+    border-color: color-mix(in srgb, var(--estudos-accent) 35%, var(--estudos-canvas-border));
+}
+
+#estudos-page.estudos-page--modern.estudos-page--home .estudos-home-catalog {
+    background: var(--estudos-canvas-shell);
+    border-top: 1px solid var(--estudos-canvas-border);
+}
+
+.page-content--dashboard-modern .app-header--estudos #estudos-header-actions {
+    display: flex;
+}
+
+.app-header--estudos .header-page-actions .btn-primary.header-action-btn {
+    background-color: var(--estudos-accent);
+    border-color: var(--estudos-accent);
+    color: #fff;
+}
+
+.app-header--estudos .header-page-actions .btn-primary.header-action-btn:hover {
+    background-color: color-mix(in srgb, var(--estudos-accent) 88%, #000);
+    border-color: color-mix(in srgb, var(--estudos-accent) 88%, #000);
+    color: #fff;
+}
+
+[data-theme='dark'] .app-header--estudos .header-page-actions .btn-primary.header-action-btn {
+    background-color: var(--estudos-accent);
+    border-color: var(--estudos-accent);
+    color: #fff;
+}

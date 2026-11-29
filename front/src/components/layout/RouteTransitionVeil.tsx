@@ -105,10 +105,11 @@ function veilForPath(pathname: string, search: string): VeilRoute | null {
         };
     }
 
-    if (path === '/estudos' || path.startsWith('/estudos/')) {
+    if (path === '/estudos' || path === '/estudos/') {
         return {
             sectionId: 'estudos-page',
-            sectionClass: 'page active estudos-page',
+            sectionClass:
+                'page active estudos-page estudos-page--modern estudos-page--home movements-page--modern movements-page--compact',
             layout: <EstudosHomeSkeletonLayout />
         };
     }

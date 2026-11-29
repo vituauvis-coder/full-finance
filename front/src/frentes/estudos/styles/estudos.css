@@ -1,46 +1,32 @@
+@import './estudos-canvas.css';
+@import './estudos-page-spacing.css';
+
 #estudos-page.estudos-page,
 .page-content:has(#estudos-page) {
-    --estudos-accent: #3b82f6;
-    --estudos-accent-soft: rgba(59, 130, 246, 0.16);
     --estudos-card-bg: var(--dash-layer-raised, #1c1c1e);
     --estudos-text: var(--dash-text-primary, #f5f5f7);
     --estudos-muted: var(--dash-text-secondary, #a1a1a6);
 }
 
-/* Home + ficha: mesma coluna flexível do portal (sem faixa preta atrás do conteúdo) */
-.page-content.page-content--dashboard-modern:has(#estudos-page:not(.estudos-page--workspace)) {
+/* Ficha: coluna flexível abaixo do header padrão do app */
+.page-content.page-content--dashboard-modern:has(#estudos-page.estudos-page--ficha) {
     display: flex;
     flex-direction: column;
     min-height: 0;
     flex: 1 1 auto;
-    padding: 0.5rem clamp(1rem, 3vw, 2.25rem) 1.25rem;
-    overflow-x: hidden;
-    overflow-y: auto;
-    background: transparent;
 }
 
-.page-content.page-content--dashboard-modern:has(#estudos-page:not(.estudos-page--workspace)) > .app-header {
-    display: none;
-}
-
-.page-content.page-content--dashboard-modern:has(#estudos-page:not(.estudos-page--workspace)) .screen-swap {
-    flex: 1 1 auto;
-    min-height: 0 !important;
-    display: flex;
-    flex-direction: column;
-}
-
-.page-content.page-content--dashboard-modern:has(#estudos-page:not(.estudos-page--workspace)) .screen-swap__stage {
+.page-content.page-content--dashboard-modern:has(#estudos-page.estudos-page--ficha) .screen-swap,
+.page-content.page-content--dashboard-modern:has(#estudos-page.estudos-page--ficha) .screen-swap__stage {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
 }
 
-#estudos-page.estudos-page:not(.estudos-page--workspace) {
+#estudos-page.estudos-page--ficha {
     flex: 1 1 auto;
     width: 100%;
-    min-height: min(calc(100dvh - 4.25rem), 100%);
     display: flex;
     flex-direction: column;
     background: transparent;
@@ -58,25 +44,12 @@
     box-sizing: border-box;
 }
 
-.estudos-page__inner--home,
 .estudos-page__inner--ficha {
     flex: 1 1 auto;
     min-height: 0;
 }
 
-.estudos-home-body {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    min-height: 12rem;
-}
-
-.estudos-page--home .estudos-hero {
-    flex-shrink: 0;
-}
-
 .estudos-page--home .estudos-card-grid {
-    flex: 1 1 auto;
     align-content: start;
 }
 

@@ -28,6 +28,11 @@
     --viagens-accent-strong: #0f766e;
     --viagens-accent-muted: #2dd4bf;
     --viagens-accent-soft: #ccfbf1;
+    /* Estudos — azul (cursos, progresso; paridade botões/header) */
+    --estudos-accent: #3b82f6;
+    --estudos-accent-strong: #2563eb;
+    --estudos-accent-muted: #60a5fa;
+    --estudos-accent-soft: #93c5fd;
     --bg-color: #fafafa;
     /* Fundo app: branco levemente térmico */
     --bg-light: #ffffff;

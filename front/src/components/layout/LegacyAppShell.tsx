@@ -10,6 +10,7 @@ import { CofrinhosHeaderSlotProvider } from '../../frentes/dinheiro/context/Cofr
 import { DebtsHeaderSlotProvider } from '../../frentes/dinheiro/context/DebtsHeaderSlotContext';
 import { WalletHeaderSlotProvider } from '../../frentes/dinheiro/context/WalletHeaderSlotContext';
 import { ViagensHeaderSlotProvider } from '../../frentes/viagens/context/ViagensHeaderSlotContext';
+import { EstudosHeaderSlotProvider } from '../../frentes/estudos/context/EstudosHeaderSlotContext';
 import { ViagensShellVeilProvider } from '../../frentes/viagens/context/ViagensShellVeilContext';
 import { DashboardCategoryDrawer } from '../finance/DashboardCategoryDrawer';
 import { AppAmbientBackground } from './AppAmbientBackground';
@@ -80,6 +81,7 @@ export function LegacyAppShell() {
                 <WalletHeaderSlotProvider>
                 <ViagensShellVeilProvider>
                 <ViagensHeaderSlotProvider>
+                <EstudosHeaderSlotProvider>
                     <UiChipsHydrator />
                     <div id="app" className="app-container">
                         <motionMain id="main-content" className="main-content">
@@ -102,6 +104,7 @@ export function LegacyAppShell() {
                             <DashboardCategoryDrawer />
                         </motionMain>
                     </div>
+                </EstudosHeaderSlotProvider>
                 </ViagensHeaderSlotProvider>
                 </ViagensShellVeilProvider>
                 </WalletHeaderSlotProvider>

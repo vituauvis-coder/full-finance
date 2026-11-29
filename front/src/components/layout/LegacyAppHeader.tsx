@@ -16,6 +16,7 @@ import { ZeroBudgetHeaderActions } from '../../frentes/dinheiro/components/ZeroB
 import { CofrinhosHeaderActions } from '../../frentes/dinheiro/components/cofrinhos/CofrinhosHeaderActions';
 import { DebtsHeaderActions } from '../../frentes/dinheiro/components/debts/DebtsHeaderActions';
 import { WalletHeaderActions } from '../../frentes/dinheiro/components/WalletHeaderActions';
+import { EstudosHeaderActions } from '../../frentes/estudos/components/EstudosHeaderActions';
 
 export function LegacyAppHeader() {
     const { pathname } = useLocation();
@@ -77,6 +78,7 @@ export function LegacyAppHeader() {
                             <WalletHeaderActions hidden={pageId !== 'wallet'} />
                             <CofrinhosHeaderActions hidden={pageId !== 'cofrinhos'} />
                             <DebtsHeaderActions hidden={pageId !== 'debts'} />
+                            <EstudosHeaderActions hidden={pageId !== 'estudos'} />
                         </>
                     )}
                     {shellVeil ? <HeaderNotificationsSkeleton /> : <HeaderNotifications />}

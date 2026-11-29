@@ -8,6 +8,7 @@ export const SCREEN_ACCENT_KEYS = [
     'debts',
     'viagens',
     'zeroBudget',
+    'estudos',
     'dashboard'
 ];
 
@@ -20,6 +21,7 @@ export const DEFAULT_SCREEN_ACCENTS = {
     debts: '#9f1239',
     viagens: '#0d9488',
     zeroBudget: '#c9a227',
+    estudos: '#3b82f6',
     dashboard: '#3b82f6'
 };
 
@@ -41,6 +43,7 @@ const LEGACY_VARIANT_OVERRIDES = {
     '#dc2626': { strong: '#b91c1c', soft: '#fecaca' },
     '#16a34a': { strong: '#15803d', soft: '#bbf7d0' },
     '#2563eb': { muted: '#60a5fa' },
+    '#3b82f6': { strong: '#2563eb', soft: '#93c5fd', muted: '#60a5fa' },
     '#7c3aed': { strong: '#6d28d9', soft: '#c4b5fd', muted: '#a78bfa' },
     '#9f1239': { strong: '#881337', soft: '#ffe4e6', muted: '#be185d' },
     '#0d9488': { strong: '#0f766e', soft: '#ccfbf1', muted: '#2dd4bf' },
@@ -55,6 +58,7 @@ export const SCREEN_ACCENT_LABELS = {
     debts: 'Dívidas',
     viagens: 'Viagens',
     zeroBudget: 'Planejamento',
+    estudos: 'Estudos',
     dashboard: 'Painel'
 };
 
@@ -156,6 +160,13 @@ export const SCREEN_ACCENT_QUICK_PICKS = {
         { hex: '#fbbf24', label: 'Âmbar' },
         { hex: '#d97706', label: 'Cobre' },
         { hex: '#ca8a04', label: 'Mostarda' }
+    ],
+    estudos: [
+        { hex: '#3b82f6', label: 'Azul estudos (padrão)' },
+        { hex: '#2563eb', label: 'Royal' },
+        { hex: '#6366f1', label: 'Índigo' },
+        { hex: '#0ea5e9', label: 'Céu' },
+        { hex: '#7c3aed', label: 'Violeta' }
     ],
     dashboard: [
         { hex: '#3b82f6', label: 'Azul painel (padrão)' },
@@ -295,6 +306,12 @@ export function buildScreenAccentCssProperties(resolvedPrefs) {
     const zb = variantSet(prefs.zeroBudget);
     out['--zb-accent'] = zb.accent;
     out['--zb-accent-muted'] = zb.muted;
+
+    const estudos = variantSet(prefs.estudos);
+    out['--estudos-accent'] = estudos.accent;
+    out['--estudos-accent-strong'] = estudos.strong;
+    out['--estudos-accent-soft'] = estudos.soft;
+    out['--estudos-accent-muted'] = estudos.muted;
 
     out['--dashboard-accent'] = normalizeHexColor(prefs.dashboard) || DEFAULT_SCREEN_ACCENTS.dashboard;
 

@@ -82,6 +82,12 @@
     border: 1px solid var(--border-color);
 }
 
+[data-theme="dark"] .app-header.app-header--estudos {
+    background: var(--bg-light);
+    box-shadow: none;
+    border: 1px solid var(--border-color);
+}
+
 [data-theme="dark"] .app-header--expenses .header-page-title {
     color: var(--expenses-accent);
 }
@@ -104,6 +110,14 @@
 
 [data-theme="dark"] .app-header--debts .header-page-title {
     color: var(--debts-accent);
+}
+
+[data-theme="dark"] .app-header--estudos .header-page-title {
+    color: var(--estudos-accent-muted, var(--estudos-accent));
+}
+
+[data-theme="dark"] .app-header--estudos .header-page-emoji i {
+    color: var(--estudos-accent-muted, var(--estudos-accent));
 }
 
 [data-theme="dark"] .app-header--viagens .header-page-title {
@@ -167,6 +181,12 @@
 [data-theme="dark"] .app-header--debts .header-page-actions .btn-primary.header-action-btn {
     background-color: var(--debts-accent);
     border-color: var(--debts-accent);
+    color: #fff;
+}
+
+[data-theme="dark"] .app-header--estudos .header-page-actions .btn-primary.header-action-btn {
+    background-color: var(--estudos-accent);
+    border-color: var(--estudos-accent);
     color: #fff;
 }
 
