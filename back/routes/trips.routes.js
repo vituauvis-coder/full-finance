@@ -13,6 +13,7 @@ import { listTripFinanceMovements } from '../trip-finance-household.js';
 import { ensureViagensCatalogForHousehold } from '../trip-finance-categories.js';
 import {
     coerceLatinGeocodeLabel,
+    countryDisplayName,
     expandGeocodeQuery,
     formatNominatimPlace,
     curateGeocodeHits,
@@ -85,9 +86,9 @@ export function registerTripsRoutes(app, { requireAuth }) {
     });
 
     app.get('/api/trips/airports/search', requireAuth, async (req, res) => {
-        const q = String(req.query.q ?? '').trim();
-        if (q.length < 1) return res.json({ hits: [] });
-        const catalog = searchAirportsCatalog(q, 8).map((a) => ({
+        const qRaw = String(req.query.q ?? '').trim();
+        if (qRaw.length < 1) return res.json({ hits: [] });
+        const catalog = searchAirportsCatalog(qRaw, 8).map((a) => ({
             iata: a.iata,
             name: a.name,
             city: a.city,
@@ -95,26 +96,56 @@ export function registerTripsRoutes(app, { requireAuth }) {
             label: airportLabel(a),
             kind: 'airport'
         }));
-        if (catalog.length >= 4 || q.length < 2) {
-            return res.json({ hits: catalog });
+        const alias = geocodeAliasFallback(qRaw);
+        if (alias && !hasCjkScript(alias.name)) {
+            const aliasHit = {
+                iata: '',
+                name: alias.name,
+                city: alias.city || alias.name,
+                country: alias.country || '',
+                label: alias.city ? `${alias.city}${alias.country ? ` · ${alias.country}` : ''}` : alias.name,
+                kind: 'city',
+                latitude: alias.latitude,
+                longitude: alias.longitude
+            };
+            const seenAlias = new Set(catalog.map((h) => h.label.toLowerCase()));
+            if (!seenAlias.has(aliasHit.label.toLowerCase())) {
+                catalog.unshift(aliasHit);
+            }
+        }
+        if (catalog.length >= 4 || qRaw.length < 2) {
+            return res.json({ hits: catalog.slice(0, 8) });
         }
         try {
+            const q = expandGeocodeQuery(qRaw);
             const url = new URL('https://nominatim.openstreetmap.org/search');
             url.searchParams.set('q', /aeroporto|airport/i.test(q) ? q : `${q} airport`);
             url.searchParams.set('format', 'json');
             url.searchParams.set('limit', '6');
+            url.searchParams.set('addressdetails', '1');
+            url.searchParams.set('namedetails', '1');
+            url.searchParams.set('accept-language', 'en,pt-BR,pt');
             const response = await fetch(url, {
-                headers: { 'User-Agent': 'MeuMalote/1.0 (viagens)' }
+                headers: {
+                    'User-Agent': 'MeuMalote/1.0 (viagens)',
+                    'Accept-Language': 'en,pt-BR,pt;q=0.9'
+                }
             });
             const data = await response.json();
             const extra = (data ?? []).map((item) => {
-                const city = item.display_name?.split(',')[0] ?? item.name ?? q;
+                const fmt = formatNominatimPlace(item, qRaw);
+                const city = coerceLatinGeocodeLabel(
+                    fmt.city || pickPlaceDisplayName(item) || fmt.name || qRaw
+                );
+                const name = coerceLatinGeocodeLabel(fmt.name || city);
+                const country = fmt.country || countryDisplayName(item?.address?.country, fmt.countryCode);
+                const label = city || name;
                 return {
                     iata: '',
-                    name: city,
+                    name,
                     city,
-                    country: item.display_name?.split(',').at(-1)?.trim() ?? '',
-                    label: city,
+                    country,
+                    label: hasCjkScript(label) ? coerceLatinGeocodeLabel(qRaw) || label : label,
                     kind: 'place',
                     latitude: Number(item.lat),
                     longitude: Number(item.lon)
@@ -123,14 +154,15 @@ export function registerTripsRoutes(app, { requireAuth }) {
             const seen = new Set(catalog.map((h) => h.label.toLowerCase()));
             const merged = [...catalog];
             for (const hit of extra) {
-                if (seen.has(hit.label.toLowerCase())) continue;
-                seen.add(hit.label.toLowerCase());
+                const key = hit.label.toLowerCase();
+                if (!key || seen.has(key) || hasCjkScript(hit.label)) continue;
+                seen.add(key);
                 merged.push(hit);
             }
             res.json({ hits: merged.slice(0, 8) });
         } catch (err) {
             console.error('[airports]', err);
-            res.json({ hits: catalog });
+            res.json({ hits: catalog.slice(0, 8) });
         }
     });
 

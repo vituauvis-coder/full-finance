@@ -45,6 +45,7 @@ export const AIRPORTS_CATALOG = [
     { iata: 'PVG', name: 'Pudong', city: 'Xangai', country: 'China' },
     { iata: 'SHA', name: 'Hongqiao', city: 'Xangai', country: 'China' },
     { iata: 'CAN', name: 'Baiyun', city: 'Cantão', country: 'China' },
+    { iata: 'CKG', name: 'Jiangbei', city: 'Chongqing', country: 'China' },
     { iata: 'HKG', name: 'Hong Kong', city: 'Hong Kong', country: 'Hong Kong' },
     { iata: 'NRT', name: 'Narita', city: 'Tóquio', country: 'Japão' },
     { iata: 'HND', name: 'Haneda', city: 'Tóquio', country: 'Japão' },

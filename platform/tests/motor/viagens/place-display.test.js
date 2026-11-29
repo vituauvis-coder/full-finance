@@ -69,6 +69,17 @@ test('countryDisplayName maps hanzi', () => {
     assert.equal(countryDisplayName('中国', 'cn'), 'China');
 });
 
+test('expandGeocodeQuery maps chcongquing typo', () => {
+    assert.equal(expandGeocodeQuery('chcongquing'), 'Chongqing, China');
+});
+
+test('geocodeAliasFallback returns Chongqing for typo chcongquing', () => {
+    const hit = geocodeAliasFallback('chcongquing');
+    assert.ok(hit);
+    assert.equal(hit.city, 'Chongqing');
+    assert.equal(hit.name, 'Chongqing');
+});
+
 test('expandGeocodeQuery maps xangai', () => {
     assert.equal(expandGeocodeQuery('xangai'), 'Xangai, China');
 });

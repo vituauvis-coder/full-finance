@@ -65,7 +65,10 @@ const GEOCODE_QUERY_ALIASES = {
     'great wall of china': 'Badaling Great Wall, Beijing, China',
     'great wall': 'Badaling Great Wall, Beijing, China',
     furong: 'Furong District, Changsha, China',
-    'bairro furong': 'Furong District, Changsha, China'
+    'bairro furong': 'Furong District, Changsha, China',
+    chongqing: 'Chongqing, China',
+    chongquing: 'Chongqing, China',
+    chcongquing: 'Chongqing, China'
 };
 
 export function expandGeocodeQuery(query) {
@@ -92,7 +95,10 @@ const GEOCODE_ALIAS_COORDS = {
     'muralha da china': [40.4319, 116.5704],
     'muralha da china pequim': [40.4319, 116.5704],
     'great wall of china': [40.4319, 116.5704],
-    'great wall': [40.4319, 116.5704]
+    'great wall': [40.4319, 116.5704],
+    chongqing: [29.563, 106.551],
+    chongquing: [29.563, 106.551],
+    chcongquing: [29.563, 106.551]
 };
 
 /**

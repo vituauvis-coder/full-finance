@@ -80,14 +80,26 @@ export function useTripAutosave(tripId: string | undefined) {
         void load();
     }, [load]);
 
+    const refreshFinanceOnly = useCallback(async () => {
+        if (!tripId) return;
+        try {
+            const data = await fetchTrip(tripId);
+            setFinanceMovements(data.financeMovements?.lines ?? []);
+            setTripCofrinhoMeta(data.financeMovements?.cofrinho ?? null);
+            setScenarioWinnerId(data.scenarioWinnerId ?? null);
+        } catch {
+            /* outras abas atualizaram Dinheiro — não recarregar rascunho da ficha */
+        }
+    }, [tripId]);
+
     useEffect(() => {
         if (!tripId) return;
         const onFinanceChanged = () => {
-            void load();
+            void refreshFinanceOnly();
         };
         window.addEventListener(FINANCE_REFRESH_EVENT, onFinanceChanged);
         return () => window.removeEventListener(FINANCE_REFRESH_EVENT, onFinanceChanged);
-    }, [tripId, load]);
+    }, [tripId, refreshFinanceOnly]);
 
     const persist = useCallback(
         async (draft: TripDraft) => {
@@ -118,7 +130,7 @@ export function useTripAutosave(tripId: string | undefined) {
                     window.dispatchEvent(new CustomEvent(FINANCE_REFRESH_EVENT));
                 }
                 setDraft((prev) => {
-                    const base = prev ?? savedDraft;
+                    const base = latestDraft.current ?? prev ?? savedDraft;
                     const mergedExpenses = mergeTripExpensesAfterSave(
                         savedDraft.payload.expenses,
                         base.payload.expenses
