@@ -25,6 +25,7 @@ export const AIRPORTS_CATALOG = [
     { iata: 'CDG', name: 'Charles de Gaulle', city: 'Paris', country: 'França' },
     { iata: 'ORY', name: 'Orly', city: 'Paris', country: 'França' },
     { iata: 'AMS', name: 'Schiphol', city: 'Amsterdã', country: 'Países Baixos' },
+    { iata: 'BRU', name: 'Brussels', city: 'Bruxelas', country: 'Bélgica' },
     { iata: 'FCO', name: 'Fiumicino', city: 'Roma', country: 'Itália' },
     { iata: 'MXP', name: 'Malpensa', city: 'Milão', country: 'Itália' },
     { iata: 'LHR', name: 'Heathrow', city: 'Londres', country: 'Reino Unido' },
@@ -87,4 +88,29 @@ export function airportLabel(hit) {
     if (!hit) return '';
     if (hit.iata) return `${hit.city} (${hit.iata})`;
     return hit.city || hit.name || '';
+}
+
+function foldAscii(text) {
+    return String(text ?? '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '');
+}
+
+/** Normaliza texto digitado quando bate com o catálogo (ex.: bruxelas → Bruxelas (BRU)). */
+export function resolveAirportLabelFromQuery(query) {
+    const raw = String(query ?? '').trim();
+    if (!raw) return '';
+    if (/\([A-Z]{3}\)\s*$/i.test(raw)) return raw;
+    const fold = foldAscii(raw);
+    const hits = searchAirportsCatalog(raw, 3);
+    if (!hits.length) return raw;
+    const hit = hits[0];
+    const city = foldAscii(hit.city);
+    const iata = hit.iata.toLowerCase();
+    if (fold === iata || fold === city || city.startsWith(fold) || city.includes(fold)) {
+        return airportLabel(hit);
+    }
+    return raw;
 }

@@ -82,25 +82,28 @@ function ConnectionList({
                         value={c.place}
                         onChange={(place) => onChange(patchConnection(connections, c.id, { place }))}
                     />
-                    <label className="voos-field voos-field--min">
-                        <span>Espera</span>
-                        <input
-                            className="viagens-field"
-                            type="number"
-                            min={0}
-                            step="0.25"
-                            placeholder="h"
-                            inputMode="decimal"
-                            aria-label="Horas de espera na escala"
-                            value={layoverHoursFieldValue(c.layoverMinutes)}
-                            onChange={(e) =>
-                                onChange(
-                                    patchConnection(connections, c.id, {
-                                        layoverMinutes: layoverMinutesFromHoursField(e.target.value)
-                                    })
-                                )
-                            }
-                        />
+                    <label className="voos-field voos-field--layover-hours">
+                        <span>Parada</span>
+                        <span className="voos-layover-hours">
+                            <input
+                                className="viagens-field"
+                                type="number"
+                                min={0}
+                                step="0.25"
+                                placeholder="0"
+                                inputMode="decimal"
+                                aria-label="Horas de espera na escala"
+                                value={layoverHoursFieldValue(c.layoverMinutes)}
+                                onChange={(e) =>
+                                    onChange(
+                                        patchConnection(connections, c.id, {
+                                            layoverMinutes: layoverMinutesFromHoursField(e.target.value)
+                                        })
+                                    )
+                                }
+                            />
+                            <em aria-hidden>h</em>
+                        </span>
                     </label>
                     <button
                         type="button"

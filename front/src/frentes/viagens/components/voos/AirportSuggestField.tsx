@@ -1,5 +1,9 @@
 import { useEffect, useId, useState } from 'react';
-import { searchAirportsCatalog, airportLabel } from '@motor/viagens/airports-catalog.js';
+import {
+    airportLabel,
+    resolveAirportLabelFromQuery,
+    searchAirportsCatalog
+} from '@motor/viagens/airports-catalog.js';
 import { searchAirports, type AirportHit } from '../../api/trips';
 
 type Props = {
@@ -69,7 +73,20 @@ export function AirportSuggestField({ label, value, onChange, className }: Props
                     setOpen(true);
                 }}
                 onFocus={() => setOpen(true)}
-                onBlur={() => setTimeout(() => setOpen(false), 180)}
+                onBlur={() => {
+                    setTimeout(() => {
+                        setOpen(false);
+                        const resolved = resolveAirportLabelFromQuery(value);
+                        if (resolved && resolved !== value) onChange(resolved);
+                    }, 180);
+                }}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hits[0]) {
+                        e.preventDefault();
+                        onChange(hits[0].label);
+                        setOpen(false);
+                    }
+                }}
             />
             {open && hits.length > 0 ? (
                 <ul className="voos-suggest" role="listbox">

@@ -1655,8 +1655,28 @@ a.voos-icon-btn {
     align-items: end;
 }
 
-.voos-field--min {
+.voos-field--min,
+.voos-field--layover-hours {
     width: 4.6rem;
+}
+
+.voos-layover-hours {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.voos-layover-hours .viagens-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.voos-layover-hours em {
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--v-legenda, rgba(255, 255, 255, 0.45));
+    flex: 0 0 auto;
 }
 
 .voos-suggest {
