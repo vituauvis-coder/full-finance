@@ -3,6 +3,7 @@ import { fetchTrip, saveTrip } from '../api/trips';
 import type { Trip, TripCofrinhoMeta, TripExpense, TripFinanceMovementLine } from '../types';
 import { tripToDraft, type TripDraft } from '../components/ViagemFicha';
 import { alignDraftDatesToChosenScenario } from '../domain/tripResumoStats';
+import { readTripWorkspaceCache, writeTripWorkspaceCache } from '../domain/tripWorkspaceCache';
 
 const FINANCE_REFRESH_EVENT = 'finance:data-changed';
 
@@ -30,21 +31,25 @@ function mergeTripExpensesAfterSave(serverList: TripExpense[] | undefined, local
 }
 
 export function useTripAutosave(tripId: string | undefined) {
-    const [trip, setTrip] = useState<Trip | null>(null);
-    const [draft, setDraft] = useState<TripDraft | null>(null);
-    const [scenarioWinnerId, setScenarioWinnerId] = useState<string | null>(null);
+    const cached = tripId ? readTripWorkspaceCache(tripId) : null;
+    const [trip, setTrip] = useState<Trip | null>(cached?.trip ?? null);
+    const [draft, setDraft] = useState<TripDraft | null>(cached?.draft ?? null);
+    const [scenarioWinnerId, setScenarioWinnerId] = useState<string | null>(cached?.scenarioWinnerId ?? null);
     const [error, setError] = useState<string | null>(null);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
-    const [financeMovements, setFinanceMovements] = useState<TripFinanceMovementLine[]>([]);
-    const [tripCofrinhoMeta, setTripCofrinhoMeta] = useState<TripCofrinhoMeta | null>(null);
-    const latestDraft = useRef<TripDraft | null>(null);
-    const serverPayload = useRef<Trip['payload']>({});
+    const [loading, setLoading] = useState(Boolean(tripId) && !cached);
+    const [financeMovements, setFinanceMovements] = useState<TripFinanceMovementLine[]>(cached?.financeMovements ?? []);
+    const [tripCofrinhoMeta, setTripCofrinhoMeta] = useState<TripCofrinhoMeta | null>(cached?.tripCofrinhoMeta ?? null);
+    const latestDraft = useRef<TripDraft | null>(cached?.draft ?? null);
+    const serverPayload = useRef<Trip['payload']>(cached?.serverPayload ?? {});
     const [dirty, setDirty] = useState(false);
     const [saveTick, setSaveTick] = useState(0);
 
     const load = useCallback(async () => {
         if (!tripId) return;
+        const warm = readTripWorkspaceCache(tripId);
+        if (!warm) setLoading(true);
         try {
             setError(null);
             const data = await fetchTrip(tripId);
@@ -71,8 +76,45 @@ export function useTripAutosave(tripId: string | undefined) {
             } else {
                 setDirty(false);
             }
+            writeTripWorkspaceCache(tripId, {
+                trip: tripRow,
+                draft: loaded,
+                scenarioWinnerId: data.scenarioWinnerId ?? null,
+                financeMovements: data.financeMovements?.lines ?? [],
+                tripCofrinhoMeta: data.financeMovements?.cofrinho ?? null,
+                serverPayload: data.trip.payload ?? {}
+            });
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Viagem não encontrada');
+        } finally {
+            setLoading(false);
+        }
+    }, [tripId]);
+
+    useEffect(() => {
+        if (!tripId) {
+            setLoading(false);
+            return;
+        }
+        const warm = readTripWorkspaceCache(tripId);
+        if (warm) {
+            setTrip(warm.trip);
+            setDraft(warm.draft);
+            setScenarioWinnerId(warm.scenarioWinnerId);
+            setFinanceMovements(warm.financeMovements);
+            setTripCofrinhoMeta(warm.tripCofrinhoMeta);
+            latestDraft.current = warm.draft;
+            serverPayload.current = warm.serverPayload;
+            setLoading(false);
+        } else {
+            setTrip(null);
+            setDraft(null);
+            setScenarioWinnerId(null);
+            setFinanceMovements([]);
+            setTripCofrinhoMeta(null);
+            latestDraft.current = null;
+            serverPayload.current = {};
+            setLoading(true);
         }
     }, [tripId]);
 
@@ -153,13 +195,23 @@ export function useTripAutosave(tripId: string | undefined) {
                 });
                 setTrip(saved);
                 setDirty(false);
+                if (latestDraft.current) {
+                    writeTripWorkspaceCache(tripId, {
+                        trip: saved,
+                        draft: latestDraft.current,
+                        scenarioWinnerId,
+                        financeMovements,
+                        tripCofrinhoMeta,
+                        serverPayload: saved.payload ?? serverPayload.current
+                    });
+                }
             } catch (e) {
                 setSaveError(e instanceof Error ? e.message : 'Falha ao salvar');
             } finally {
                 setSaving(false);
             }
         },
-        [trip, tripId]
+        [trip, tripId, scenarioWinnerId, financeMovements, tripCofrinhoMeta]
     );
 
     useEffect(() => {
@@ -173,22 +225,32 @@ export function useTripAutosave(tripId: string | undefined) {
     const onDraftChange = useCallback((next: TripDraft) => {
         latestDraft.current = next;
         setDraft(next);
-        setTrip((t) =>
-            t
-                ? {
-                      ...t,
-                      title: next.title,
-                      startsOn: next.startsOn || null,
-                      endsOn: next.endsOn || null,
-                      statusOverride: next.statusOverride || null,
-                      budgetCaps: { ...next.budgetCaps },
-                      payload: next.payload
-                  }
-                : t
-        );
+        setTrip((t) => {
+            if (!t) return t;
+            const row = {
+                ...t,
+                title: next.title,
+                startsOn: next.startsOn || null,
+                endsOn: next.endsOn || null,
+                statusOverride: next.statusOverride || null,
+                budgetCaps: { ...next.budgetCaps },
+                payload: next.payload
+            };
+            if (tripId) {
+                writeTripWorkspaceCache(tripId, {
+                    trip: row,
+                    draft: next,
+                    scenarioWinnerId,
+                    financeMovements,
+                    tripCofrinhoMeta,
+                    serverPayload: serverPayload.current
+                });
+            }
+            return row;
+        });
         setDirty(true);
         setSaveTick((n) => n + 1);
-    }, []);
+    }, [tripId, scenarioWinnerId, financeMovements, tripCofrinhoMeta]);
 
     const saveNow = useCallback(
         async (draft: TripDraft) => {
@@ -209,6 +271,7 @@ export function useTripAutosave(tripId: string | undefined) {
         scenarioWinnerId,
         financeMovements,
         tripCofrinhoMeta,
+        loading,
         error,
         saveError,
         saving,

@@ -47,6 +47,19 @@ function veilForPath(pathname: string, search: string): VeilRoute | null {
         };
     }
 
+    if (viagensVariant === 'milhas') {
+        return {
+            sectionId: 'milhas-page',
+            sectionClass: 'page active movements-page--modern milhas-hub',
+            flushLayout: true,
+            layout: (
+                <div className="viagens-root pontos milhas-hub">
+                    <ViagensTripSkeletonByVariant variant="milhas" />
+                </div>
+            )
+        };
+    }
+
     if (path === '/dashboard') {
         return {
             sectionId: 'dashboard-page',

@@ -19,7 +19,9 @@ export function ScreenSwap({ children, fullscreen = false }: Props) {
     const pending = useRouteTransitionPending();
     const { pathname, search } = useLocation();
     const viagensVariant = viagensSkeletonVariantFromLocation(pathname, search);
-    const useRouteVeil = pending && viagensVariant !== 'atlas' && viagensVariant != null ? false : pending;
+    const viagensInlineSkeleton =
+        viagensVariant != null && viagensVariant !== 'atlas' && viagensVariant !== 'milhas';
+    const useRouteVeil = pending && viagensInlineSkeleton ? false : pending;
     const obscureStage = useRouteVeil;
 
     return (

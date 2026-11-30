@@ -1,16 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { isViagensSoftRouteChange } from '@motor/viagens/viagens-route-skeleton.js';
 import { prefersReducedSkeletonMotion, SKELETON_MIN_MS } from '../../lib/skeletonTiming';
-
-function isTransporteTabSwap(prev: string, next: string): boolean {
-    const m = (p: string) => {
-        const hit = p.match(/^\/viagens\/[^/]+\/transporte\/(voos|terrestre)\/?$/);
-        return hit?.[1] ?? null;
-    };
-    const a = m(prev);
-    const b = m(next);
-    return Boolean(a && b && a !== b);
-}
 
 const RouteTransitionPendingContext = createContext(false);
 
@@ -28,7 +19,7 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
     if (prevPath.current !== pathname) {
         const from = prevPath.current;
         prevPath.current = pathname;
-        if (!isTransporteTabSwap(from, pathname) && !prefersReducedSkeletonMotion()) {
+        if (!isViagensSoftRouteChange(from, pathname) && !prefersReducedSkeletonMotion()) {
             pendingUntilMs.current = Date.now() + SKELETON_MIN_MS;
         }
     }

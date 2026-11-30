@@ -259,6 +259,32 @@ function RoteirosSkeletonBody() {
     );
 }
 
+function MilhasHubSkeletonBody() {
+    return (
+        <div className="pontos-hub-wrap milhas-hub skeleton-viagens-milhas-hub" aria-hidden="true">
+            <div className="skeleton-viagens-milhas-summary">
+                {Array.from({ length: 3 }, (_, i) => (
+                    <Skeleton key={i} className="skeleton-viagens-milhas-summary-card" />
+                ))}
+            </div>
+            <div className="milhas-casa-layout">
+                <aside className="milhas-casa-rail">
+                    <Skeleton className="skeleton-viagens-milhas-rail-head" />
+                    <ul className="milhas-wallet-rail skeleton-viagens-milhas-rail">
+                        <AtlasMilesRowSkeleton />
+                        <AtlasMilesRowSkeleton />
+                        <AtlasMilesRowSkeleton />
+                    </ul>
+                </aside>
+                <main className="milhas-casa-main">
+                    <Skeleton className="skeleton-viagens-milhas-spotlight" />
+                    <Skeleton className="skeleton-viagens-milhas-panel" />
+                </main>
+            </div>
+        </div>
+    );
+}
+
 function FichaSkeletonBody() {
     return (
         <div className="viagens-root">
@@ -407,6 +433,7 @@ export function AtlasSkeletonLayout() {
 
 const SKELETON_LABELS: Record<ViagensTripSkeletonVariant, string> = {
     atlas: 'Carregando atlas',
+    milhas: 'Carregando milhas',
     orcamento: 'Carregando orçamento',
     transporte: 'Carregando transportes',
     hospedagens: 'Carregando hospedagens',
@@ -419,6 +446,20 @@ export function ViagensTripModuleSkeleton({ variant }: { variant: ViagensTripSke
 
     if (variant === 'atlas') {
         return <AtlasSkeletonLayout />;
+    }
+
+    if (variant === 'milhas') {
+        return (
+            <div
+                className="viagens-skeleton viagens-skeleton--milhas"
+                aria-busy="true"
+                role="status"
+                aria-label={label}
+            >
+                <p className="skeleton-visually-hidden">{label}</p>
+                <MilhasHubSkeletonBody />
+            </div>
+        );
     }
 
     const body: ReactNode =

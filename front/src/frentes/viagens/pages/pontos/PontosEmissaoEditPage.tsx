@@ -13,6 +13,7 @@ import {
     SelectField,
     TextField
 } from './PontosFields';
+import { ViagensTripModuleSkeleton } from '../../../../components/skeleton/viagens/ViagensTripSkeletons';
 import { formatPts, milesError, statusLabel, type MilesProgram } from './pontos-format';
 
 type Option = {
@@ -50,6 +51,7 @@ export function PontosEmissaoEditPage() {
     const [chosenOptionId, setChosenOptionId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     const load = useCallback(async () => {
         if (!simId) return;
@@ -82,9 +84,20 @@ export function PontosEmissaoEditPage() {
         );
     }, [simId]);
 
-    useEffect(() => {
-        void load().catch((e: unknown) => setError(milesError(e)));
+    const loadWithState = useCallback(async () => {
+        setLoading(true);
+        try {
+            await load();
+        } catch (e: unknown) {
+            setError(milesError(e));
+        } finally {
+            setLoading(false);
+        }
     }, [load]);
+
+    useEffect(() => {
+        void loadWithState();
+    }, [loadWithState]);
 
     const origin = programs.find((p) => p.id === originProgramId);
     const dest = programs.find((p) => p.id === destinationProgramId);
@@ -194,6 +207,10 @@ export function PontosEmissaoEditPage() {
 
     function patchOption(id: string, patch: Partial<Option>) {
         setOptions(options.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    }
+
+    if (loading) {
+        return <ViagensTripModuleSkeleton variant="transporte" />;
     }
 
     return (

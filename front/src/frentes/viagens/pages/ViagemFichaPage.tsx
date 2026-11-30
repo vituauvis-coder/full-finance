@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { deleteTrip } from '../api/trips';
+import { clearAtlasListCache } from '../domain/atlasListCache';
+import { clearTripWorkspaceCache } from '../domain/tripWorkspaceCache';
 import { ViagensPortalSection } from '../components/ViagensPortalSection';
 import { ViagemFicha, type TripDraft } from '../components/ViagemFicha';
 import { parseFichaModulo, type FichaModuloId } from '../components/ViagemModulos';
@@ -26,6 +28,7 @@ export function ViagemFichaPage() {
         tripCofrinhoMeta,
         error,
         saveError,
+        loading: tripLoading,
         saving,
         onDraftChange,
         flushSave,
@@ -42,7 +45,7 @@ export function ViagemFichaPage() {
     const [simOpen, setSimOpen] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const fichaModulo = parseFichaModulo(searchParams.get('modulo'));
-    const { showPageSkeleton } = useTripPageSkeleton(!trip || !draft);
+    const { showPageSkeleton } = useTripPageSkeleton(tripLoading);
 
     useEffect(() => {
         if (fichaModulo === 'hospedagens' && tripId) {
@@ -73,6 +76,8 @@ export function ViagemFichaPage() {
     async function handleDelete() {
         if (!tripId || !window.confirm('Apagar esta viagem?')) return;
         await deleteTrip(tripId);
+        clearTripWorkspaceCache(tripId);
+        clearAtlasListCache();
         navigate('/viagens');
     }
 

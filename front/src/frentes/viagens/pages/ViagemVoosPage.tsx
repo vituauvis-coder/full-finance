@@ -50,8 +50,8 @@ export function ViagemVoosPage() {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
     const { pathname } = useLocation();
-    const { trip, draft, error, saveError, saving, onDraftChange } = useTripAutosave(tripId);
-    const { showPageSkeleton } = useTripPageSkeleton(!trip || !draft);
+    const { trip, draft, error, saveError, saving, loading: tripLoading, onDraftChange } = useTripAutosave(tripId);
+    const { showPageSkeleton } = useTripPageSkeleton(tripLoading);
     const draftRef = useRef(draft);
     draftRef.current = draft;
     const isEditor = pathname.includes('/emissao/');

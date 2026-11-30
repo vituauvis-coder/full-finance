@@ -734,3 +734,37 @@ section.viagens-page .viagens-route-pending-host {
         min-height: 42vh;
     }
 }
+
+#milhas-page .skeleton-viagens-milhas-summary,
+.viagens-skeleton--milhas .skeleton-viagens-milhas-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+#milhas-page .skeleton-viagens-milhas-summary-card,
+.viagens-skeleton--milhas .skeleton-viagens-milhas-summary-card {
+    min-height: 4.25rem;
+    border-radius: 12px;
+}
+
+#milhas-page .skeleton-viagens-milhas-rail-head,
+.viagens-skeleton--milhas .skeleton-viagens-milhas-rail-head {
+    min-height: 2.5rem;
+    margin-bottom: 0.65rem;
+    border-radius: 8px;
+}
+
+#milhas-page .skeleton-viagens-milhas-spotlight,
+.viagens-skeleton--milhas .skeleton-viagens-milhas-spotlight {
+    min-height: 7.5rem;
+    margin-bottom: 1rem;
+    border-radius: 14px;
+}
+
+#milhas-page .skeleton-viagens-milhas-panel,
+.viagens-skeleton--milhas .skeleton-viagens-milhas-panel {
+    min-height: 14rem;
+    border-radius: 14px;
+}

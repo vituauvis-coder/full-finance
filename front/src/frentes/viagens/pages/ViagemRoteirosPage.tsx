@@ -34,8 +34,8 @@ import '../theme/viagens-theme.css';
 export function ViagemRoteirosPage() {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
-    const { trip, draft, error, saveError, saving, onDraftChange, flushSave } = useTripAutosave(tripId);
-    const { showPageSkeleton } = useTripPageSkeleton(!trip || !draft);
+    const { trip, draft, error, saveError, saving, loading: tripLoading, onDraftChange, flushSave } = useTripAutosave(tripId);
+    const { showPageSkeleton } = useTripPageSkeleton(tripLoading);
     const draftRef = useRef(draft);
     draftRef.current = draft;
 

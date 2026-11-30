@@ -44,7 +44,7 @@ import {
     type ConversionRate,
     type MilesProgram
 } from '../../pages/pontos/pontos-format';
-import { ScreenLoader } from '../../../../components/ui/ScreenLoader';
+import { ViagensTripModuleSkeleton } from '../../../../components/skeleton/viagens/ViagensTripSkeletons';
 import { MilhasCalculadorasPanel } from './MilhasCalculadorasPanel';
 import { MilhasHubTabs, type MilhasHubPanel } from './MilhasHubTabs';
 import { MilhasSpotlight } from './MilhasSpotlight';
@@ -531,7 +531,7 @@ export function MilesWalletHub({ tripId, showTripEmissions, showGlobalKpis, befo
             return (
                 <div className="pontos-hub-wrap milhas-hub">
                     {beforeHub}
-                    <ScreenLoader label="Carregando milhas" variant="inline" />
+                    <ViagensTripModuleSkeleton variant="milhas" />
                 </div>
             );
         }
