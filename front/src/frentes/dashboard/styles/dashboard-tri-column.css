@@ -381,17 +381,12 @@
     color: var(--dash-text-primary);
 }
 
-.cash-balance-history-dialog__hero-meta {
-    font-size: 0.72rem;
-    color: var(--dash-text-tertiary, rgba(244, 244, 246, 0.45));
-    line-height: 1.35;
-}
-
-.cash-balance-history-dialog__hint {
-    margin: 0;
-    font-size: 0.72rem;
-    line-height: 1.4;
-    color: var(--dash-text-tertiary, rgba(244, 244, 246, 0.45));
+.cash-balance-history-dialog__hero-flows {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.15rem;
 }
 
 .cash-balance-history-dialog__empty {
@@ -441,23 +436,79 @@
 .cash-balance-history-dialog__day-head-meta {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 0.45rem 0.65rem;
-    font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
 }
 
-.cash-balance-history-dialog__day-in {
+.cash-balance-history-dialog__day-flows {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.cash-balance-history-dialog__day-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.25rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 8px;
+    border: 1px solid var(--dash-border, rgba(255, 255, 255, 0.1));
+    font-size: 0.8rem;
+    font-weight: 750;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+}
+
+.cash-balance-history-dialog__day-chip--in {
     color: var(--dash-chart-gain, var(--gains-accent, #2ec4b6));
+    background: color-mix(in srgb, var(--dash-chart-gain, #2ec4b6) 16%, transparent);
+    border-color: color-mix(in srgb, var(--dash-chart-gain, #2ec4b6) 38%, var(--dash-border, rgba(255, 255, 255, 0.1)));
 }
 
-.cash-balance-history-dialog__day-out {
+.cash-balance-history-dialog__day-chip--out {
     color: var(--dash-chart-expense, var(--expenses-accent, #ff5a36));
+    background: color-mix(in srgb, var(--dash-chart-expense, #ff5a36) 16%, transparent);
+    border-color: color-mix(
+        in srgb,
+        var(--dash-chart-expense, #ff5a36) 38%,
+        var(--dash-border, rgba(255, 255, 255, 0.1))
+    );
 }
 
-.cash-balance-history-dialog__day-sep {
-    color: var(--dash-text-tertiary);
-    margin: 0 0.1rem;
+.cash-balance-history-dialog__day-chip--net {
+    min-width: 3.75rem;
+    font-size: 0.82rem;
+    color: var(--dash-text-secondary);
+    background: var(--dash-layer-control, rgba(255, 255, 255, 0.06));
+}
+
+.cash-balance-history-dialog__day-chip--net-zero {
+    color: var(--dash-text-primary);
+    font-size: 0.88rem;
+    font-weight: 800;
+    background: color-mix(in srgb, var(--dash-text-primary) 8%, transparent);
+    border-color: color-mix(in srgb, var(--dash-text-primary) 22%, var(--dash-border, rgba(255, 255, 255, 0.1)));
+}
+
+.cash-balance-history-dialog__day-chip--net-pos {
+    color: var(--dash-chart-gain, var(--gains-accent, #2ec4b6));
+    background: color-mix(in srgb, var(--dash-chart-gain, #2ec4b6) 12%, transparent);
+    border-color: color-mix(in srgb, var(--dash-chart-gain, #2ec4b6) 32%, var(--dash-border, rgba(255, 255, 255, 0.1)));
+}
+
+.cash-balance-history-dialog__day-chip--net-neg {
+    color: var(--dash-chart-expense, var(--expenses-accent, #ff5a36));
+    background: color-mix(in srgb, var(--dash-chart-expense, #ff5a36) 12%, transparent);
+    border-color: color-mix(
+        in srgb,
+        var(--dash-chart-expense, #ff5a36) 32%,
+        var(--dash-border, rgba(255, 255, 255, 0.1))
+    );
 }
 
 .cash-balance-history-dialog__day-balance {

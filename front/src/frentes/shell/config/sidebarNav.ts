@@ -11,7 +11,7 @@ export type SidebarLeaf = {
 };
 
 export type SidebarGroupConfig = {
-    id: 'financas' | 'viagens' | 'estudos';
+    id: 'tarefas' | 'financas' | 'viagens' | 'estudos';
     label: string;
     subtitle: string;
     icon: string;
@@ -93,6 +93,32 @@ export function isNavigableTripId(id: string | null | undefined): id is string {
 }
 
 export const SIDEBAR_GROUPS: readonly SidebarGroupConfig[] = [
+    {
+        id: 'tarefas',
+        label: 'Agenda',
+        subtitle: 'Dia, tarefas e projetos',
+        icon: 'calendar_month',
+        to: '/tarefas',
+        pages: ['tarefas'],
+        items: [
+            {
+                to: '/tarefas/suas',
+                page: 'tarefas',
+                icon: 'check_circle',
+                label: 'Suas tarefas',
+                subtitle: 'Rápidas, por área',
+                end: true
+            },
+            {
+                to: '/tarefas/projetos',
+                page: 'tarefas',
+                icon: 'view_kanban',
+                label: 'Projetos',
+                subtitle: 'Kanban compartilhado',
+                end: false
+            }
+        ]
+    },
     {
         id: 'financas',
         label: 'Finanças',
@@ -239,6 +265,7 @@ export function sidebarGroupLandingActive(
     pathname: string,
     search: string
 ): boolean {
+    if (group.id === 'tarefas') return pathname === '/tarefas' || pathname === '/tarefas/';
     if (group.id === 'financas') return pathname === '/dashboard';
     if (group.id === 'estudos') return pathname === '/estudos' || pathname.startsWith('/estudos/');
     if (pathname === '/viagens') return true;

@@ -9,6 +9,7 @@ import { snapshot, snapshots, winner } from '../../motor/viagens/trip-scenario-e
 import { airportLabel, searchAirportsCatalog } from '../../motor/viagens/airports-catalog.js';
 import { fetchTaxFxQuotes } from '../../motor/viagens/fx-quotes.js';
 import { syncTripExpensesToFinance } from '../trip-finance-sync.js';
+import { deleteTripChecksFromGoogle, syncTripChecksToGoogle } from '../google-calendar/sync.js';
 import { listTripFinanceMovements } from '../trip-finance-household.js';
 import { ensureViagensCatalogForHousehold } from '../trip-finance-categories.js';
 import {
@@ -715,6 +716,8 @@ export function registerTripsRoutes(app, { requireAuth }) {
                 row = (await repo.updateTrip(tripId, { payload })) ?? { ...row, payload };
             }
 
+            void syncTripChecksToGoogle(uid, row);
+
             res.json({
                 trip: enrichTripSummary(row),
                 financeSyncWarnings: sync.warnings?.length ? sync.warnings : undefined
@@ -741,6 +744,7 @@ export function registerTripsRoutes(app, { requireAuth }) {
             if (!existing) return res.status(404).json({ error: 'Não encontrada' });
             const ok = await repo.deleteTrip(req.params.id);
             if (!ok) return res.status(404).json({ error: 'Não encontrada' });
+            void deleteTripChecksFromGoogle(req.session.userId, req.params.id);
             res.json({ ok: true });
         } catch (e) {
             console.error('DELETE /api/trips/:id', e);

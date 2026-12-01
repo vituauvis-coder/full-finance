@@ -39,7 +39,11 @@
 
 .ui-date-picker__pop {
     position: fixed;
-    z-index: 2500;
+    z-index: 2600;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
     padding: 0.65rem 0.7rem 0.7rem;
     border-radius: calc(var(--dash-surface-radius, 14px) + 2px);
     border: 1px solid var(--dash-border-strong, var(--border-color));
@@ -47,6 +51,21 @@
     box-shadow:
         0 20px 48px rgba(0, 0, 0, 0.28),
         0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.ui-date-picker__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-right: -0.15rem;
+    padding-right: 0.15rem;
+}
+
+.ui-date-picker__footer--sticky {
+    flex-shrink: 0;
+    margin-bottom: 0;
 }
 
 .ui-date-picker__nav {
@@ -73,7 +92,7 @@
 }
 
 .ui-date-picker__period-select {
-    min-width: 0;
+    min-width: 3.75rem;
     flex: 1 1 auto;
     max-width: 100%;
     padding: 0.35rem 1.75rem 0.35rem 0.55rem;
@@ -217,6 +236,326 @@
     cursor: not-allowed;
 }
 
+.ui-date-picker__time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--dash-border, var(--border-color));
+}
+
+.ui-date-picker__time-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
+.ui-date-picker__time-field input[type='time'] {
+    border: 1px solid var(--dash-border, var(--border-color));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--dash-text-primary, #000) 5%, transparent);
+    color: var(--dash-text-primary, var(--text));
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.32rem 0.4rem;
+    color-scheme: dark light;
+}
+
+.ui-date-picker__extras {
+    margin-top: 0.45rem;
+    border-top: 1px solid var(--dash-border, var(--border-color));
+    padding-top: 0.35rem;
+}
+
+.ui-date-picker__extra-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.4rem 0.35rem;
+    border: none;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    color: var(--dash-text-primary, var(--text));
+    background: transparent;
+}
+
+.ui-date-picker__extra-row:hover {
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 6%, transparent);
+}
+
+.ui-date-picker__extra-icon {
+    color: var(--dash-text-secondary, var(--text-light));
+    opacity: 0.9;
+}
+
+.ui-date-picker__extra-label {
+    color: var(--dash-text-primary, var(--text));
+}
+
+.ui-date-picker__extra-value {
+    justify-self: end;
+    font-weight: 500;
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
+.ui-date-picker__extra-chevron {
+    color: var(--dash-text-tertiary, var(--text-light));
+    opacity: 0.75;
+}
+
+.ui-date-picker__recurrence-head {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+}
+
+.ui-date-picker__recurrence-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--dash-text-primary, var(--text));
+    background: transparent;
+}
+
+.ui-date-picker__recurrence-back:hover {
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 8%, transparent);
+}
+
+.ui-date-picker__recurrence-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.ui-date-picker__recurrence-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.ui-date-picker__recurrence-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.5rem;
+    padding: 0.45rem 0.5rem;
+    border: none;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    color: var(--dash-text-primary, var(--text));
+    background: transparent;
+}
+
+.ui-date-picker__recurrence-opt:hover {
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 6%, transparent);
+}
+
+.ui-date-picker__recurrence-opt.is-on {
+    background: color-mix(in srgb, #0a84ff 12%, transparent);
+    color: var(--dash-text-primary, var(--text));
+}
+
+.ui-date-picker__recurrence-hint {
+    margin: 0.55rem 0 0;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
+.ui-date-picker__recurrence-hint strong {
+    font-weight: 650;
+    color: var(--dash-text-primary, var(--text));
+}
+
+.ui-date-picker__recurrence-list--menu {
+    margin-top: 0.15rem;
+    max-height: none;
+    overflow: visible;
+}
+
+.ui-date-picker__recurrence-opt-hint {
+    margin-left: 0.2rem;
+    font-weight: 500;
+    color: var(--dash-text-tertiary, var(--text-light));
+}
+
+.ui-date-picker__extra-row.is-open {
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 5%, transparent);
+}
+
+.ui-date-picker__recurrence--custom {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.ui-date-picker__recurrence-select-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
+.ui-date-picker__recurrence-select {
+    width: 100%;
+    appearance: none;
+    border: 1px solid var(--dash-border-strong, var(--border-color));
+    border-radius: 10px;
+    padding: 0.55rem 2rem 0.55rem 0.65rem;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--dash-text-primary, var(--text));
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 4%, transparent);
+    cursor: pointer;
+}
+
+.ui-date-picker__recurrence-select-wrap--unit .ui-date-picker__recurrence-select {
+    min-width: 6.5rem;
+}
+
+.ui-date-picker__recurrence-select-icon {
+    position: absolute;
+    right: 0.45rem;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    opacity: 0.75;
+}
+
+.ui-date-picker__recurrence-interval {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.ui-date-picker__recurrence-interval-num {
+    width: 3.1rem;
+    border: 1px solid var(--dash-border-strong, var(--border-color));
+    border-radius: 10px;
+    padding: 0.45rem 0.35rem;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--dash-text-primary, var(--text));
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 4%, transparent);
+}
+
+.ui-date-picker__recurrence-weekdays {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.25rem;
+}
+
+.ui-date-picker__recurrence-dow {
+    flex: 1;
+    min-width: 0;
+    aspect-ratio: 1;
+    max-width: 2.1rem;
+    border: none;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--dash-text-primary, var(--text));
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 8%, transparent);
+}
+
+.ui-date-picker__recurrence-dow.is-on {
+    color: #fff;
+    background: #0a84ff;
+}
+
+.ui-date-picker__recurrence-custom-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--dash-border, var(--border-color));
+}
+
+.ui-date-picker__recurrence-note {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
+.ui-date-picker__recurrence-error {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #e85c5c;
+}
+
+.ui-date-picker__recurrence-specific-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+}
+
+.ui-date-picker__recurrence-specific-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+.ui-date-picker__grid--multi .ui-date-picker__day.is-on {
+    color: #fff;
+    background: #0a84ff;
+}
+
+.ui-date-picker__recurrence-cancel {
+    border: none;
+    border-radius: 8px;
+    padding: 0.35rem 0.55rem;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--dash-text-primary, #111) 10%, transparent);
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
 .ui-date-picker__footer {
     display: flex;
     align-items: center;
@@ -225,6 +564,19 @@
     margin-top: 0.55rem;
     padding-top: 0.55rem;
     border-top: 1px solid var(--dash-border, var(--border-color));
+}
+
+.ui-date-picker__apply {
+    margin-left: auto;
+    border: none;
+    border-radius: 8px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 650;
+    font-family: inherit;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--tarefas-accent, #0a84ff) 22%, transparent);
+    color: var(--dash-text-primary, var(--text));
 }
 
 .ui-date-picker__today,

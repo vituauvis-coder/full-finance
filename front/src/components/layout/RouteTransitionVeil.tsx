@@ -9,6 +9,7 @@ import { DebtsSkeletonLayout } from '../skeleton/DebtsPageSkeleton';
 import { ViagensTripSkeletonByVariant } from '../skeleton/viagens/ViagensTripSkeletons';
 import { viagensSkeletonVariantFromLocation } from '../skeleton/viagens/viagensSkeletonRoute';
 import { EstudosHomeSkeletonLayout } from '../skeleton/EstudosPageSkeleton';
+import { TarefasPageSkeleton } from '../skeleton/TarefasPageSkeleton';
 
 type VeilRoute = {
     sectionClass: string;
@@ -124,6 +125,14 @@ function veilForPath(pathname: string, search: string): VeilRoute | null {
             sectionClass:
                 'page active estudos-page estudos-page--modern estudos-page--home movements-page--modern movements-page--compact',
             layout: <EstudosHomeSkeletonLayout />
+        };
+    }
+
+    if (path === '/tarefas' || path === '/tarefas/' || path === '/tarefas/suas' || path === '/tarefas/suas/') {
+        return {
+            sectionId: 'tarefas-page',
+            sectionClass: 'page active tarefas-page tarefas-page--modern movements-page--modern movements-page--compact',
+            layout: <TarefasPageSkeleton />
         };
     }
 

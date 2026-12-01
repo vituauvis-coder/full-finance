@@ -131,12 +131,21 @@ export type TripCountryCheckRef = {
     field: 'requiredDocs' | 'paymentMethods' | 'internetChip';
 };
 
+export type TripCheckSubtask = {
+    id: string;
+    title: string;
+    done: boolean;
+};
+
 export interface TripCheckItem {
     id: string;
     title: string;
     done?: boolean;
     dueOn?: string;
     due_on?: string;
+    /** Notas / descrição curta (sincroniza com modal de tarefas). */
+    notes?: string;
+    subtasks?: TripCheckSubtask[];
     /** Preenchido quando o item veio de um documento pendente. */
     sourceDocumentId?: string;
     /** Item exibido no ID viagem (país) — mesma entrada do checklist. */

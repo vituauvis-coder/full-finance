@@ -1,4 +1,5 @@
 export type LegacyPageId =
+    | 'tarefas'
     | 'dashboard'
     | 'gains'
     | 'expenses'
@@ -12,8 +13,19 @@ export type LegacyPageId =
     | 'tools'
     | 'profile';
 
+export function tarefasHeaderMeta(pathname: string): { title: string; materialIcon: string } {
+    if (pathname.startsWith('/tarefas/suas')) {
+        return { title: 'Suas tarefas', materialIcon: 'check_circle' };
+    }
+    if (pathname.startsWith('/tarefas/projetos')) {
+        return { title: 'Projetos', materialIcon: 'view_kanban' };
+    }
+    return { title: 'Agenda', materialIcon: 'calendar_month' };
+}
+
 export function legacyPageIdFromPath(pathname: string): LegacyPageId | null {
     if (pathname.startsWith('/perfil')) return 'profile';
+    if (pathname.startsWith('/tarefas')) return 'tarefas';
     if (pathname.startsWith('/dashboard')) return 'dashboard';
     if (pathname.startsWith('/viagens/milhas')) return 'viagens-milhas';
     if (pathname.startsWith('/viagens')) return 'viagens';
@@ -32,6 +44,7 @@ export const LEGACY_PAGE_HEADERS: Record<
     LegacyPageId,
     { icon: string; materialIcon?: string; title: string; headerClass?: string }
 > = {
+    tarefas: { icon: 'fa-check', materialIcon: 'calendar_month', title: 'Agenda', headerClass: 'app-header--tarefas' },
     dashboard: { icon: 'fa-chart-pie', materialIcon: 'space_dashboard', title: 'Dashboard' },
     gains: { icon: 'fa-arrow-up', title: 'Entradas', headerClass: 'app-header--gains' },
     expenses: { icon: 'fa-arrow-down', title: 'Saídas', headerClass: 'app-header--expenses' },

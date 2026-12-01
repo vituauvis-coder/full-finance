@@ -128,6 +128,80 @@ export type CofrinhoTripPayloadOutflow = {
     accountId?: string;
 };
 
+export type LifeTaskCategoryRow = {
+    id: string;
+    slug: string;
+    label: string;
+    color: string;
+    sortOrder: number;
+};
+
+export type LifeTaskRow = {
+    id: string;
+    title: string;
+    categoryId?: string | null;
+    categoryLabel?: string | null;
+    categoryColor?: string | null;
+    lifeCategory?: string;
+    status?: string;
+    priority?: string;
+    description?: string;
+    subtasks?: { id: string; title: string; done: boolean }[];
+    startDate?: string | null;
+    dueDate?: string | null;
+    dueTimeStart?: string | null;
+    dueTimeEnd?: string | null;
+    pinned?: boolean;
+    projectId?: string | null;
+    projectBoardStatus?: string | null;
+};
+
+export type LifeProjectMemberRow = {
+    id: string;
+    userId: string;
+    role: string;
+    name?: string | null;
+    email?: string | null;
+    profilePhotoURL?: string | null;
+};
+
+export type LifeProjectRow = {
+    id: string;
+    userId: string;
+    title: string;
+    description?: string | null;
+    priority?: string;
+    accentColor?: string;
+    startDate?: string | null;
+    dueDate?: string | null;
+    tags?: string[];
+    archived?: boolean;
+    taskCount?: number;
+    taskCountsByColumn?: Record<string, number>;
+    members?: LifeProjectMemberRow[];
+};
+
+export type LifeGoalRow = {
+    id: string;
+    name: string;
+    targetAmount: number;
+    currentAmount: number;
+    goalType?: string;
+    linkedAccountIds: string[];
+    lifeCategory?: string;
+    quadrant?: string;
+    progressPercent?: number;
+    status?: string;
+    goalYear?: number;
+    description?: string;
+    obstacles?: string[];
+    tasks?: { id: string; title: string; done: boolean }[];
+    targetDeadline?: string | null;
+    quarter?: string;
+    goalKind?: string;
+    goalIcon?: string;
+};
+
 export type FinanceData = {
     userProfile: UserProfile | null;
     userAccounts: Account[];
@@ -145,6 +219,11 @@ export type FinanceData = {
     userNotifications: unknown[];
     household: unknown;
     householdMembers: HouseholdMemberRow[];
+    userGoals: LifeGoalRow[];
+    userLifeTasks: LifeTaskRow[];
+    userLifeTaskCategories: LifeTaskCategoryRow[];
+    userLifeProjects: LifeProjectRow[];
+    userLifeProjectTags?: string[];
 };
 
 export type DashboardFlow = 'gains' | 'expenses';

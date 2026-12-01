@@ -1,0 +1,66 @@
+/**
+ * Tipografia Tarefas — Inter / sistema (paridade Viagens e Dinheiro), fora do Poppins global.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600&display=swap');
+
+.page-content--dashboard-modern:has(#tarefas-page),
+#tarefas-page,
+#tarefas-page .tarefas-page__inner,
+#tarefas-detail-dialog,
+#tarefas-categories-dialog,
+#tarefas-agenda-peek-dialog,
+#tarefas-agenda-schedule-dialog,
+#tarefas-agenda-project-peek-dialog,
+#tarefas-agenda-integrations-dialog,
+#tarefas-projeto-create-dialog {
+    --t-font-sans:
+        'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, 'Segoe UI', sans-serif;
+    --font-family: var(--t-font-sans);
+    --t-weight-regular: 400;
+    --t-weight-medium: 500;
+    --t-weight-semibold: 600;
+    --t-tracking-tight: -0.022em;
+    --t-tracking-normal: -0.011em;
+    --t-tracking-caps: 0.045em;
+    --t-leading-body: 1.45;
+    --t-leading-title: 1.25;
+
+    font-family: var(--t-font-sans);
+    font-weight: var(--t-weight-regular);
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    letter-spacing: var(--t-tracking-normal);
+    line-height: var(--t-leading-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+.page-content--dashboard-modern:has(#tarefas-page) > .app-header.app-header--tarefas {
+    font-family: var(--t-font-sans);
+    font-weight: var(--t-weight-regular);
+    letter-spacing: var(--t-tracking-normal);
+}
+
+.page-content--dashboard-modern:has(#tarefas-page) > .app-header.app-header--tarefas .header-page-title {
+    font-weight: var(--t-weight-semibold);
+    letter-spacing: var(--t-tracking-tight);
+}
+
+#tarefas-page :where(h1, h2, h3, h4, h5, h6),
+#tarefas-detail-dialog :where(h1, h2, h3, h4, h5, h6),
+#tarefas-categories-dialog :where(h1, h2, h3, h4, h5, h6),
+#tarefas-projeto-create-dialog :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: var(--t-weight-semibold);
+    letter-spacing: var(--t-tracking-tight);
+    line-height: var(--t-leading-title);
+}
+
+#tarefas-page :where(input, textarea, select, button),
+#tarefas-detail-dialog :where(input, textarea, select, button),
+#tarefas-categories-dialog :where(input, textarea, select, button),
+#tarefas-agenda-peek-dialog :where(input, textarea, select, button),
+#tarefas-agenda-schedule-dialog :where(input, textarea, select, button),
+#tarefas-projeto-create-dialog :where(input, textarea, select, button) {
+    font-family: inherit;
+}

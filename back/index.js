@@ -48,6 +48,11 @@ import { registerDomainRoutes } from './routes/register-domain-routes.js';
 import { ensureExpenseTripLinkColumns } from './migrations/expense-trip-link.js';
 import { ensureCofrinhoViagemLedgerColumns } from './migrations/cofrinho-viagem-ledger.js';
 import { ensureCofrinhoBucketGoalDeadlineColumn } from './migrations/cofrinho-bucket-goal-deadline.js';
+import { fetchUserLifeTasks } from './life-tasks.js';
+import { fetchUserLifeProjects } from './life-projects.js';
+import { fetchUserLifeProjectTags } from './life-project-tags.js';
+import { fetchUserLifeTaskCategories } from './life-task-categories.js';
+import { ensureTasksSchema } from './migrations/ensure-tasks-schema.js';
 import { ensureCofrinhoMonthlyBalancesTable } from './migrations/cofrinho-monthly-balances.js';
 import { ensureAccountWalletColumns } from './migrations/account-wallet-columns.js';
 import { ensureAgentIntegration } from './migrations/agent-integration.js';
@@ -233,6 +238,10 @@ void ensureCofrinhoBucketGoalDeadlineColumn().catch((e) => {
     console.error('[migration] cofrinho goal deadline (boot):', e?.message || e);
 });
 
+void ensureTasksSchema().catch((e) => {
+    console.error('[migration] tasks schema (boot):', e?.message || e);
+});
+
 void ensureCofrinhoMonthlyBalancesTable().catch((e) => {
     console.error('[migration] cofrinho monthly balances (boot):', e?.message || e);
 });
@@ -307,7 +316,11 @@ app.get('/api/data', requireAuth, async (req, res) => {
         cofrinhoBundle,
         cofrinhoTripPayloadOutflows,
         household,
-        householdMembers
+        householdMembers,
+        userLifeTasksList,
+        userLifeTaskCategoriesList,
+        userLifeProjectsList,
+        userLifeProjectTagsList
     ] = await Promise.all([
             query(
                 `SELECT
@@ -421,7 +434,23 @@ app.get('/api/data', requireAuth, async (req, res) => {
                 return [];
             }),
             fetchHouseholdSummary(uid),
-            fetchHouseholdMembers(uid)
+            fetchHouseholdMembers(uid),
+            fetchUserLifeTasks(uid).catch((e) => {
+                console.error('fetchUserLifeTasks', e);
+                return [];
+            }),
+            fetchUserLifeTaskCategories(uid).catch((e) => {
+                console.error('fetchUserLifeTaskCategories', e);
+                return [];
+            }),
+            fetchUserLifeProjects(uid).catch((e) => {
+                console.error('fetchUserLifeProjects', e);
+                return [];
+            }),
+            fetchUserLifeProjectTags(uid).catch((e) => {
+                console.error('fetchUserLifeProjectTags', e);
+                return [];
+            })
         ]);
     const userDoc = userDocRes.rows[0] || null;
     const userAccounts = Array.isArray(accRes) ? accRes : accRes.rows || [];
@@ -462,7 +491,11 @@ app.get('/api/data', requireAuth, async (req, res) => {
         expenseSplitRequests,
         userNotifications: Array.isArray(userNotifications) ? userNotifications : [],
         household,
-        householdMembers
+        householdMembers,
+        userLifeTasks: Array.isArray(userLifeTasksList) ? userLifeTasksList : [],
+        userLifeTaskCategories: Array.isArray(userLifeTaskCategoriesList) ? userLifeTaskCategoriesList : [],
+        userLifeProjects: Array.isArray(userLifeProjectsList) ? userLifeProjectsList : [],
+        userLifeProjectTags: Array.isArray(userLifeProjectTagsList) ? userLifeProjectTagsList : []
     });
 });
 
@@ -4492,7 +4525,6 @@ async function startServer() {
     } catch (e) {
         console.error('[migration] expense trip link (startup):', e?.message || e);
     }
-
     mountProductionFrontend();
 
     const server = app.listen(PORT, HOST, () => {

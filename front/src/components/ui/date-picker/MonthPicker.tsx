@@ -161,7 +161,7 @@ export function MonthPicker({
     }
 
     const popStyle: CSSProperties | undefined = coords
-        ? { top: coords.top, left: coords.left, width: coords.width }
+        ? { top: coords.top, left: coords.left, width: coords.width, maxHeight: coords.maxHeight }
         : undefined;
 
     const portal =

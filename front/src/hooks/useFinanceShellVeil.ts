@@ -11,7 +11,8 @@ const FINANCE_VEIL_PAGES = new Set<LegacyPageId>([
     'zero-budget',
     'wallet',
     'cofrinhos',
-    'debts'
+    'debts',
+    'tarefas'
 ]);
 
 function financePageBusy(pageId: LegacyPageId, loading: boolean, hasData: boolean): boolean {

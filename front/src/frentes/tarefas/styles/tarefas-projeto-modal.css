@@ -1,0 +1,129 @@
+/* Modal novo projeto — shell igual ao de áreas (#tarefas-categories-dialog) */
+#tarefas-projeto-create-dialog.ui-dialog {
+    --tarefas-canvas-border: color-mix(in srgb, var(--dash-border) 42%, transparent);
+    --tarefas-accent: #c9a84c;
+    --tarefas-text: var(--dash-text-primary, var(--text-color));
+    --tarefas-muted: color-mix(in srgb, var(--dash-text-primary, #fff) 58%, transparent);
+    --tarefas-dialog-surface: var(--dash-layer-canvas, var(--bg-color));
+}
+
+#tarefas-projeto-create-dialog.ui-dialog .ui-dialog__backdrop {
+    background: color-mix(in srgb, var(--dash-layer-canvas, #0b0e11) 55%, transparent);
+    backdrop-filter: blur(10px) saturate(1.02);
+    -webkit-backdrop-filter: blur(10px) saturate(1.02);
+}
+
+#tarefas-projeto-create-dialog.ui-dialog .tarefas-projeto-create-dialog.ui-dialog__panel {
+    width: min(100%, 26rem);
+    max-height: min(92vh, 520px);
+    border: 1px solid var(--tarefas-canvas-border);
+    background: var(--tarefas-dialog-surface);
+    box-shadow: 0 18px 48px color-mix(in srgb, #000 22%, transparent);
+    display: flex;
+    flex-direction: column;
+}
+
+#tarefas-projeto-create-dialog .ui-dialog__header {
+    align-items: center;
+    padding: 0.85rem 1.15rem 0.35rem;
+}
+
+#tarefas-projeto-create-dialog .ui-dialog__title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--tarefas-text);
+}
+
+#tarefas-projeto-create-dialog .ui-dialog__body {
+    padding: 0.35rem 1.15rem 0.85rem;
+}
+
+#tarefas-projeto-create-dialog .tarefas-projeto-create-dialog__footer.ui-dialog__footer {
+    border-top: 1px solid var(--tarefas-canvas-border);
+    background: transparent;
+    padding: 0.9rem 1.15rem 1.05rem;
+    gap: 0.65rem;
+    justify-content: flex-end;
+}
+
+#tarefas-projeto-create-dialog input,
+#tarefas-projeto-create-dialog button {
+    -webkit-tap-highlight-color: transparent;
+    font-family: inherit;
+}
+
+#tarefas-projeto-create-dialog input:focus,
+#tarefas-projeto-create-dialog input:focus-visible,
+#tarefas-projeto-create-dialog button:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+#tarefas-projeto-create-dialog .ui-control {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--tarefas-canvas-border);
+    background: color-mix(in srgb, var(--dash-text-primary) 4%, transparent);
+    color: var(--tarefas-text);
+    padding: 0.55rem 0.7rem;
+    font-size: 0.9rem;
+}
+
+#tarefas-projeto-create-dialog .ui-control:focus {
+    border-color: color-mix(in srgb, var(--tarefas-accent) 45%, var(--tarefas-canvas-border));
+}
+
+.tarefas-projeto-create-dialog__lead {
+    margin: 0 0 0.85rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--tarefas-muted);
+}
+
+.tarefas-projeto-create-dialog__error {
+    margin: 0.65rem 0 0;
+    font-size: 0.82rem;
+    color: color-mix(in srgb, #e85d5d 85%, var(--tarefas-text));
+}
+
+.tarefas-projeto-create-dialog__btn {
+    border-radius: 999px;
+    padding: 0.58rem 1.25rem;
+    font-size: 0.88rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        transform 0.12s ease;
+}
+
+.tarefas-projeto-create-dialog__btn--ghost {
+    border: 1px solid var(--tarefas-canvas-border);
+    background: color-mix(in srgb, var(--dash-text-primary, #000) 5%, transparent);
+    color: var(--tarefas-text);
+}
+
+.tarefas-projeto-create-dialog__btn--ghost:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--tarefas-accent) 35%, var(--tarefas-canvas-border));
+    background: color-mix(in srgb, var(--dash-text-primary, #000) 8%, transparent);
+}
+
+.tarefas-projeto-create-dialog__btn--primary {
+    border: none;
+    background: var(--tarefas-accent);
+    color: #14120c;
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--tarefas-accent) 45%, transparent);
+}
+
+.tarefas-projeto-create-dialog__btn--primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tarefas-accent) 92%, #fff);
+    transform: translateY(-1px);
+}
+
+.tarefas-projeto-create-dialog__btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}

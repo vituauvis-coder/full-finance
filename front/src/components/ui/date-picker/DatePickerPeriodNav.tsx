@@ -1,5 +1,5 @@
 import { MaterialIcon } from '../../icons/MaterialIcon';
-import { MONTH_NAMES_PT, monthTitlePt, shiftMonth, yearOptionsForPicker } from '../../../lib/calendarUi';
+import { MONTH_SHORT_PT, monthTitlePt, shiftMonth, yearOptionsForPicker } from '../../../lib/calendarUi';
 
 type Cursor = { year: number; month: number };
 
@@ -34,7 +34,7 @@ export function DatePickerPeriodNav({ cursor, onCursorChange, min, max, onOpenMo
                         onCursorChange({ year: cursor.year, month: Number(e.target.value) })
                     }
                 >
-                    {MONTH_NAMES_PT.map((name, monthIndex) => (
+                    {MONTH_SHORT_PT.map((name, monthIndex) => (
                         <option key={name} value={monthIndex}>
                             {name}
                         </option>

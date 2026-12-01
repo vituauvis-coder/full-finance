@@ -2,7 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { DashboardHeaderActions } from '../../frentes/dashboard/components/header/DashboardHeaderActions';
 import { useFinanceShellVeil } from '../../hooks/useFinanceShellVeil';
 import { useViagensShellVeil } from '../../hooks/useViagensShellVeil';
-import { LEGACY_PAGE_HEADERS, legacyPageIdFromPath } from '../../legacy/routeMap';
+import { LEGACY_PAGE_HEADERS, legacyPageIdFromPath, tarefasHeaderMeta } from '../../legacy/routeMap';
 import {
     AppHeaderTitleSkeleton,
     HeaderNotificationsSkeleton,
@@ -17,11 +17,14 @@ import { CofrinhosHeaderActions } from '../../frentes/dinheiro/components/cofrin
 import { DebtsHeaderActions } from '../../frentes/dinheiro/components/debts/DebtsHeaderActions';
 import { WalletHeaderActions } from '../../frentes/dinheiro/components/WalletHeaderActions';
 import { EstudosHeaderActions } from '../../frentes/estudos/components/EstudosHeaderActions';
+import { TarefasHeaderActions } from '../../frentes/tarefas/components/TarefasHeaderActions';
 
 export function LegacyAppHeader() {
     const { pathname } = useLocation();
     const pageId = legacyPageIdFromPath(pathname) ?? 'dashboard';
     const meta = LEGACY_PAGE_HEADERS[pageId];
+    const tarefasMeta = pageId === 'tarefas' ? tarefasHeaderMeta(pathname) : null;
+    const tarefasAgendaHome = pathname === '/tarefas' || pathname === '/tarefas/';
     const viagensAtlas = pathname === '/viagens' || pathname === '/viagens/';
     const shellVeil = useFinanceShellVeil(pageId) || useViagensShellVeil(pageId);
 
@@ -37,14 +40,17 @@ export function LegacyAppHeader() {
                     ) : (
                         <div className="header-page-heading header-page-heading--emoji-swap" id="header-page-heading" aria-live="polite">
                             <span className="header-page-emoji" id="current-page-emoji" aria-hidden="true">
-                                {meta.materialIcon ? (
-                                    <MaterialIcon name={meta.materialIcon} variant="app" />
+                                {tarefasMeta?.materialIcon || meta.materialIcon ? (
+                                    <MaterialIcon
+                                        name={tarefasMeta?.materialIcon ?? meta.materialIcon!}
+                                        variant="app"
+                                    />
                                 ) : (
                                     <i className={`fas ${meta.icon}`} aria-hidden="true"></i>
                                 )}
                             </span>
                             <span className="header-page-title" id="current-page-title">
-                                {meta.title}
+                                {tarefasMeta?.title ?? meta.title}
                             </span>
                         </div>
                     )}
@@ -79,9 +85,14 @@ export function LegacyAppHeader() {
                             <CofrinhosHeaderActions hidden={pageId !== 'cofrinhos'} />
                             <DebtsHeaderActions hidden={pageId !== 'debts'} />
                             <EstudosHeaderActions hidden={pageId !== 'estudos'} />
+                            <TarefasHeaderActions hidden={pageId !== 'tarefas' || tarefasAgendaHome} />
                         </>
                     )}
-                    {shellVeil ? <HeaderNotificationsSkeleton /> : <HeaderNotifications />}
+                    {shellVeil ? (
+                        <HeaderNotificationsSkeleton />
+                    ) : pageId === 'tarefas' ? null : (
+                        <HeaderNotifications />
+                    )}
                 </div>
             </header>
         </>

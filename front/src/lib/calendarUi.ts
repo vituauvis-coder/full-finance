@@ -105,6 +105,14 @@ export function formatDateLabelPt(isoKey: string): string {
     return label.replace(/\sde\s/g, ' ').replace(/\./g, '').trim();
 }
 
+/** DD/MM/aa — compacto para campos estreitos (tarefa, etc.). */
+export function formatDateCompactPt(isoKey: string): string {
+    const k = isoKey.trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return '—';
+    const [y, m, d] = k.split('-');
+    return `${d}/${m}/${y.slice(-2)}`;
+}
+
 /** Mantém alias usado em viagens */
 export const formatTripDayShort = formatDateLabelPt;
 

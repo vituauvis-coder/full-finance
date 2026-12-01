@@ -15,7 +15,6 @@ import {
     cashBalanceHistoryMonthLabel,
     computeCashBalanceMonthOverview
 } from '../domain/cashBalanceMonthHistory';
-import { walletMonthFlowCarryPolicyLabel, walletMonthReceivesCarryFromPreviousMonth } from '../domain/walletMonthFlowSaldo';
 
 type Props = {
     open: boolean;
@@ -52,7 +51,6 @@ export function CashBalanceOutflowHistoryModal({
 
     const titleSuffix = accountLabel?.trim() ? ` · ${accountLabel.trim()}` : '';
     const focusDay = selectedDay;
-    const receivesCarry = walletMonthReceivesCarryFromPreviousMonth(heatmapYear, heatmapMonthIndex);
 
     return (
         <Dialog open={open} onClose={onClose} id="cash-balance-outflow-history-modal">
@@ -94,32 +92,18 @@ export function CashBalanceOutflowHistoryModal({
                         <strong className="cash-balance-history-dialog__hero-value cash-balance-history-dialog__hero-value--balance">
                             {formatBRL(overview.balanceAtAsOf, currency)}
                         </strong>
-                        <span className="cash-balance-history-dialog__hero-meta">
-                            {receivesCarry ? (
-                                <>
-                                    Herdado {formatBRL(overview.carryBeforeMonth, currency)} + fluxo de {monthLabel}{' '}
-                                    {formatSignedBRL(overview.monthFlowSaldo, currency)}.
-                                </>
-                            ) : (
-                                <>
-                                    Neste mês o saldo não herda meses antigos — só o fluxo de {monthLabel}{' '}
-                                    {formatSignedBRL(overview.monthFlowSaldo, currency)}.
-                                </>
-                            )}
-                            <br />
-                            Em cada dia: {receivesCarry ? 'herdado + ' : ''}entradas − saídas (Carteira) até a data. Lista =
-                            extrato civil.
-                            <br />
-                            {overview.movements} lançamento{overview.movements === 1 ? '' : 's'} no extrato abaixo.
-                        </span>
+                        <div className="cash-balance-history-dialog__hero-flows" aria-label="Fluxo do mês">
+                            <span className="cash-balance-history-dialog__day-chip cash-balance-history-dialog__day-chip--in">
+                                +{formatBRL(overview.monthIncome, currency)}
+                            </span>
+                            <span className="cash-balance-history-dialog__day-chip cash-balance-history-dialog__day-chip--out">
+                                −{formatBRL(overview.monthOut, currency)}
+                            </span>
+                            <span className={netFlowChipClass(overview.monthFlowSaldo)}>
+                                {formatSignedBRL(overview.monthFlowSaldo, currency)}
+                            </span>
+                        </div>
                     </div>
-
-                    <p className="cash-balance-history-dialog__hint">
-                        {walletMonthFlowCarryPolicyLabel()}
-                        {focusDay != null
-                            ? ` Destaque no dia ${focusDay} selecionado no calendário.`
-                            : ' Selecione um dia no calendário para destacar a data.'}
-                    </p>
 
                     {daySections.length === 0 ? (
                         <p className="cash-balance-history-dialog__empty">
@@ -130,7 +114,9 @@ export function CashBalanceOutflowHistoryModal({
                             className="cash-balance-history-dialog__month"
                             aria-label={`Histórico de ${monthLabel}`}
                         >
-                            {daySections.map((section) => (
+                            {daySections.map((section) => {
+                                const dayNet = section.totalIn - section.totalOut;
+                                return (
                                 <section
                                     key={section.day}
                                     className={`cash-balance-history-dialog__day-block${
@@ -141,17 +127,20 @@ export function CashBalanceOutflowHistoryModal({
                                     <header className="cash-balance-history-dialog__day-head">
                                         <span className="cash-balance-history-dialog__day-title">{section.dayLabel}</span>
                                         <div className="cash-balance-history-dialog__day-head-meta">
-                                            <span className="cash-balance-history-dialog__day-flows">
-                                                <span className="cash-balance-history-dialog__day-in">
+                                            <div
+                                                className="cash-balance-history-dialog__day-flows"
+                                                aria-label="Entradas, saídas e saldo do dia"
+                                            >
+                                                <span className="cash-balance-history-dialog__day-chip cash-balance-history-dialog__day-chip--in">
                                                     +{formatBRL(section.totalIn, currency)}
                                                 </span>
-                                                <span className="cash-balance-history-dialog__day-sep" aria-hidden>
-                                                    ·
-                                                </span>
-                                                <span className="cash-balance-history-dialog__day-out">
+                                                <span className="cash-balance-history-dialog__day-chip cash-balance-history-dialog__day-chip--out">
                                                     −{formatBRL(section.totalOut, currency)}
                                                 </span>
-                                            </span>
+                                                <span className={netFlowChipClass(dayNet)}>
+                                                    {formatSignedBRL(dayNet, currency)}
+                                                </span>
+                                            </div>
                                             <strong className="cash-balance-history-dialog__day-balance">
                                                 Saldo {formatBRL(section.balanceEnd, currency)}
                                             </strong>
@@ -163,7 +152,8 @@ export function CashBalanceOutflowHistoryModal({
                                         ))}
                                     </ul>
                                 </section>
-                            ))}
+                            );
+                            })}
                         </div>
                     )}
                 </DialogBody>
@@ -177,6 +167,13 @@ function formatSignedBRL(value: number, currency: string): string {
     if (value > 0) return `+${abs}`;
     if (value < 0) return `−${abs}`;
     return formatBRL(0, currency);
+}
+
+function netFlowChipClass(net: number): string {
+    const base = 'cash-balance-history-dialog__day-chip cash-balance-history-dialog__day-chip--net';
+    if (net === 0) return `${base} cash-balance-history-dialog__day-chip--net-zero`;
+    if (net > 0) return `${base} cash-balance-history-dialog__day-chip--net-pos`;
+    return `${base} cash-balance-history-dialog__day-chip--net-neg`;
 }
 
 function HistoryRow({

@@ -27,11 +27,11 @@ export async function fetchCofrinhoTripPayloadOutflows(userId) {
                 trip_id AS "tripId",
                 trip_expense_id AS "tripExpenseId"
          FROM expenses
-         WHERE (array_length($1::text[], 1) IS NOT NULL AND id = ANY($1::text[]))
+         WHERE (cardinality($1::uuid[]) > 0 AND id = ANY($1::uuid[]))
             OR (
-                array_length($2::text[], 1) IS NOT NULL
-                AND array_length($3::text[], 1) IS NOT NULL
-                AND trip_id = ANY($2::text[])
+                cardinality($2::uuid[]) > 0
+                AND cardinality($3::text[]) > 0
+                AND trip_id = ANY($2::uuid[])
                 AND trip_expense_id = ANY($3::text[])
             )`,
         [financeIds, tripIds, tripExpenseIds]

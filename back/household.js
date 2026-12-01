@@ -155,7 +155,8 @@ export async function ensureHouseholdForUser(uid) {
 export async function fetchHouseholdMembers(uid) {
     await ensureHouseholdForUser(uid);
     const { rows } = await query(
-        `SELECT u.id, u.name, u.email, hm.role, u.finance_preferences AS "financePreferences"
+        `SELECT u.id, u.name, u.email, hm.role, u.profile_photo_url AS "profilePhotoURL",
+                u.finance_preferences AS "financePreferences"
          FROM household_members hm
          JOIN users u ON u.id = hm.user_id
          WHERE hm.household_id IN ${householdIdsForUserSql(1)}
@@ -167,8 +168,23 @@ export async function fetchHouseholdMembers(uid) {
         name: r.name,
         email: r.email,
         role: r.role,
+        profilePhotoURL: r.profilePhotoURL,
         travelDocument: travelDocumentFromFinancePreferences(r.financePreferences)
     }));
+}
+
+export async function usersShareHousehold(userA, userB) {
+    if (!userA || !userB || userA === userB) return false;
+    await ensureHouseholdForUser(userA);
+    const { rows } = await query(
+        `SELECT 1
+         FROM household_members ha
+         INNER JOIN household_members hb ON ha.household_id = hb.household_id
+         WHERE ha.user_id = $1 AND hb.user_id = $2
+         LIMIT 1`,
+        [userA, userB]
+    );
+    return Boolean(rows[0]);
 }
 
 export async function fetchHouseholdSummary(uid) {

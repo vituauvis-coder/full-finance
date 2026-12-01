@@ -1,0 +1,617 @@
+#tarefas-page.tarefas-page--modern .tarefas-page__inner {
+    max-width: none;
+    width: 100%;
+    min-width: 0;
+}
+
+.tarefas-page__inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-bottom: 2rem;
+    min-width: 0;
+}
+
+/* Lista — preenche altura útil (page-content → screen-swap → página) */
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--lista),
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--quadro) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+    overflow: hidden;
+}
+
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--lista) .screen-swap,
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--lista) .screen-swap__stage,
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--quadro) .screen-swap,
+.page-content.page-content--dashboard-modern:has(#tarefas-page.tarefas-page--quadro) .screen-swap__stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#tarefas-page.tarefas-page--modern:is(.tarefas-page--lista, .tarefas-page--quadro) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+}
+
+#tarefas-page.tarefas-page--modern.tarefas-page--lista > .tarefas-page__inner--lista,
+#tarefas-page.tarefas-page--modern.tarefas-page--quadro > .tarefas-page__inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 0.5rem;
+    display: flex;
+    flex-direction: column;
+}
+
+#tarefas-page.tarefas-page--quadro .tarefas-toolbar,
+#tarefas-page.tarefas-page--lista .tarefas-toolbar {
+    flex-shrink: 0;
+}
+
+#tarefas-page.tarefas-page--quadro .tarefas-board-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.tarefas-list-shell {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+}
+
+.tarefas-list-shell--empty {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+    justify-content: stretch;
+}
+
+.tarefas-list-shell--empty .tarefas-list__empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tarefas-toolbar__lead {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--tarefas-muted);
+}
+
+.tarefas-toolbar--minimal .tarefas-toolbar__row {
+    width: 100%;
+}
+
+.tarefas-toolbar__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+}
+
+.tarefas-toolbar__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.tarefas-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--tarefas-canvas-border);
+    background: transparent;
+    color: var(--tarefas-text);
+    font-size: 0.78rem;
+    padding: 0.28rem 0.65rem;
+    cursor: pointer;
+}
+
+.tarefas-chip.is-active {
+    border-color: color-mix(in srgb, var(--tarefas-chip-accent, var(--tarefas-accent)) 55%, var(--tarefas-canvas-border));
+    background: color-mix(in srgb, var(--tarefas-chip-accent, var(--tarefas-accent)) 12%, transparent);
+}
+
+.tarefas-toolbar__views {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.tarefas-view-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 10px;
+    padding: 0.35rem 0.5rem;
+    color: var(--tarefas-muted);
+    cursor: pointer;
+}
+
+.tarefas-view-tab.is-active {
+    border-color: var(--tarefas-canvas-border);
+    background: color-mix(in srgb, var(--dash-text-primary) 4%, transparent);
+    color: var(--tarefas-text);
+}
+
+.tarefas-board-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+    padding-bottom: 0.35rem;
+    margin-inline: -0.15rem;
+    padding-inline: 0.15rem;
+}
+
+.tarefas-board {
+    --tarefas-board-col-min: 9.5rem;
+    display: grid;
+    grid-template-columns: repeat(var(--tarefas-board-cols, 4), minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    gap: 0.38rem;
+    flex: 1 1 auto;
+    min-height: 100%;
+    height: 100%;
+    align-items: stretch;
+}
+
+@media (max-width: 900px) {
+    .tarefas-board {
+        --tarefas-board-col-min: 10.5rem;
+        width: max-content;
+        min-width: 100%;
+        grid-template-columns: repeat(var(--tarefas-board-cols, 4), minmax(var(--tarefas-board-col-min), 16rem));
+    }
+}
+
+@media (max-width: 640px) {
+    .tarefas-board {
+        --tarefas-board-col-min: 9.75rem;
+        grid-template-columns: repeat(var(--tarefas-board-cols, 4), minmax(var(--tarefas-board-col-min), 14.5rem));
+    }
+}
+
+.tarefas-board__col {
+    border: 1px solid color-mix(in srgb, var(--tarefas-col-accent, var(--tarefas-canvas-border)) 38%, var(--tarefas-canvas-border));
+    border-radius: 14px;
+    background: color-mix(
+        in srgb,
+        var(--tarefas-col-accent, var(--tarefas-accent)) 34%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    padding: 0.7rem 0.65rem 0.75rem;
+    min-width: var(--tarefas-board-col-min, 11.5rem);
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    min-height: 0;
+    height: 100%;
+}
+
+.tarefas-board__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--tarefas-col-accent) 92%, var(--tarefas-text));
+}
+
+.tarefas-board__head h3 {
+    margin: 0;
+    font-size: inherit;
+}
+
+.tarefas-board__head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.tarefas-board__add {
+    display: grid;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--tarefas-canvas-border);
+    background: color-mix(in srgb, var(--tarefas-col-accent, var(--tarefas-accent)) 12%, transparent);
+    color: inherit;
+    cursor: pointer;
+}
+
+.tarefas-board__add:hover {
+    border-color: color-mix(in srgb, var(--tarefas-col-accent, var(--tarefas-accent)) 45%, var(--tarefas-canvas-border));
+}
+
+.tarefas-board__cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding-right: 0.1rem;
+}
+
+.tarefas-board__cards::after {
+    content: '';
+    flex: 1 1 auto;
+    min-height: 0.35rem;
+}
+
+.tarefas-board__col-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    min-height: 5.5rem;
+    padding: 0.5rem;
+    border-radius: 10px;
+    border: 1px dashed color-mix(in srgb, var(--tarefas-canvas-border) 85%, transparent);
+    font-size: 0.74rem;
+    color: var(--tarefas-muted);
+    text-align: center;
+}
+
+.tarefas-board__card {
+    position: relative;
+    width: 100%;
+    border: 1px solid color-mix(in srgb, var(--tarefas-card-accent, var(--tarefas-canvas-border)) 32%, var(--tarefas-canvas-border));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--tarefas-card-accent, var(--dash-text-primary)) 10%, transparent);
+    padding: 0.48rem 0.65rem 0.48rem 0.5rem;
+    display: grid;
+    grid-template-columns: 0.82rem minmax(0, 1fr);
+    gap: 0.32rem 0.42rem;
+    align-items: start;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    color: var(--tarefas-text);
+    overflow: hidden;
+    box-shadow: none;
+}
+
+.tarefas-board__card:hover {
+    border-color: color-mix(in srgb, var(--tarefas-card-accent) 35%, var(--tarefas-canvas-border));
+}
+
+.tarefas-board__card-accent {
+    display: none;
+}
+
+.tarefas-board__card-check {
+    display: grid;
+    place-items: center;
+    width: 0.82rem;
+    height: 0.82rem;
+    margin-top: 0.14rem;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: color-mix(in srgb, var(--tarefas-text) 50%, var(--tarefas-muted));
+    cursor: pointer;
+    padding: 0;
+    z-index: 1;
+    line-height: 0;
+}
+
+.tarefas-board__check-glyph {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 999px;
+    border: 1.5px solid color-mix(in srgb, var(--tarefas-text) 42%, var(--tarefas-muted));
+    background: transparent;
+}
+
+.tarefas-board__card-check.is-done .tarefas-board__check-glyph {
+    border-color: color-mix(in srgb, #5ec992 88%, var(--tarefas-text));
+    background: color-mix(in srgb, #5ec992 22%, transparent);
+    color: color-mix(in srgb, #5ec992 95%, var(--tarefas-text));
+}
+
+#tarefas-page .tarefas-board__card-check .material-symbols-rounded {
+    font-size: 0.62rem;
+    line-height: 1;
+    font-variation-settings: 'FILL' 1, 'wght' 650, 'GRAD' 0, 'opsz' 20 !important;
+}
+
+.tarefas-board__card--done .tarefas-board__card-check {
+    color: color-mix(in srgb, #5ec992 88%, var(--tarefas-text));
+}
+
+.tarefas-board__card-check:hover:not(:disabled) {
+    color: var(--tarefas-text);
+}
+
+.tarefas-board__card-body {
+    min-width: 0;
+    border: none;
+    background: transparent;
+    padding: 0.04rem 0 0;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+    color: inherit;
+    font: inherit;
+}
+
+.tarefas-board__card-status {
+    font-size: 0.68rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 0.12rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--tarefas-canvas-border);
+    background: color-mix(in srgb, var(--dash-text-primary) 4%, transparent);
+}
+
+.tarefas-board__card-status--agora {
+    border-color: color-mix(in srgb, #5b9fd4 50%, var(--tarefas-canvas-border));
+    color: color-mix(in srgb, #5b9fd4 92%, var(--tarefas-text));
+}
+
+.tarefas-board__card-status--feita {
+    border-color: color-mix(in srgb, #5ec992 45%, var(--tarefas-canvas-border));
+    color: color-mix(in srgb, #5ec992 90%, var(--tarefas-text));
+}
+
+.tarefas-board__card-status--nao {
+    opacity: 0.75;
+}
+
+.tarefas-board__card-priority {
+    color: var(--tarefas-muted);
+}
+
+.tarefas-board__card-priority--media {
+    color: color-mix(in srgb, #e8c547 85%, var(--tarefas-text));
+}
+
+.tarefas-board__card-priority--alta {
+    color: color-mix(in srgb, #f97316 90%, var(--tarefas-text));
+}
+
+.tarefas-board__card-done {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.68rem;
+    font-weight: 650;
+    color: color-mix(in srgb, #5ec992 92%, var(--tarefas-text));
+}
+
+.tarefas-board__card--done {
+    opacity: 0.78;
+    background: color-mix(in srgb, var(--dash-text-primary) 3%, transparent);
+}
+
+.tarefas-board__card--done .tarefas-board__card-title {
+    text-decoration: line-through;
+    color: var(--tarefas-muted);
+    font-weight: 550;
+}
+
+.tarefas-board__card-title {
+    font-weight: 450;
+    line-height: 1.38;
+    letter-spacing: -0.014em;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tarefas-board__card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.tarefas-board__card-due {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    color: var(--tarefas-muted);
+}
+
+.tarefas-board__card-subtasks {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    color: var(--tarefas-muted);
+}
+
+.tarefas-board__card-subtasks-bar {
+    display: inline-block;
+    width: 2.5rem;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--dash-text-primary) 10%, transparent);
+    margin-left: 0.15rem;
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.tarefas-board__card-subtasks-bar span {
+    display: block;
+    height: 100%;
+    background: var(--tarefas-card-accent);
+    border-radius: inherit;
+}
+
+.tarefas-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--tarefas-canvas-border);
+    border-radius: 14px;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+    display: flex;
+    flex-direction: column;
+}
+
+.tarefas-list__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    flex: 0 0 auto;
+    border-bottom: 1px solid color-mix(in srgb, var(--tarefas-canvas-border) 75%, transparent);
+    background: color-mix(
+        in srgb,
+        var(--tarefas-list-cat, var(--tarefas-accent)) 24%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+}
+
+.tarefas-list__item:last-child {
+    border-bottom: none;
+}
+
+.tarefas-list::after {
+    content: '';
+    flex: 1 1 auto;
+    min-height: 0;
+    background: color-mix(
+        in srgb,
+        var(--dash-text-primary) 4%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+}
+
+.tarefas-list__item--done {
+    background: color-mix(
+        in srgb,
+        var(--tarefas-list-cat, var(--tarefas-accent)) 12%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    opacity: 0.9;
+}
+
+.tarefas-list__check {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    align-self: stretch;
+    border: none;
+    border-right: 1px solid color-mix(in srgb, var(--tarefas-canvas-border) 50%, transparent);
+    background: color-mix(in srgb, var(--tarefas-list-cat, var(--tarefas-accent)) 18%, transparent);
+    color: var(--tarefas-muted);
+    cursor: pointer;
+    padding: 0;
+    line-height: 0;
+}
+
+.tarefas-list__check.is-done {
+    color: color-mix(in srgb, #5ec992 92%, var(--tarefas-text));
+}
+
+.tarefas-list__row {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.78rem 0.92rem;
+    border: none;
+    background: transparent;
+    color: var(--tarefas-text);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--tarefas-list-cat, var(--tarefas-accent)) 82%, transparent);
+}
+
+.tarefas-list__title {
+    flex: 1 1 8rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+    letter-spacing: -0.01em;
+}
+
+.tarefas-list__title.is-done {
+    text-decoration: line-through;
+    color: var(--tarefas-muted);
+    font-weight: 550;
+}
+
+.tarefas-list__pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.tarefas-list__due {
+    font-size: 0.75rem;
+    color: var(--tarefas-muted);
+}
+
+.tarefas-list__empty,
+.tarefas-calendar-placeholder {
+    border: 1px solid var(--tarefas-canvas-border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    color: var(--tarefas-muted);
+    text-align: center;
+    background: transparent;
+    width: 100%;
+    margin: 0;
+}
+
+.tarefas-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.tarefas-header-actions__icon-btn {
+    border: 1px solid var(--tarefas-canvas-border);
+    background: transparent;
+    border-radius: 999px;
+    width: 2.1rem;
+    height: 2.1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--tarefas-text);
+}

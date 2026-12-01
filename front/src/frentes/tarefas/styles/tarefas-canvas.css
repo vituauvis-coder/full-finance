@@ -1,0 +1,68 @@
+#tarefas-page.tarefas-page--modern {
+    --tarefas-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --tarefas-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --tarefas-accent: #c9a84c;
+    --tarefas-accent-muted: color-mix(in srgb, var(--tarefas-accent) 82%, var(--dash-text-primary));
+    --tarefas-text: var(--dash-text-primary);
+    --tarefas-muted: color-mix(in srgb, var(--dash-text-primary) 58%, transparent);
+}
+
+/* Agenda — alinhada ao dourado / canvas do módulo (sem pastéis verdes) */
+#tarefas-page.tarefas-page--agenda {
+    --tarefas-agenda-highlight: var(--tarefas-accent);
+    --tarefas-agenda-surface: color-mix(
+        in srgb,
+        var(--dash-text-primary) 5%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    --tarefas-agenda-surface-raised: color-mix(
+        in srgb,
+        var(--dash-text-primary) 9%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    --tarefas-agenda-surface-elevated: color-mix(
+        in srgb,
+        var(--dash-text-primary) 13%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    --tarefas-agenda-inset-highlight: color-mix(in srgb, var(--dash-text-primary) 10%, transparent);
+}
+
+#tarefas-page.tarefas-page--projetos {
+    --tarefas-agenda-surface: color-mix(
+        in srgb,
+        var(--dash-text-primary) 5%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    --tarefas-agenda-surface-raised: color-mix(
+        in srgb,
+        var(--dash-text-primary) 9%,
+        var(--dash-layer-canvas, var(--dash-layer-raised, #12151a))
+    );
+    --tarefas-projeto-hero-accent: color-mix(in srgb, var(--tarefas-accent) 55%, #3d4f8f);
+}
+
+[data-theme='light'] #tarefas-page.tarefas-page--projetos {
+    --tarefas-agenda-surface: color-mix(in srgb, var(--dash-text-primary) 4%, #f6f7fb);
+    --tarefas-agenda-surface-raised: color-mix(in srgb, #fff 88%, #e8ecf4);
+}
+
+[data-theme='light'] #tarefas-page.tarefas-page--agenda {
+  --tarefas-agenda-surface: color-mix(in srgb, var(--dash-text-primary) 4%, #f6f7fb);
+    --tarefas-agenda-surface-raised: color-mix(in srgb, #fff 88%, #e8ecf4);
+    --tarefas-agenda-surface-elevated: #ffffff;
+}
+
+.page-content--dashboard-modern > .app-header.app-header--tarefas .header-page-emoji .app-icon {
+    color: var(--tarefas-accent-muted);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--tarefas .header-page-title {
+    color: var(--tarefas-accent-muted);
+}
+
+.app-header--tarefas .header-page-actions .btn-primary.header-action-btn {
+    background-color: var(--tarefas-accent);
+    border-color: var(--tarefas-accent);
+    color: #fff;
+}
