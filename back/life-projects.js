@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { query } from './db.js';
 import { ensureTasksSchema } from './migrations/ensure-tasks-schema.js';
-import { parseGoalTasks } from '../motor/metas/goal-detail-json.js';
+import { parseGoalTasks } from '../motor/tarefas/task-detail-json.js';
 import {
     normalizeProjectBoardStatus,
     projectBoardAccent,

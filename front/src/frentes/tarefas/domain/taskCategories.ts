@@ -3,4 +3,4 @@ export {
     META_CATEGORY_KEYS as TAREFA_CATEGORY_KEYS,
     metaCategoryMeta,
     normalizeMetaCategory as normalizeTarefaCategory
-} from '@motor/metas/goal-categories.js';
+} from '@motor/tarefas/life-area-categories.js';

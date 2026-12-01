@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { query } from './db.js';
 import { ensureTasksSchema } from './migrations/ensure-tasks-schema.js';
 import { ensureUserTaskCategories, resolveTaskCategoryId } from './life-task-categories.js';
-import { parseGoalTasks, serializeGoalTasks } from '../motor/metas/goal-detail-json.js';
+import { parseGoalTasks, serializeGoalTasks } from '../motor/tarefas/task-detail-json.js';
 import { normalizeCategoryColor } from '../motor/tarefas/category-color.js';
 import { normalizeTaskPriority } from '../motor/tarefas/task-priority.js';
 import { normalizeTaskStatus } from '../motor/tarefas/task-lifecycle.js';
