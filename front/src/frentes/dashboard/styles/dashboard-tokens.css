@@ -7,15 +7,17 @@
  * layer-control → pill ativo / hover
  */
 
-.page-content--dashboard-modern,
+.page-content--dashboard-modern:not(:has(#viagens-page)),
 .page-content--profile-modern,
-.page-content--dashboard-modern > section.page.active,
-#viagens-page:not(.viagens-page--ficha),
+.page-content--dashboard-modern:not(:has(#viagens-page)) > section.page.active,
 #viagens-page.viagens-page--ficha:has(.voos-page),
 #dashboard-page.dashboard-page--modern,
 #gains-page.movements-page--modern,
 #expenses-page.movements-page--modern,
 #zero-budget-page.zero-budget-page,
+#debts-page.debts-page--modern,
+#cofrinhos-page.cofrinhos-page--modern,
+#wallet-page.wallet-page--modern,
 #profile-page.profile-page--modern,
 #estudos-page.estudos-page {
     --dash-text-primary: #1d1d1f;
@@ -41,6 +43,25 @@
     --dash-surface-border: var(--dash-panel-border);
     --dash-surface-radius: var(--dash-panel-radius);
     --dash-surface-shadow: var(--dash-raised-ring);
+
+    /* Sobretom minimal — degradê + lift sobre o canvas */
+    --dash-canvas-lift-top: color-mix(in srgb, var(--dash-text-primary) 4.5%, var(--dash-layer-canvas));
+    --dash-canvas-lift-mid: color-mix(in srgb, var(--dash-text-primary) 2%, var(--dash-layer-canvas));
+    --dash-canvas-lift-grad: linear-gradient(
+        168deg,
+        var(--dash-canvas-lift-top) 0%,
+        var(--dash-canvas-lift-mid) 46%,
+        color-mix(in srgb, var(--dash-canvas-lift-mid) 55%, var(--dash-layer-canvas)) 100%
+    );
+    --dash-canvas-inset-fill: color-mix(in srgb, var(--dash-text-primary) 2.8%, var(--dash-layer-canvas));
+    --dash-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, var(--dash-text-primary) 7%, transparent),
+        0 10px 26px -16px color-mix(in srgb, #000 18%, transparent);
+    --dash-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, var(--dash-text-primary) 6%, transparent);
+    --finance-canvas-panel: var(--dash-canvas-lift-grad);
+    --finance-canvas-elev: var(--dash-canvas-elev-soft);
+    --finance-canvas-inset: var(--dash-canvas-inset-fill);
+    --finance-canvas-hover: color-mix(in srgb, var(--dash-text-primary) 6%, var(--dash-layer-canvas));
 
     /* Ritmo vertical e gutters (header → timeline → KPIs → blocos) */
     --dash-stack-gap: 1.25rem;
@@ -75,15 +96,16 @@
     --dash-warning: var(--warning-color);
 }
 
-[data-theme='dark'] .page-content--dashboard-modern,
+[data-theme='dark'] .page-content--dashboard-modern:not(:has(#viagens-page)),
 [data-theme='dark'] .page-content--profile-modern,
-[data-theme='dark'] .page-content--dashboard-modern > section.page.active,
-[data-theme='dark'] #viagens-page:not(.viagens-page--ficha),
+[data-theme='dark'] .page-content--dashboard-modern:not(:has(#viagens-page)) > section.page.active,
 [data-theme='dark'] #viagens-page.viagens-page--ficha:has(.voos-page),
 [data-theme='dark'] #dashboard-page.dashboard-page--modern,
 [data-theme='dark'] #gains-page.movements-page--modern,
 [data-theme='dark'] #expenses-page.movements-page--modern,
 [data-theme='dark'] #zero-budget-page.zero-budget-page,
+[data-theme='dark'] #debts-page.debts-page--modern,
+[data-theme='dark'] #cofrinhos-page.cofrinhos-page--modern,
 [data-theme='dark'] #profile-page.profile-page--modern,
 [data-theme='dark'] #estudos-page.estudos-page {
     --dash-text-primary: #f5f5f7;
@@ -93,10 +115,10 @@
     --dash-border-strong: rgba(255, 255, 255, 0.16);
     --dash-focus-ring: rgba(255, 255, 255, 0.22);
 
-  /* Grafite escuro → cartões um pouco mais claros → poços/inset */
-    --dash-layer-canvas: #111113;
+  /* Canvas preto azulado (paridade ficha Viagens) → cartões raised → inset suave */
+    --dash-layer-canvas: #0b0e11;
     --dash-layer-raised: #1d1d1f;
-    --dash-layer-inset: #141416;
+    --dash-layer-inset: color-mix(in srgb, #f4f4f6 4.5%, #0b0e11);
     --dash-layer-control: #2c2c2e;
 
     /* Legado usava --bg-light (#262626) em cards; alinhar ao raised para um só tom */
@@ -114,6 +136,24 @@
     --dash-surface-border: var(--dash-panel-border);
     --dash-surface-radius: var(--dash-panel-radius);
     --dash-surface-shadow: var(--dash-raised-ring);
+
+    --dash-canvas-lift-top: color-mix(in srgb, #f4f4f6 6%, var(--dash-layer-canvas));
+    --dash-canvas-lift-mid: color-mix(in srgb, #f4f4f6 3%, var(--dash-layer-canvas));
+    --dash-canvas-lift-grad: linear-gradient(
+        168deg,
+        var(--dash-canvas-lift-top) 0%,
+        var(--dash-canvas-lift-mid) 44%,
+        color-mix(in srgb, var(--dash-canvas-lift-mid) 35%, var(--dash-layer-canvas)) 100%
+    );
+    --dash-canvas-inset-fill: color-mix(in srgb, #f4f4f6 3.5%, var(--dash-layer-canvas));
+    --dash-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, #fff 8%, transparent),
+        0 14px 32px -20px color-mix(in srgb, #000 62%, transparent);
+    --dash-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+    --finance-canvas-panel: var(--dash-canvas-lift-grad);
+    --finance-canvas-elev: var(--dash-canvas-elev-soft);
+    --finance-canvas-inset: var(--dash-canvas-inset-fill);
+    --finance-canvas-hover: color-mix(in srgb, #f4f4f6 6.5%, var(--dash-layer-canvas));
 
     --dash-v-turquesa: #2ec4b6;
     --dash-v-coral: #ff5a36;

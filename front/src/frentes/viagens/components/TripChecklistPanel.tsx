@@ -174,8 +174,7 @@ export function TripChecklistPanel({ checks, documents, onPatch }: Props) {
                         </div>
                     )}
 
-                    <button type="button" className="viagens-ficha-panel__cta viagens-checklist__add" onClick={addCheck}>
-                        <MaterialIcon name="add" variant="app" opticalSize={16} />
+                    <button type="button" className="viagens-ficha-panel__cta viagens-ficha-panel__cta--soft viagens-checklist__add" onClick={addCheck}>
                         Adicionar item
                     </button>
                 </TripFichaPanelBody>

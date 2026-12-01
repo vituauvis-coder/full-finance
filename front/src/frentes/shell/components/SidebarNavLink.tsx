@@ -17,6 +17,8 @@ type Props = {
 };
 
 export function SidebarNavLink({ to, icon, label, subtitle, sub, end, active, className, onNavigate }: Props) {
+    const linkTitle = subtitle ? `${label} — ${subtitle}` : label;
+
     const classes = (isActive: boolean) =>
         ['nav-link', 'app-sidebar__link', sub ? 'nav-link--sub' : '', className ?? '', isActive ? 'active' : '']
             .filter(Boolean)
@@ -29,7 +31,6 @@ export function SidebarNavLink({ to, icon, label, subtitle, sub, end, active, cl
             </span>
             <span className="sidebar-nav-text">
                 <span className="sidebar-nav-label">{label}</span>
-                {subtitle ? <span className="sidebar-nav-sublabel">{subtitle}</span> : null}
             </span>
         </>
     );
@@ -43,7 +44,7 @@ export function SidebarNavLink({ to, icon, label, subtitle, sub, end, active, cl
         return (
             <Link
                 to={to}
-                title={label}
+                title={linkTitle}
                 aria-current={active ? 'page' : undefined}
                 className={classes(active)}
                 onClick={onClick}
@@ -54,7 +55,7 @@ export function SidebarNavLink({ to, icon, label, subtitle, sub, end, active, cl
     }
 
     return (
-        <NavLink to={to} end={end} title={label} className={({ isActive }) => classes(isActive)} onClick={onClick}>
+        <NavLink to={to} end={end} title={linkTitle} className={({ isActive }) => classes(isActive)} onClick={onClick}>
             {body}
         </NavLink>
     );

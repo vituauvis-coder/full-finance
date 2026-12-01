@@ -136,21 +136,14 @@ function OrcamentoSkeletonBody() {
                 <section className="orc-workspace skeleton-viagens-orcamento" aria-hidden="true">
                     <OrcamentoOverviewSkeleton />
                     <OrcamentoLedgerSkeleton />
-                    <div className="orc-columns skeleton-viagens-orc-columns">
-                        {['Categorias', 'Despesas'].map((title, panel) => (
-                            <section
-                                key={title}
-                                className={`orc-panel skeleton-viagens-orc-panel${panel === 0 ? ' orc-panel--categories' : ' orc-panel--expenses'}`}
-                            >
-                                <div className="orc-panel__head">
+                    <div className="orc-tables-stack skeleton-viagens-orc-columns">
+                        {['Categorias', 'Lançamentos'].map((title) => (
+                            <section key={title} className="orc-table-section skeleton-viagens-orc-panel">
+                                <div className="orc-table-section__head">
                                     <Skeleton className="skeleton--line" style={{ width: '5.25rem' }} />
                                     <Skeleton className="skeleton--circle" style={{ width: '1.65rem', height: '1.65rem' }} />
                                 </div>
-                                <div className="orc-panel__scroll skeleton-viagens-orc-panel__scroll">
-                                    {Array.from({ length: panel === 0 ? 6 : 5 }, (_, i) => (
-                                        <Skeleton key={i} className="skeleton-viagens-orc-cat-row" />
-                                    ))}
-                                </div>
+                                <Skeleton className="skeleton-viagens-orc-ledger-table" style={{ height: title === 'Categorias' ? '14rem' : '12rem', borderRadius: '12px' }} />
                             </section>
                         ))}
                     </div>

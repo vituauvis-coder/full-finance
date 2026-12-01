@@ -15,27 +15,27 @@
 #viagens-page .viagens-map-frame__wash {
     background: linear-gradient(
         160deg,
-        color-mix(in srgb, var(--dash-layer-canvas, #0b1f33) 14%, transparent),
-        color-mix(in srgb, var(--v-turquesa, #2ec4b6) 6%, transparent)
+        color-mix(in srgb, var(--viagens-canvas-page, var(--dash-layer-canvas, #0b0e11)) 6%, transparent),
+        transparent
     );
-    opacity: 0.22;
-    mix-blend-mode: multiply;
+    opacity: 0.12;
+    mix-blend-mode: normal;
 }
 
 #viagens-page .viagens-map-frame--globe .viagens-map-frame__wash {
-    background: linear-gradient(rgba(2, 8, 20, 0.08), rgba(2, 8, 20, 0.04));
-    opacity: 0.18;
+    background: color-mix(in srgb, var(--viagens-canvas-page, #0b0e11) 4%, transparent);
+    opacity: 0.08;
     mix-blend-mode: normal;
 }
 
 [data-theme='dark'] #viagens-page .viagens-map-frame__wash {
-    background: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.04));
-    opacity: 0.28;
+    background: transparent;
+    opacity: 0;
     mix-blend-mode: normal;
 }
 
 [data-theme='dark'] #viagens-page .viagens-map-frame--globe .viagens-map-frame__wash {
-    opacity: 0.12;
+    opacity: 0;
 }
 
 #viagens-page .viagens-map-frame .maplibregl-control-container {

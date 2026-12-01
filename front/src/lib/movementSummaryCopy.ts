@@ -4,7 +4,7 @@ export const GAINS_SUMMARY_COPY = {
     total: 'Tudo que entrou no período — recebido e pendente, todas as categorias.',
     fixed: 'Receitas fixas: categoria Salário e VR (vale refeição).',
     extra: 'Demais entradas do período — tudo que não é Salário nem VR.',
-    filterRequiredHint: 'Marque Recebido ou Pendente na faixa do extrato para ver os valores.'
+    filterRequiredHint: 'Escolha Recebido ou Pendente no filtro Status para ver os valores.'
 } as const;
 
 export const EXPENSES_SUMMARY_COPY = {
@@ -15,7 +15,7 @@ export const EXPENSES_SUMMARY_COPY = {
         'Parcelas do cartão de crédito com vencimento neste período (mês da fatura), incluindo compras parceladas.',
     otherDefault:
         'Gastos fora do cartão que não estão marcados como essenciais — por exemplo PIX, débito, transferência ou dinheiro.',
-    filterRequiredHint: 'Marque Pago ou Pendente na faixa do extrato para ver os valores.'
+    filterRequiredHint: 'Escolha Pago ou Pendente no filtro Status para ver os valores.'
 } as const;
 
 export function gainsSummaryTitles() {

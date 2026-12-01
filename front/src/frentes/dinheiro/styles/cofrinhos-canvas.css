@@ -1,109 +1,261 @@
 /**
- * Cofrinhos — fundo integrado ao canvas (paridade entradas/carteira).
+ * Cofrinhos — canvas integrado (paridade entradas / saídas / dashboard).
  */
 
 #cofrinhos-page.cofrinhos-page--modern {
     --cofrinhos-canvas-shell: transparent;
+    --cofrinhos-canvas-shell-bg: transparent;
     --cofrinhos-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --cofrinhos-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --cofrinhos-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --cofrinhos-canvas-panel-border: var(--cofrinhos-canvas-border);
+    --cofrinhos-canvas-hover: var(--finance-canvas-hover, color-mix(in srgb, var(--dash-text-primary) 6.5%, var(--dash-layer-canvas)));
+    --cofrinhos-canvas-panel-hover-bg: var(--cofrinhos-canvas-hover);
+    --cofrinhos-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --cofrinhos-canvas-inset-bg: var(--cofrinhos-canvas-inset);
+    --cofrinhos-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --cofrinhos-canvas-panel-bg: var(--cofrinhos-canvas-panel);
+    --cofrinhos-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
 .page-content--dashboard-modern
-    > .app-header.app-header--cofrinhos:has(+ #cofrinhos-page.cofrinhos-page--modern) {
-    background: var(--cofrinhos-canvas-shell);
+    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos {
+    background: var(--cofrinhos-canvas-shell) !important;
+    border: none !important;
+    border-bottom: 1px solid var(--cofrinhos-canvas-border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.page-content--dashboard-modern
+    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
+    .header-page-emoji {
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: transparent;
     border: none;
-    border-bottom: 1px solid var(--cofrinhos-canvas-border);
     border-radius: 0;
     box-shadow: none;
 }
 
+.page-content--dashboard-modern
+    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
+    .header-page-emoji
+    .app-icon {
+    color: var(--cofrinhos-accent, #8b5cf6);
+}
+
+.page-content--dashboard-modern
+    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
+    .header-page-title {
+    color: var(--cofrinhos-accent, #8b5cf6);
+}
+
+/* KPIs + treemap (vence dashboard-surfaces e cofrinhos-page-spacing) */
+#cofrinhos-page.cofrinhos-page--modern > .summary-cards.movements-summary .movement-summary-card,
 #cofrinhos-page.cofrinhos-page--modern
     .movements-treemap-hero__summary.movements-summary
     .movement-summary-card,
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-page__summary .movement-summary-card {
-    border-color: var(--cofrinhos-canvas-border);
-    background: var(--cofrinhos-canvas-panel);
-    box-shadow: none;
+    border: 1px solid var(--cofrinhos-canvas-panel-border) !important;
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
+#cofrinhos-page.cofrinhos-page--modern
+    .movements-treemap-hero__summary
+    .movement-summary-card:hover {
+    background: var(--cofrinhos-canvas-panel-hover-bg) !important;
+    border-color: var(--dash-border-strong, var(--dash-border));
+}
+
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__summary .card-icon,
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__summary .card-icon.cofrinhos,
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__summary .card-icon.balance,
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__summary .card-icon.savings,
 .page-content--dashboard-modern
     #cofrinhos-page.cofrinhos-page--modern
     .cofrinhos-page__summary.movements-summary
     .card-icon {
-    background: color-mix(in srgb, var(--cofrinhos-accent) 14%, var(--cofrinhos-canvas-panel));
+    background: transparent !important;
+    box-shadow: none;
+    color: var(--cofrinhos-accent, #8b5cf6);
 }
 
 #cofrinhos-page.cofrinhos-page--modern .treemap-container,
-#cofrinhos-page.cofrinhos-page--modern .cofrinhos-hero__chart {
-    border-color: var(--cofrinhos-canvas-border);
-    background: var(--cofrinhos-canvas-panel);
-    box-shadow: none;
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-hero__chart,
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__map .treemap-container {
+    border: 1px solid var(--cofrinhos-canvas-panel-border);
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .movements-treemap-hero__map .treemap-squarify-host {
+    background: transparent !important;
+    border-radius: 12px;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .movement-treemap__footer {
+    border-top-color: var(--cofrinhos-canvas-panel-border);
+}
+
+#cofrinhos-page.cofrinhos-page--modern .movement-treemap__footer .chart-type-toggle {
+    border-color: var(--cofrinhos-canvas-panel-border);
+    background: transparent;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-pending-strip.dashboard-pending-cash-outs--modern {
-    background: var(--cofrinhos-canvas-shell);
-    border: none;
-    border-top: 1px solid var(--cofrinhos-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
+    background: var(--cofrinhos-canvas-shell-bg) !important;
+    border: none !important;
+    border-top: 1px solid var(--cofrinhos-canvas-border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger {
-    background: var(--cofrinhos-canvas-shell);
-    border: none;
-    border-top: 1px solid var(--cofrinhos-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
+    background: var(--cofrinhos-canvas-shell-bg) !important;
+    border: none !important;
+    border-top: 1px solid var(--cofrinhos-canvas-border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__footer--above-list {
     border-bottom-color: var(--cofrinhos-canvas-border);
 }
 
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .data-table-host,
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinhos-page__chart-card,
 #cofrinhos-page.cofrinhos-page--modern .data-table-host,
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-page__chart-card {
-    background: var(--cofrinhos-canvas-panel);
-    border-color: var(--cofrinhos-canvas-border);
-    box-shadow: none;
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    border-color: var(--cofrinhos-canvas-panel-border) !important;
+    border-radius: 12px;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-card.zero-budget__block-card,
-#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-card--modern {
-    background: var(--cofrinhos-canvas-panel);
-    border-color: var(--cofrinhos-canvas-border);
-    box-shadow: none;
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-card--modern,
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .zero-budget__block-card {
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    border: 1px solid var(--cofrinhos-canvas-panel-border) !important;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-card.zero-budget__block-card:hover,
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .zero-budget__block-card:hover {
+    background: var(--cofrinhos-canvas-panel-hover-bg) !important;
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter.movement-filter-ribbon {
-    background: transparent;
+    background: transparent !important;
     border-color: var(--cofrinhos-canvas-border);
+    border-radius: 0;
+    box-shadow: none;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-filter-ribbon__group,
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-status-pills,
-#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-filter-ribbon__clear {
-    border-color: var(--cofrinhos-canvas-border);
-    background: var(--cofrinhos-canvas-inset);
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-filter-ribbon__clear,
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-filter-ribbon__icon-btn {
+    border-color: var(--cofrinhos-canvas-panel-border);
+    background: var(--cofrinhos-canvas-inset-bg);
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__summary-card {
-    border-color: var(--cofrinhos-canvas-border);
-    background: var(--cofrinhos-canvas-inset);
+    border-color: var(--cofrinhos-canvas-panel-border);
+    background: var(--cofrinhos-canvas-inset-bg);
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-pending-strip .dashboard-pending-cash-outs__item {
+    background: transparent;
+    border-color: var(--cofrinhos-canvas-panel-border);
+    box-shadow: none;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-pending-strip .dashboard-pending-cash-outs__item:hover {
+    background: var(--cofrinhos-canvas-panel-hover-bg);
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 #cofrinhos-page.cofrinhos-page--modern .skeleton-cofrinhos-annual-chart,
 #cofrinhos-page.cofrinhos-page--modern .skeleton-zero-budget__block-card,
-#cofrinhos-page.cofrinhos-page--modern .skeleton-cofrinhos-ledger__summary-card {
-    background: var(--cofrinhos-canvas-panel);
-    border-color: var(--cofrinhos-canvas-border);
-    box-shadow: none;
+#cofrinhos-page.cofrinhos-page--modern .skeleton-cofrinhos-ledger__summary-card,
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .skeleton-zero-budget__block-card {
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    border: 1px solid var(--cofrinhos-canvas-panel-border) !important;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
 }
 
 #cofrinhos-page.cofrinhos-page--modern .skeleton-page .table-container.data-table-host {
-    border: none;
-    border-top: 1px solid var(--cofrinhos-canvas-border);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    border: none !important;
+    border-top: 1px solid var(--cofrinhos-canvas-border) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+/* Tabela de caixinhas — fundo discreto, linhas e hover colorido preservados */
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table,
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table {
+    --cofrinhos-bucket-divider: color-mix(in srgb, var(--cofrinhos-canvas-border) 55%, transparent);
+    background: var(--cofrinhos-canvas-panel-bg) !important;
+    border: 1px solid var(--cofrinhos-canvas-panel-border) !important;
+    border-radius: 12px;
+    box-shadow: var(--cofrinhos-canvas-elev) !important;
+}
+
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__header,
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__header {
+    background: color-mix(in srgb, var(--dash-text-primary) 2.5%, transparent) !important;
+    border-bottom: 1px solid var(--cofrinhos-canvas-border) !important;
+}
+
+.page-content--dashboard-modern
+    #cofrinhos-page.cofrinhos-page--modern
+    .cofrinhos-buckets-table__body
+    > .cofrinhos-buckets-table__category:not(:first-child),
+#cofrinhos-page.cofrinhos-page--modern
+    .cofrinhos-buckets-table__body
+    > .cofrinhos-buckets-table__category:not(:first-child) {
+    border-top: 1px solid color-mix(in srgb, var(--cofrinhos-canvas-border) 65%, transparent) !important;
+}
+
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__category,
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__category {
+    background: color-mix(in srgb, var(--dash-text-primary) 2%, transparent) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--cofrinhos-canvas-border) 70%, transparent) !important;
+}
+
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__row,
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__row {
+    border-bottom: 1px solid color-mix(in srgb, var(--cofrinhos-canvas-border) 40%, transparent);
+}
+
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__row:hover,
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__row:hover {
+    background: color-mix(in srgb, var(--cofrinho-accent, var(--cofrinhos-accent)) 6%, transparent) !important;
+}
+
+.page-content--dashboard-modern #cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__icon,
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__icon {
+    background: color-mix(in srgb, var(--cofrinho-accent, var(--cofrinhos-accent)) 10%, transparent);
+}
+
+.page-content--dashboard-modern
+    #cofrinhos-page.cofrinhos-page--modern
+    .skeleton-cofrinhos-buckets-table.cofrinhos-buckets-table,
+#cofrinhos-page.cofrinhos-page--modern .skeleton-cofrinhos-buckets-table.cofrinhos-buckets-table {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: var(--cofrinhos-canvas-panel-border) !important;
 }

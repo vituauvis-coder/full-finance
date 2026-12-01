@@ -1,6 +1,5 @@
 import type { LegacyPageId } from '../../legacy/routeMap';
 import { Skeleton } from '../ui/Skeleton';
-import { DashboardFilterRibbonSkeleton } from './DashboardFilterRibbonSkeleton';
 
 type MovementToolbarProps = {
     id: string;
@@ -42,7 +41,7 @@ export function MovementHeaderToolbarSkeleton({ id, tone, showQuickStatus = true
                 </div>
             ) : null}
             <div className="page-toolbar__tools">
-                <Skeleton className="skeleton--pill skeleton-header-toolbar__cta" style={{ width: '5.15rem', height: '2.5rem' }} />
+                <Skeleton className="skeleton--circle" style={{ width: '2.25rem', height: '2.25rem' }} />
             </div>
         </div>
     );
@@ -63,7 +62,7 @@ export function HeaderCtaToolbarSkeleton({
             aria-hidden="true"
         >
             <div className="page-toolbar__tools">
-                <Skeleton className="skeleton--pill skeleton-header-toolbar__cta" style={{ width: '5.15rem', height: '2.5rem' }} />
+                <Skeleton className="skeleton--circle" style={{ width: '2.25rem', height: '2.25rem' }} />
             </div>
         </div>
     );
@@ -78,7 +77,7 @@ export function HeaderRightSkeleton({
 }) {
     switch (pageId) {
         case 'dashboard':
-            return <DashboardFilterRibbonSkeleton />;
+            return null;
         case 'gains':
             return (
                 <MovementHeaderToolbarSkeleton

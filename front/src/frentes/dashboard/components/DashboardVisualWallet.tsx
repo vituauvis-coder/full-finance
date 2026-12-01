@@ -12,6 +12,7 @@ import {
     type DashboardWalletBucketKey
 } from '../domain/dashboardWalletBuckets';
 import type { DashboardMetricsDisplay } from '../domain/dashboardMetrics';
+import { CashBalanceOutflowHistoryModal } from './CashBalanceOutflowHistoryModal';
 
 type Props = {
     data: FinanceData;
@@ -22,6 +23,10 @@ type Props = {
     /** Oculta “Ver carteira” (página Carteira). */
     showCta?: boolean;
     className?: string;
+    /** Calendário ao lado — dia usado no histórico do saldo. */
+    heatmapYear: number;
+    heatmapMonthIndex: number;
+    selectedDay?: number | null;
 };
 
 const BUCKET_META: Record<
@@ -41,12 +46,16 @@ export function DashboardVisualWallet({
     currency,
     metrics,
     showCta = true,
-    className = ''
+    className = '',
+    heatmapYear,
+    heatmapMonthIndex,
+    selectedDay = null
 }: Props) {
     const { refresh } = useFinanceData();
     const [expenseModalOpen, setExpenseModalOpen] = useState(false);
     const [gainModalOpen, setGainModalOpen] = useState(false);
     const [balanceModalOpen, setBalanceModalOpen] = useState(false);
+    const [balanceHistoryOpen, setBalanceHistoryOpen] = useState(false);
     const splits = useMemo(() => acceptedOutgoingSplits(data.expenseSplitRequests), [data.expenseSplitRequests]);
     const buckets = useMemo(
         () => computeDashboardWalletBuckets(data.userExpenses, data.userAccounts, period, civilYear, splits),
@@ -65,28 +74,48 @@ export function DashboardVisualWallet({
                         Carteira
                     </h2>
                 </div>
-                {showCta ? (
-                    <div className="dashboard-wallet__head-actions">
-                        <button
-                            type="button"
-                            className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--expense"
-                            title="Registrar saída"
-                            aria-label="Registrar saída"
-                            onClick={() => setExpenseModalOpen(true)}
-                        >
-                            <MaterialIcon name="remove_circle" variant="app" opticalSize={20} aria-hidden />
-                        </button>
-                        <button
-                            type="button"
-                            className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--gain"
-                            title="Registrar entrada"
-                            aria-label="Registrar entrada"
-                            onClick={() => setGainModalOpen(true)}
-                        >
-                            <MaterialIcon name="add_circle" variant="app" opticalSize={20} aria-hidden />
-                        </button>
-                    </div>
-                ) : null}
+                <div className="dashboard-wallet__head-actions">
+                    {showCta ? (
+                        <>
+                            <button
+                                type="button"
+                                className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--expense"
+                                title="Registrar saída"
+                                aria-label="Registrar saída"
+                                onClick={() => setExpenseModalOpen(true)}
+                            >
+                                <MaterialIcon name="remove_circle" variant="app" opticalSize={20} aria-hidden />
+                            </button>
+                            <button
+                                type="button"
+                                className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--gain"
+                                title="Registrar entrada"
+                                aria-label="Registrar entrada"
+                                onClick={() => setGainModalOpen(true)}
+                            >
+                                <MaterialIcon name="add_circle" variant="app" opticalSize={20} aria-hidden />
+                            </button>
+                        </>
+                    ) : null}
+                    <button
+                        type="button"
+                        className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--utility"
+                        title="Saldo e movimentações do dia"
+                        aria-label="Saldo e movimentações do dia"
+                        onClick={() => setBalanceHistoryOpen(true)}
+                    >
+                        <MaterialIcon name="history" variant="app" opticalSize={18} aria-hidden />
+                    </button>
+                    <button
+                        type="button"
+                        className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--utility"
+                        title="Editar saldo"
+                        aria-label="Editar saldo"
+                        onClick={() => setBalanceModalOpen(true)}
+                    >
+                        <MaterialIcon name="edit" variant="app" opticalSize={18} aria-hidden />
+                    </button>
+                </div>
             </header>
 
             <div className="dashboard-wallet__balance">
@@ -109,24 +138,10 @@ export function DashboardVisualWallet({
                             {metrics.balanceAccountLabel}
                             {metrics.balanceAccountHolder ? ` · ${metrics.balanceAccountHolder}` : null}
                         </span>
-                    ) : (
-                        <span className="dashboard-wallet__account-tag">Fluxo do período</span>
-                    )}
+                    ) : null}
                 </div>
                 <div className="dashboard-wallet__balance-row">
                     <span className="dashboard-wallet__balance-value">{metrics.balance}</span>
-                    {showCta ? (
-                        <button
-                            type="button"
-                            className="dashboard-wallet__edit-balance-btn"
-                            title="Editar saldo"
-                            aria-label="Editar saldo"
-                            onClick={() => setBalanceModalOpen(true)}
-                        >
-                            <MaterialIcon name="edit" variant="app" opticalSize={16} aria-hidden />
-                            <span>Editar saldo</span>
-                        </button>
-                    ) : null}
                 </div>
             </div>
 
@@ -189,17 +204,27 @@ export function DashboardVisualWallet({
                         onClose={() => setGainModalOpen(false)}
                         onSaved={refresh}
                     />
-                    <EditBalanceModal
-                        open={balanceModalOpen}
-                        currency={currency}
-                        accountLabel={metrics.balanceAccountLabel}
-                        accountHolder={metrics.balanceAccountHolder}
-                        displayBalance={metrics.balance}
-                        onClose={() => setBalanceModalOpen(false)}
-                        onSaved={refresh}
-                    />
                 </>
             ) : null}
+            <EditBalanceModal
+                open={balanceModalOpen}
+                currency={currency}
+                accountLabel={metrics.balanceAccountLabel}
+                accountHolder={metrics.balanceAccountHolder}
+                displayBalance={metrics.balance}
+                onClose={() => setBalanceModalOpen(false)}
+                onSaved={refresh}
+            />
+            <CashBalanceOutflowHistoryModal
+                open={balanceHistoryOpen}
+                onClose={() => setBalanceHistoryOpen(false)}
+                data={data}
+                currency={currency}
+                accountLabel={metrics.balanceAccountLabel}
+                heatmapYear={heatmapYear}
+                heatmapMonthIndex={heatmapMonthIndex}
+                selectedDay={selectedDay}
+            />
         </section>
     );
 }

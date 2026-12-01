@@ -1,20 +1,42 @@
 /**
- * Carteira — fundo integrado ao canvas (paridade entradas/saídas).
+ * Carteira — canvas integrado (paridade dashboard / entradas / saídas).
  */
 
 #wallet-page.wallet-page--modern {
     --wallet-canvas-shell: transparent;
     --wallet-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --wallet-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --wallet-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --wallet-canvas-panel-border: var(--wallet-canvas-border);
+    --wallet-canvas-hover: var(--finance-canvas-hover, color-mix(in srgb, var(--dash-text-primary) 6.5%, var(--dash-layer-canvas)));
+    --wallet-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --wallet-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --wallet-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern > .app-header.app-header--wallet:has(+ #wallet-page.wallet-page--modern) {
-    background: var(--wallet-canvas-shell);
+.page-content--dashboard-modern:has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet {
+    background: var(--wallet-canvas-shell) !important;
+    border: none !important;
+    border-bottom: 1px solid var(--wallet-canvas-border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.page-content--dashboard-modern
+    :has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet
+    .header-page-emoji {
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: transparent;
     border: none;
-    border-bottom: 1px solid var(--wallet-canvas-border);
     border-radius: 0;
     box-shadow: none;
+}
+
+.page-content--dashboard-modern
+    :has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet
+    .header-page-emoji
+    .app-icon {
+    color: var(--wallet-blue, #2563eb);
 }
 
 #wallet-page.wallet-page--modern .movements-toolbar {
@@ -34,10 +56,8 @@
     box-shadow: none !important;
 }
 
-#wallet-page.wallet-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__year-stepper {
-    background: var(--wallet-canvas-inset);
+#wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-stepper {
+    background: transparent;
     border-color: var(--wallet-canvas-border);
     box-shadow: none;
 }
@@ -47,28 +67,42 @@
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn:hover {
-    background: var(--wallet-canvas-panel);
+    background: var(--wallet-canvas-hover);
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn {
-    border-color: var(--wallet-canvas-border);
+    border-color: transparent;
     background: transparent;
     box-shadow: none;
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn:hover {
-    background: var(--wallet-canvas-inset);
-    border-color: var(--dash-border-strong, var(--dash-border));
+    background: var(--wallet-canvas-hover);
+    border-color: transparent;
+}
+
+#wallet-page.wallet-page--modern .civil-period-timeline--wallet .civil-period-timeline__month-btn.is-active,
+#wallet-page.wallet-page--modern .civil-period-timeline--wallet .civil-period-timeline__month-btn.is-active:hover {
+    background: var(--wallet-blue-icon-bg, color-mix(in srgb, var(--wallet-blue, #2563eb) 16%, transparent));
+    border-color: color-mix(in srgb, var(--wallet-blue, #2563eb) 28%, transparent);
+    box-shadow: none;
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline__scope-btn {
-    border-color: var(--wallet-canvas-border);
+    border-color: transparent;
     background: transparent;
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline__scope-btn:hover {
-    background: var(--wallet-canvas-inset);
-    border-color: var(--dash-border-strong, var(--dash-border));
+    background: var(--wallet-canvas-hover);
+    border-color: var(--wallet-canvas-border);
+}
+
+#wallet-page.wallet-page--modern .civil-period-timeline__scope-btn.is-active,
+#wallet-page.wallet-page--modern .civil-period-timeline__scope-btn.is-active:hover {
+    background: var(--wallet-blue-icon-bg, color-mix(in srgb, var(--wallet-blue, #2563eb) 16%, transparent));
+    border-color: color-mix(in srgb, var(--wallet-blue, #2563eb) 28%, transparent);
+    box-shadow: none;
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline__year-stepper.is-year-scope {
@@ -76,61 +110,124 @@
 }
 
 .page-content--dashboard-modern
-    > .app-header.app-header--wallet:has(+ #wallet-page.wallet-page--modern)
-  #wallet-header-actions
+    :has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet
+    #wallet-header-actions
     .header-quick-filter-btn--ghost:not(.active):not([aria-pressed='true']) {
     border-color: var(--wallet-canvas-border);
     background: var(--wallet-canvas-inset);
 }
 
+#wallet-page.wallet-page--modern .wallet-tri-column {
+    --heatmap-cell-bg: transparent;
+    --heatmap-muted-bg: color-mix(in srgb, var(--dash-text-primary) 4%, transparent);
+}
+
 #wallet-page.wallet-page--modern .wallet-tri-column .dashboard-tri-col,
 #wallet-page.wallet-page--modern .wallet-tri-column .wallet-embedded-ledger {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border: 1px solid var(--wallet-canvas-panel-border) !important;
+    border-radius: 12px;
+    box-shadow: var(--wallet-canvas-elev) !important;
 }
 
 #wallet-page.wallet-page--modern .wallet-card-catalog {
-    background: var(--wallet-canvas-shell);
-    border: none;
-    border-top: 1px solid var(--wallet-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
+    background: var(--wallet-canvas-shell) !important;
+    border: none !important;
+    border-top: 1px solid var(--wallet-canvas-border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
 }
 
 .page-content--dashboard-modern #wallet-page.wallet-page--modern .movements-summary .movement-summary-card {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border: 1px solid var(--wallet-canvas-panel-border) !important;
+    border-radius: 12px;
+    box-shadow: var(--wallet-canvas-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.page-content--dashboard-modern
+    #wallet-page.wallet-page--modern
+    .movements-summary
+    .movement-summary-card:hover {
+    background: var(--wallet-canvas-hover) !important;
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 .page-content--dashboard-modern #wallet-page.wallet-page--modern .wallet-institution-row {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border-color: var(--wallet-canvas-panel-border) !important;
+    box-shadow: var(--wallet-canvas-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.page-content--dashboard-modern #wallet-page.wallet-page--modern .wallet-institution-row:hover {
+    background: var(--wallet-canvas-hover) !important;
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 .page-content--dashboard-modern #wallet-page.wallet-page--modern .wallet-aside-card {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border-color: var(--wallet-canvas-panel-border) !important;
+    box-shadow: var(--wallet-canvas-elev) !important;
 }
 
 #wallet-page.wallet-page--modern .wallet-card-catalog__row.wallet-card-catalog__row--visual,
 #wallet-page.wallet-page--modern .skeleton-wallet-catalog-row {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border: 1px solid var(--wallet-canvas-panel-border) !important;
+    border-radius: 12px;
+    box-shadow: var(--wallet-canvas-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+#wallet-page.wallet-page--modern .wallet-card-catalog__row.wallet-card-catalog__row--visual:hover {
+    background: var(--wallet-canvas-hover) !important;
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 #wallet-page.wallet-page--modern .wallet-tri-panel__tabs {
-    background: transparent;
+    background: transparent !important;
     border-bottom-color: var(--wallet-canvas-border);
 }
 
 #wallet-page.wallet-page--modern .wallet-embedded-ledger .dashboard-ledger-filter {
     border-color: var(--wallet-canvas-border);
     background: var(--wallet-canvas-inset);
+}
+
+#wallet-page.wallet-page--modern .dashboard-ledger-filter__chip {
+    background: var(--wallet-canvas-inset);
+    border-color: var(--wallet-canvas-border);
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+#wallet-page.wallet-page--modern .dashboard-ledger-filter__chip:not(:disabled):hover {
+    background: var(--wallet-canvas-hover);
+    border-color: var(--dash-border-strong, var(--dash-border));
+}
+
+#wallet-page.wallet-page--modern .dashboard-month-ledger__scope {
+    background: var(--wallet-canvas-inset);
+    border-color: var(--wallet-canvas-border);
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+#wallet-page.wallet-page--modern .dashboard-month-ledger__scope-btn.is-active {
+    background: var(--wallet-canvas-hover);
+    box-shadow: none;
+}
+
+#wallet-page.wallet-page--modern .cash-heatmap-calendar__month-badge {
+    background: var(--wallet-canvas-inset);
+    border: 1px solid var(--wallet-canvas-border);
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #wallet-page.wallet-page--modern .skeleton-timeline.civil-period-timeline--surfaced {
@@ -142,7 +239,7 @@
 }
 
 #wallet-page.wallet-page--modern.skeleton-page .skeleton-wallet-tri-col.dashboard-tri-col {
-    background: var(--wallet-canvas-panel);
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
+    background: var(--wallet-canvas-panel) !important;
+    border: 1px solid var(--wallet-canvas-panel-border) !important;
+    box-shadow: var(--wallet-canvas-elev) !important;
 }

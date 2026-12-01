@@ -73,39 +73,49 @@ export function FinancialFluxChartCard({
     children
 }: Props) {
     const chartControls = (
-        <div className="reports-chart-header-actions dashboard-flux-chart-controls__inner">
-            {chartType === 'year' ? (
-                <ChartTypeToggle ariaLabel="Saldo em conta no gráfico">
+        <ChartTypeToggle ariaLabel="Opções do gráfico de fluxo">
+            <div className="reports-chart-header-actions dashboard-flux-chart-controls__inner dashboard-flux-chart-controls__inner--integrated">
+                {chartType === 'year' ? (
                     <ChartTypeBtn
                         active={showSaldoTotal}
                         onClick={onToggleSaldo}
-                        title="Exibir série Saldo em conta (eixo direito)"
+                        title="Saldo em conta (eixo direito)"
                         ariaLabel="Alternar série Saldo em conta no gráfico"
-                        className="chart-type-btn--saldo"
+                        className="chart-type-btn--saldo chart-type-btn--icon"
                         busy={balanceLoading && showSaldoTotal}
                     >
                         {balanceLoading && showSaldoTotal ? (
-                            <ScreenLoader variant="inline" label="Carregando saldo" />
+                            <ScreenLoader variant="inline" />
                         ) : (
-                            'Saldo em conta'
+                            <MaterialIcon name="account_balance_wallet" variant="app" className="chart-type-icon" />
                         )}
                     </ChartTypeBtn>
-                </ChartTypeToggle>
-            ) : null}
-            <ChartTypeToggle ariaLabel="Escopo do gráfico">
-                <ChartTypeBtn active={chartType === 'year'} onClick={() => onChartTypeChange('year')}>
-                    Ano
+                ) : null}
+                <ChartTypeBtn
+                    active={chartType === 'year'}
+                    onClick={() => onChartTypeChange('year')}
+                    title="Visão anual"
+                    ariaLabel="Visão anual"
+                    className="chart-type-btn--icon"
+                >
+                    <MaterialIcon name="date_range" variant="app" className="chart-type-icon" />
                 </ChartTypeBtn>
-                <ChartTypeBtn active={chartType === 'month'} onClick={() => onChartTypeChange('month')}>
-                    Mês
+                <ChartTypeBtn
+                    active={chartType === 'month'}
+                    onClick={() => onChartTypeChange('month')}
+                    title="Visão mensal"
+                    ariaLabel="Visão mensal"
+                    className="chart-type-btn--icon"
+                >
+                    <MaterialIcon name="calendar_month" variant="app" className="chart-type-icon" />
                 </ChartTypeBtn>
-            </ChartTypeToggle>
-            <ChartTypeToggle ariaLabel="Tipo de visualização">
+                <span className="dashboard-flux-chart-controls__gap" aria-hidden="true" />
                 <ChartTypeBtn
                     active={viz === 'bar'}
                     onClick={() => onVizChange('bar')}
                     title="Colunas"
                     ariaLabel="Exibir como colunas"
+                    className="chart-type-btn--icon"
                 >
                     <MaterialIcon name="bar_chart" variant="app" className="chart-type-icon" />
                 </ChartTypeBtn>
@@ -114,11 +124,12 @@ export function FinancialFluxChartCard({
                     onClick={() => onVizChange('line')}
                     title="Linhas"
                     ariaLabel="Exibir como linhas"
+                    className="chart-type-btn--icon"
                 >
                     <MaterialIcon name="show_chart" variant="app" className="chart-type-icon" />
                 </ChartTypeBtn>
-            </ChartTypeToggle>
-        </div>
+            </div>
+        </ChartTypeToggle>
     );
 
     return (

@@ -1,12 +1,8 @@
 /* Ficha da viagem: sem faixa «Viagens» do portal; toolbar própria */
 
 [data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) {
-    background: #161618;
+    background: transparent;
     color: #f4f4f6;
-}
-
-[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) > .app-ambient-bg {
-    display: none;
 }
 
 .page-content.page-content--dashboard-modern:has(#viagens-page.viagens-page--ficha) > .app-header {
@@ -123,7 +119,7 @@
 #viagens-page .viagens-module-page__title {
     margin: 0;
     font-size: 1.65rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     color: var(--v-tinta, var(--text-color));
 }
@@ -315,7 +311,7 @@
 
 #viagens-page .viagens-trip-status__name {
     font-size: 0.8125rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--text-color);
     white-space: nowrap;
 }

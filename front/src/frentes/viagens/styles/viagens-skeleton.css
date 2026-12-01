@@ -158,7 +158,7 @@ section.viagens-page .viagens-route-pending-host {
 
 #viagens-page .skeleton-viagens-orc-overview.orc-overview {
     width: 100%;
-    min-height: 12rem;
+    min-height: 13.25rem;
 }
 
 #viagens-page .skeleton-viagens-hero-back {
@@ -176,12 +176,12 @@ section.viagens-page .viagens-route-pending-host {
 #viagens-page .orc-overview__block--chart.skeleton-viagens-orc-overview__block {
     display: flex;
     flex-direction: column;
-    min-height: 10.5rem;
+    min-height: 11.25rem;
 }
 
 #viagens-page .skeleton-viagens-orc-donut--goal {
     flex: 1 1 auto;
-    min-height: 9.5rem;
+    min-height: 10.25rem;
     margin-top: 0.15rem;
 }
 

@@ -1,0 +1,68 @@
+/**
+ * Tipografia Dinheiro + dashboard — Inter minimal (paridade Viagens).
+ * Escopo: páginas financeiras dentro do shell React.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600&display=swap');
+
+.page-content--dashboard-modern:has(#dashboard-page),
+.page-content--dashboard-modern:has(#gains-page),
+.page-content--dashboard-modern:has(#expenses-page),
+.page-content--dashboard-modern:has(#zero-budget-page),
+.page-content--dashboard-modern:has(#wallet-page),
+.page-content--dashboard-modern:has(#cofrinhos-page),
+.page-content--dashboard-modern:has(#debts-page) {
+    --d-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
+        'Segoe UI', sans-serif;
+    --font-family: var(--d-font-sans);
+    --d-weight-regular: 400;
+    --d-weight-medium: 500;
+    --d-weight-semibold: 600;
+    --d-tracking-tight: -0.022em;
+    --d-tracking-normal: -0.011em;
+    --d-tracking-caps: 0.045em;
+    --d-leading-body: 1.45;
+    --d-leading-title: 1.2;
+
+    font-family: var(--d-font-sans);
+    font-weight: var(--d-weight-regular);
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    letter-spacing: var(--d-tracking-normal);
+    line-height: var(--d-leading-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+.page-content--dashboard-modern:has(#dashboard-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#gains-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#expenses-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#zero-budget-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#wallet-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#cofrinhos-page) :where(h1, h2, h3, h4, h5, h6),
+.page-content--dashboard-modern:has(#debts-page) :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: var(--d-weight-semibold);
+    letter-spacing: var(--d-tracking-tight);
+    line-height: var(--d-leading-title);
+}
+
+.page-content--dashboard-modern:has(#dashboard-page) :where(.page-toolbar__title, .dash-kicker, .kicker),
+.page-content--dashboard-modern:has(#gains-page) :where(.page-toolbar__title, .movements-kicker),
+.page-content--dashboard-modern:has(#expenses-page) :where(.page-toolbar__title, .movements-kicker),
+.page-content--dashboard-modern:has(#zero-budget-page) :where(.zero-budget__kicker),
+.page-content--dashboard-modern:has(#wallet-page) :where(.wallet-kicker),
+.page-content--dashboard-modern:has(#cofrinhos-page) :where(.cofrinhos-kicker),
+.page-content--dashboard-modern:has(#debts-page) :where(.debts-kicker) {
+    font-weight: var(--d-weight-medium);
+    letter-spacing: var(--d-tracking-caps);
+}
+
+.page-content--dashboard-modern:has(#dashboard-page) :where(.tabular-nums, [data-money], .dash-metric__value),
+.page-content--dashboard-modern:has(#gains-page) :where([data-money], .movements-amount),
+.page-content--dashboard-modern:has(#expenses-page) :where([data-money], .movements-amount),
+.page-content--dashboard-modern:has(#zero-budget-page) :where([data-money]),
+.page-content--dashboard-modern:has(#wallet-page) :where([data-money]),
+.page-content--dashboard-modern:has(#cofrinhos-page) :where([data-money]),
+.page-content--dashboard-modern:has(#debts-page) :where([data-money]) {
+    font-variant-numeric: tabular-nums;
+}

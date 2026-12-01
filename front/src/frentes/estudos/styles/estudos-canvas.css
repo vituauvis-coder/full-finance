@@ -5,12 +5,13 @@
 #estudos-page.estudos-page--modern.estudos-page--home {
     --estudos-canvas-shell: transparent;
     --estudos-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --estudos-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --estudos-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --estudos-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --estudos-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --estudos-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
 .page-content--dashboard-modern
-    > .app-header.app-header--estudos:has(+ #estudos-page.estudos-page--home) {
+    :has(#estudos-page.estudos-page--home) > .app-header.app-header--estudos {
     background: var(--estudos-canvas-shell);
     border: none;
     border-bottom: 1px solid var(--estudos-canvas-border);
@@ -32,7 +33,7 @@
     .movement-summary-card {
     background: var(--estudos-canvas-panel);
     border-color: var(--estudos-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--estudos-canvas-elev);
 }
 
 .page-content--dashboard-modern
@@ -46,7 +47,7 @@
 #estudos-page.estudos-page--modern.estudos-page--home .estudos-card {
     background: var(--estudos-canvas-panel);
     border-color: var(--estudos-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--estudos-canvas-elev);
 }
 
 #estudos-page.estudos-page--modern.estudos-page--home .estudos-card:hover {

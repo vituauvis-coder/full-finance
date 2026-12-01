@@ -34,6 +34,7 @@ import '../styles/transporte-terrestre-workspace.css';
 import '../styles/orcamento-workspace.css';
 import '../styles/pontos-central.css';
 import '../theme/viagens-theme.css';
+import '../styles/voos-minimal.css';
 
 export type VoosOutlet = {
     trip: Trip;
@@ -164,7 +165,7 @@ export function ViagemVoosPage() {
     return (
         <ViagensPortalSection ficha>
             <div className="viagens-root viagens-root--transporte">
-                <div className="viagens-ficha voos-page">
+                <div className="viagens-ficha voos-page voos-page--quiet">
                     {saveError ? (
                         <p role="alert" className="viagens-toast viagens-toast--error">
                             {saveError}

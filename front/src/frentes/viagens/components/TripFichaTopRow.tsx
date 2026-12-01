@@ -6,6 +6,7 @@ import { TripChecklistPanel } from './TripChecklistPanel';
 import { TripResumoPanel } from './TripResumoPanel';
 import '../styles/trip-ficha-top.css';
 import '../styles/viagens-ficha-panels.css';
+import '../styles/viagens-canvas.css';
 
 type Props = {
     trip: Trip;

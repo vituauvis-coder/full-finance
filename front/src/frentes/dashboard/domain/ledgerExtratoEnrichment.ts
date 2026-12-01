@@ -1,4 +1,3 @@
-import { buildSyntheticExpectedSplitGainsRows } from '@motor/dinheiro/expected-split-gain-rows.js';
 import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-cash-outs.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import {
@@ -12,7 +11,7 @@ import type { Account, ExpenseSplitRequest, Movement, SplitBundle, UserProfile }
 import type { PendingCashOutItem } from '../types/pendingCashOut';
 import type { DayDetailItem } from '../types/cashHeatmap';
 import { isExpenseFaturaLine } from '../../dinheiro/domain/expenseLedgerBuckets';
-import { gainEstornoAppearsInLists } from '../../dinheiro/domain/gainEstorno';
+import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { resolveLedgerVisualBucket } from './ledgerItemVisual';
 import type { LedgerItem } from './monthLedger';
 
@@ -101,7 +100,7 @@ function ledgerDayFromPeriodKey(
 }
 
 function shouldShowGainInLedger(g: Movement): boolean {
-    return gainEstornoAppearsInLists(g);
+    return gainCountsAsIncome(g);
 }
 
 function isPendingSplitRequest(s: ExpenseSplitRequest): boolean {
@@ -419,41 +418,6 @@ function enrichLedgerExtratoItemsCore(params: {
         } catch (err) {
             console.error('cashOutConfirm attach', item.id, err);
         }
-    }
-
-    const period = `month-${monthIndex}`;
-    const synthetic = buildSyntheticExpectedSplitGainsRows(
-        period,
-        new Date(),
-        expenses,
-        accounts,
-        splitBundle?.outgoing ?? [],
-        gains,
-        year
-    ) as GainWithSynthetic[];
-
-    for (const g of synthetic) {
-        const d = movementDate(g);
-        if (Number.isNaN(d.getTime())) continue;
-        if (d.getFullYear() !== year || d.getMonth() !== monthIndex) continue;
-        const day = d.getDate();
-        if (filterDay != null && day !== filterDay) continue;
-
-        const splitId = g.__splitRequestId ?? g.id;
-        const descRaw = String(g.description ?? '').replace(/^expectativa de estorno\s*[—-]\s*/i, '').trim();
-        out.push({
-            id: `${day}:estorno-pend-${splitId}`,
-            day,
-            kind: 'gain',
-            title: descRaw ? `Estorno previsto · ${descRaw}` : 'Estorno previsto',
-            amount: Number(g.amount) || 0,
-            bank: accountById.get(String(g.accountId))?.name ?? '—',
-            tag: 'Estorno · confirmar pagamento da saída',
-            status: 'Pendente',
-            pending: true,
-            estornoExpectativa: true,
-            bucket: 'estorno'
-        });
     }
 
     appendRateioPendenteItems(out, splitBundle, expenses, accounts, year, monthIndex, filterDay);

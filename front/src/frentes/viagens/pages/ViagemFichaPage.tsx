@@ -16,6 +16,7 @@ import '../styles/viagens-ficha-toolbar.css';
 import '../styles/viagens-ficha-form.css';
 import '../styles/orcamento-workspace.css';
 import '../theme/viagens-theme.css';
+import '../styles/viagens-canvas.css';
 
 export function ViagemFichaPage() {
     const { tripId } = useParams<{ tripId: string }>();

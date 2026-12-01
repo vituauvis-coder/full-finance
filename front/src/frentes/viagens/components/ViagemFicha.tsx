@@ -554,6 +554,7 @@ export function ViagemFicha({
                         financeMovements={financeMovements}
                         tripCofrinhoMeta={tripCofrinhoMeta}
                     />
+                    <div className="viagens-ficha-home__split" aria-hidden />
                     <TripFeedSection trip={trip} draft={draft} />
                 </div>
             ) : null}

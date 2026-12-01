@@ -1,0 +1,678 @@
+/**
+ * Viagens — canvas próprio (não herda grafite/cartões do módulo financeiro).
+ * Importar por último no bundle global.
+ */
+
+#viagens-page,
+#viagens-page.viagens-page--ficha {
+    --viagens-canvas-page: #f2f2f7;
+    --viagens-canvas-page-deep: #e8eaef;
+    --dash-text-primary: var(--v-tinta, #1c2230);
+    --dash-text-secondary: var(--v-legenda, #5c6573);
+    --dash-text-tertiary: color-mix(in srgb, var(--v-legenda, #5c6573) 82%, transparent);
+    --dash-stack-gap: 1rem;
+    --dash-stack-gap-tight: 0.65rem;
+    --dash-surface-pad-x: 1.05rem;
+    --dash-surface-pad-y: 0.9rem;
+    --dash-surface-radius: 12px;
+}
+
+#viagens-page {
+    --viagens-canvas-base: var(--viagens-canvas-page, #f2f2f7);
+    --viagens-canvas-shell: transparent;
+    --viagens-canvas-border: color-mix(in srgb, var(--dash-border, rgba(0, 0, 0, 0.08)) 36%, transparent);
+    --viagens-canvas-border-menu: color-mix(in srgb, var(--v-tinta, #1c2230) 5%, transparent);
+    --viagens-canvas-border-hairline: color-mix(in srgb, var(--v-tinta, #1c2230) 3.2%, transparent);
+    --viagens-canvas-lift-top: color-mix(in srgb, var(--v-tinta, #1c2230) 4.5%, var(--viagens-canvas-page));
+    --viagens-canvas-lift-mid: color-mix(in srgb, var(--v-tinta, #1c2230) 2%, var(--viagens-canvas-page));
+    --viagens-canvas-lift-grad: linear-gradient(
+        168deg,
+        var(--viagens-canvas-lift-top) 0%,
+        var(--viagens-canvas-lift-mid) 46%,
+        color-mix(in srgb, var(--viagens-canvas-lift-mid) 55%, var(--viagens-canvas-page)) 100%
+    );
+    --viagens-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, var(--v-tinta, #1c2230) 7%, transparent),
+        0 10px 26px -16px color-mix(in srgb, #000 18%, transparent);
+    --viagens-canvas-inset-fill: color-mix(in srgb, var(--v-tinta, #1c2230) 2.8%, var(--viagens-canvas-page));
+    --viagens-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, var(--v-tinta, #1c2230) 6%, transparent);
+    --viagens-canvas-hover: color-mix(in srgb, var(--v-tinta, #1c2230) 6.5%, var(--viagens-canvas-page));
+    --viagens-canvas-inset: var(--viagens-canvas-inset-fill);
+    --viagens-canvas-panel: var(--viagens-canvas-lift-grad);
+
+    --v-janela: var(--viagens-canvas-shell);
+    --v-painel: var(--viagens-canvas-panel);
+    --v-campo: var(--viagens-canvas-inset);
+    --v-borda: var(--viagens-canvas-border);
+    --bg-color: var(--viagens-canvas-shell);
+    --bg-light: var(--viagens-canvas-panel);
+    --border-color: var(--viagens-canvas-border);
+    --shadow: none;
+    --card-elevated-shadow: var(--viagens-canvas-elev-soft);
+
+    --dash-surface-bg: var(--viagens-canvas-panel);
+    --dash-surface-border: var(--viagens-canvas-border);
+    --dash-surface-shadow: var(--viagens-canvas-elev-soft);
+    --dash-surface-radius: 12px;
+    --dash-layer-canvas: var(--viagens-canvas-page);
+    --dash-layer-raised: var(--viagens-canvas-shell);
+    --dash-layer-inset: var(--viagens-canvas-inset);
+    --dash-layer-control: var(--viagens-canvas-hover);
+    --dash-border: var(--viagens-canvas-border);
+    --dash-border-strong: color-mix(in srgb, var(--viagens-canvas-border) 140%, transparent);
+    --dash-raised-ring: none;
+    --dash-panel-shadow: none;
+    --dash-panel-bg: var(--viagens-canvas-panel);
+
+    background: transparent;
+    color: var(--v-tinta);
+}
+
+[data-theme='dark'] #viagens-page,
+[data-theme='dark'] #viagens-page.viagens-page--ficha {
+    --viagens-canvas-page: #0b0e11;
+    --viagens-canvas-page-deep: #0b0e11;
+    --dash-text-primary: #f4f4f6;
+    --dash-text-secondary: rgba(244, 244, 246, 0.72);
+    --dash-text-tertiary: rgba(244, 244, 246, 0.5);
+}
+
+[data-theme='dark'] #viagens-page {
+    --viagens-canvas-base: var(--viagens-canvas-page, #0b0e11);
+    --viagens-canvas-border: color-mix(in srgb, var(--dash-border, rgba(255, 255, 255, 0.1)) 34%, transparent);
+    --viagens-canvas-border-menu: color-mix(in srgb, #fff 4.5%, transparent);
+    --viagens-canvas-border-hairline: color-mix(in srgb, #fff 2.8%, transparent);
+    --viagens-canvas-lift-top: color-mix(in srgb, #f4f4f6 6%, var(--viagens-canvas-page));
+    --viagens-canvas-lift-mid: color-mix(in srgb, #f4f4f6 3%, var(--viagens-canvas-page));
+    --viagens-canvas-lift-grad: linear-gradient(
+        168deg,
+        var(--viagens-canvas-lift-top) 0%,
+        var(--viagens-canvas-lift-mid) 44%,
+        color-mix(in srgb, var(--viagens-canvas-lift-mid) 35%, var(--viagens-canvas-page)) 100%
+    );
+    --viagens-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, #fff 8%, transparent),
+        0 14px 32px -20px color-mix(in srgb, #000 62%, transparent);
+    --viagens-canvas-inset-fill: color-mix(in srgb, #f4f4f6 3.5%, var(--viagens-canvas-page));
+    --viagens-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
+    --viagens-canvas-hover: color-mix(in srgb, #f4f4f6 6.5%, var(--viagens-canvas-page));
+    --viagens-canvas-inset: var(--viagens-canvas-inset-fill);
+    --viagens-canvas-panel: var(--viagens-canvas-lift-grad);
+
+    background: transparent;
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) {
+    --dash-layer-canvas: var(--viagens-canvas-page, #f2f2f7);
+    background: transparent !important;
+}
+
+.page-content.page-content--dashboard-modern.page-content--with-ambient:has(#viagens-page) {
+    background: transparent !important;
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) {
+    --dash-layer-canvas: var(--viagens-canvas-page, #0b0e11);
+    background: var(--viagens-canvas-page, #0b0e11) !important;
+}
+
+/* Ambiente — canvas único #0b0e11 (atlas, ficha e subpáginas) */
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__mesh {
+    background: var(--viagens-canvas-page, #0b0e11) !important;
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__grid,
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__orbs {
+    opacity: 0;
+}
+
+[data-theme='dark'] #viagens-page.viagens-page--ficha,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .viagens-root,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .viagens-ficha,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .viagens-ficha-home,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .trip-feed,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .trip-feed__layout,
+[data-theme='dark'] #viagens-page.viagens-page--ficha .trip-feed__main {
+    background: transparent !important;
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__orb--1 {
+    background: rgba(46, 196, 182, 0.07);
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__orb--2 {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__orb--3 {
+    background: rgba(46, 196, 182, 0.05);
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) .app-ambient-bg__mesh {
+    background:
+        radial-gradient(ellipse 90% 55% at 12% -8%, rgba(46, 196, 182, 0.12), transparent 55%),
+        radial-gradient(ellipse 55% 40% at 100% 0%, rgba(46, 196, 182, 0.06), transparent 50%),
+        linear-gradient(180deg, #eef0f4 0%, var(--viagens-canvas-page, #f2f2f7) 48%, #ebebf0 100%);
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page),
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page.viagens-page--ficha) {
+    background: transparent;
+    color: inherit;
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) > .app-ambient-bg,
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page.viagens-page--ficha) > .app-ambient-bg {
+    display: block;
+    opacity: 1;
+}
+
+/* Header do portal — integrado ao canvas (não cartão) */
+.page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header {
+    background: var(--viagens-canvas-shell) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: 0.5rem;
+    padding-block: 0.45rem 0.5rem;
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header .header-page-emoji {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0;
+    padding: 0;
+    width: auto;
+    height: auto;
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header .header-page-emoji .app-icon {
+    color: var(--viagens-accent, var(--v-turquesa));
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header .header-notifications .header-btn {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 10px;
+}
+
+.page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header .header-notifications .header-btn:hover {
+    background: var(--viagens-canvas-hover);
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header {
+    background: transparent !important;
+    border: none !important;
+    color: inherit;
+}
+
+[data-theme='dark'] .page-content.page-content--dashboard-modern:has(#viagens-page) > .app-header .header-page-title {
+    color: var(--dash-text-primary, #f4f4f6);
+}
+
+#viagens-page .viagens-root,
+#viagens-page .viagens-root:has(.viagens-casa-layout) {
+    background: transparent;
+}
+
+/* Atlas — grade contínua, sem “caixa” externa */
+#viagens-page .viagens-casa-layout,
+#viagens-page.viagens-page--atlas-modern .viagens-casa-layout {
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    gap: 0 !important;
+}
+
+#viagens-page .viagens-casa-sidebar {
+    background: var(--viagens-canvas-lift-grad) !important;
+    border-right: 1px solid var(--viagens-canvas-border-menu, var(--viagens-canvas-border)) !important;
+    box-shadow: var(--viagens-canvas-elev-soft) !important;
+}
+
+#viagens-page .viagens-casa-main,
+#viagens-page.viagens-page--atlas-modern .viagens-casa-main {
+    background: transparent !important;
+}
+
+#viagens-page .viagens-casa-central:not(.viagens-casa-central--compact) {
+    margin: 0.35rem 0.65rem 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+#viagens-page .atlas-sidebar-divider {
+    background: var(--viagens-canvas-border);
+    opacity: 1;
+}
+
+/* Mapa — borda só onde não é atlas full-bleed */
+#viagens-page:not(:has(.viagens-casa-layout)) .viagens-map-frame {
+    border-color: var(--viagens-canvas-border);
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+#viagens-page .viagens-map-view-toggle {
+    background: var(--viagens-canvas-panel);
+    border-color: var(--viagens-canvas-border);
+    box-shadow: var(--viagens-canvas-elev-soft);
+}
+
+#viagens-page .viagens-map-ctrl-stack {
+    border-color: var(--viagens-canvas-border);
+    background: color-mix(in srgb, var(--viagens-canvas-base) 72%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* Painéis genéricos (ficha, malote, orçamento…) */
+#viagens-page :is(
+        .viagens-panel,
+        .viagens-ficha-top > .viagens-ficha-panel,
+        .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--cal,
+        .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--resumo,
+        .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--checklist,
+        .orc-kpi,
+        .voos-sim-card,
+        .hosp-card,
+        .roteiro-scene,
+        .pontos-wallet
+    ) {
+    background: var(--viagens-canvas-panel) !important;
+    border-color: var(--viagens-canvas-border) !important;
+    box-shadow: var(--viagens-canvas-elev-soft) !important;
+}
+
+#viagens-page :is(.viagens-panel, .orc-kpi, .voos-sim-card):hover {
+    border-color: color-mix(in srgb, var(--viagens-accent, var(--v-turquesa)) 22%, var(--viagens-canvas-border)) !important;
+}
+
+#viagens-page .viagens-btn--ghost,
+#viagens-page .viagens-tag {
+    border-color: var(--viagens-canvas-border);
+    background: transparent;
+    box-shadow: none;
+}
+
+#viagens-page .viagens-casa__trail:not(.viagens-trilho) {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+/* Bilhetes no atlas — menos “card flutuante” */
+#viagens-page .viagens-trail-scroll .trip-ticket--atlas {
+    --ticket-shadow: none;
+    --ticket-shadow-hover: none;
+    border-radius: 12px;
+    border-color: var(--viagens-canvas-border);
+    background: var(--viagens-canvas-panel);
+    box-shadow: var(--viagens-canvas-elev-soft);
+}
+
+#viagens-page .viagens-trail-scroll .trip-ticket--atlas:hover {
+    transform: none;
+    border-color: color-mix(in srgb, var(--v-turquesa) 28%, var(--viagens-canvas-border));
+    background: color-mix(in srgb, var(--v-turquesa) 6%, var(--viagens-canvas-panel));
+}
+
+#viagens-page .viagens-ficha__header {
+    border-bottom-color: var(--viagens-canvas-border);
+}
+
+#viagens-page .atlas-miles-panel__cta {
+    border-style: solid;
+    border-color: var(--viagens-canvas-border);
+    background: transparent;
+}
+
+#viagens-page .atlas-miles-panel__cta:hover {
+    background: var(--viagens-canvas-hover);
+}
+
+/* —— Ficha da viagem (home / orçamento) —— */
+
+#viagens-page.viagens-page--ficha {
+    --viagens-canvas-border-menu: color-mix(in srgb, var(--v-tinta, #f4f4f6) 5%, transparent);
+    --viagens-canvas-border-hairline: color-mix(in srgb, var(--v-tinta, #f4f4f6) 3.2%, transparent);
+    --dash-surface-border: var(--viagens-canvas-border-hairline);
+    --border-color: var(--viagens-canvas-border-menu);
+}
+
+[data-theme='dark'] #viagens-page.viagens-page--ficha {
+    --viagens-canvas-border-menu: color-mix(in srgb, #fff 4.5%, transparent);
+    --viagens-canvas-border-hairline: color-mix(in srgb, #fff 2.8%, transparent);
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo {
+    --mod-surface: var(--viagens-canvas-lift-grad);
+    --mod-border: var(--viagens-canvas-border-menu);
+    --mod-shadow: var(--viagens-canvas-elev-soft);
+    background: var(--viagens-canvas-lift-grad);
+    border-radius: 12px;
+    border: 1px solid var(--viagens-canvas-border-menu) !important;
+    box-shadow: var(--viagens-canvas-elev-soft) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo:hover {
+    border-color: color-mix(
+        in srgb,
+        var(--v-turquesa, #2ec4b6) 18%,
+        var(--viagens-canvas-border-menu)
+    ) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo__icon-well {
+    background: var(--viagens-canvas-inset-fill);
+    border: 1px solid var(--viagens-canvas-border-hairline);
+    box-shadow: var(--viagens-canvas-inset-highlight);
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--v-turquesa, #2ec4b6) 16%, transparent) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top > .viagens-ficha-panel,
+#viagens-page.viagens-page--ficha .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--cal,
+#viagens-page.viagens-page--ficha .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--resumo,
+#viagens-page.viagens-page--ficha .viagens-ficha-top > .viagens-ficha-panel.viagens-ficha-panel--checklist {
+    border: 1px solid var(--viagens-canvas-border-menu) !important;
+    border-radius: 12px;
+    background: var(--viagens-canvas-lift-grad) !important;
+    box-shadow: var(--viagens-canvas-elev-soft) !important;
+    outline: none !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top .viagens-panel--resumo-mac .viagens-resumo-orc,
+#viagens-page.viagens-page--ficha .viagens-ficha-panel__head-tools .viagens-btn,
+#viagens-page.viagens-page--ficha .viagens-checklist__add.viagens-ficha-panel__cta--soft,
+#viagens-page.viagens-page--ficha .viagens-cal__sim.viagens-ficha-panel__cta--soft {
+    background: var(--viagens-canvas-inset-fill) !important;
+    border: 1px solid var(--viagens-canvas-border-menu) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+    color: color-mix(in srgb, var(--viagens-canvas-text-secondary, rgba(255, 255, 255, 0.62)) 90%, var(--v-turquesa, #2ec4b6)) !important;
+}
+
+@media (hover: hover) {
+    #viagens-page.viagens-page--ficha .viagens-checklist__add.viagens-ficha-panel__cta--soft:hover,
+    #viagens-page.viagens-page--ficha .viagens-cal__sim.viagens-ficha-panel__cta--soft:hover {
+        background: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 9%, transparent) !important;
+        border-color: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 16%, var(--viagens-canvas-border-menu)) !important;
+    }
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo-panel__body {
+    background: transparent;
+    border: none !important;
+    box-shadow: none;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha,
+#viagens-page.viagens-page--ficha .viagens-ficha-home {
+    background: transparent !important;
+}
+
+[data-theme='dark'] #viagens-page.viagens-page--ficha {
+    --dash-layer-canvas: var(--viagens-canvas-page);
+    --dash-layer-inset: var(--viagens-canvas-inset-fill);
+    --dash-surface-bg: var(--viagens-canvas-lift-grad);
+    --dash-surface-shadow: var(--viagens-canvas-elev-soft);
+    --v-painel: var(--viagens-canvas-lift-grad);
+    --v-janela: var(--viagens-canvas-inset-fill);
+    --v-campo: var(--viagens-canvas-inset-fill);
+    --bg-color: transparent;
+    --bg-light: var(--viagens-canvas-lift-grad);
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-home > .trip-feed {
+    margin-top: 0;
+    padding-top: 0.15rem;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed {
+    --feed-surface-bg: var(--viagens-canvas-lift-grad);
+    --feed-surface-border: var(--viagens-canvas-border-hairline);
+    --feed-surface-shadow: var(--viagens-canvas-elev-soft);
+    --feed-inset: var(--viagens-canvas-inset-fill);
+    background: transparent !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top .viagens-cal__hub-inset {
+    background: var(--viagens-canvas-inset-fill) !important;
+    border-color: var(--viagens-canvas-border-hairline) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-panel__icon-well {
+    background: var(--viagens-canvas-inset-fill) !important;
+    border: 1px solid var(--viagens-canvas-border-hairline) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top .viagens-panel--resumo-mac .viagens-resumo-orc {
+    background: var(--viagens-canvas-inset-fill) !important;
+    border-color: var(--viagens-canvas-border-hairline) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top .viagens-checklist-item {
+    background: var(--viagens-canvas-inset-fill) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__rail {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed--diary-layout .trip-feed__rail {
+    align-self: stretch;
+    margin: 0.12rem 0 0.35rem;
+    padding: 0.85rem 0.9rem 1rem;
+    border: 1px solid var(--viagens-canvas-border-menu) !important;
+    border-radius: 12px;
+    background: var(--viagens-canvas-lift-grad) !important;
+    box-shadow: var(--viagens-canvas-elev-soft) !important;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__zone-clock {
+    border: none;
+    background: transparent;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__rail-card {
+    border-color: var(--viagens-canvas-border-menu);
+    background: var(--viagens-canvas-lift-grad);
+    box-shadow: var(--viagens-canvas-elev-soft);
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__layout-split {
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        color-mix(in srgb, var(--v-turquesa, #2ec4b6) 8%, transparent) 16%,
+        var(--viagens-canvas-border-hairline) 50%,
+        color-mix(in srgb, var(--v-turquesa, #2ec4b6) 8%, transparent) 84%,
+        transparent 100%
+    );
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__hub-inset {
+    border: 1px solid var(--viagens-canvas-border-hairline) !important;
+    background: var(--viagens-canvas-inset-fill);
+    border-radius: 12px;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__route {
+    background: transparent;
+    border-bottom-color: var(--viagens-canvas-border-hairline);
+}
+
+#viagens-page.viagens-page--ficha .trip-feed__clock + .trip-feed__clock {
+    border-left-color: var(--viagens-canvas-border-hairline);
+}
+
+#viagens-page.viagens-page--ficha .trip-feed:not(.trip-feed--diary-layout) .trip-feed__day {
+    background: transparent;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+#viagens-page.viagens-page--ficha .trip-feed--diary-layout .trip-feed__main {
+    background: color-mix(in srgb, var(--v-tinta, #f4f4f6) 2.2%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--v-tinta, #f4f4f6) 5%, transparent);
+}
+
+#viagens-page.viagens-page--ficha .trip-feed--diary-layout .trip-feed__day {
+    background: color-mix(in srgb, var(--v-tinta, #f4f4f6) 2.6%, transparent);
+    border-bottom-color: var(--viagens-canvas-border-hairline);
+}
+
+#viagens-page.viagens-page--ficha .trip-feed--diary-layout .trip-feed__day:first-child {
+    border-top-color: var(--viagens-canvas-border-hairline);
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha__chrome {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-hero.viagens-hero {
+    gap: 0.5rem;
+    padding: 0;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-hero .viagens-hero__row--head {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.55rem 0.4rem 0.45rem;
+    border-radius: 12px;
+    border: 1px solid var(--viagens-canvas-border-menu);
+    background: var(--viagens-canvas-lift-grad, color-mix(in srgb, var(--v-tinta, #f4f4f6) 2.4%, transparent));
+    box-shadow: var(--viagens-canvas-elev-soft, none);
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-hero .viagens-hero__row--meta {
+    margin-top: 0;
+    padding: 0.15rem 0.1rem 0.05rem;
+    border-top: none;
+}
+
+/* Carregado depois de viagens-dash-hero.css no TripFeedSection */
+#viagens-page .viagens-hero,
+#viagens-page .trip-feed__hub.viagens-hero {
+    --hero-surface-bg: transparent;
+    --hero-surface-border: transparent;
+    --hero-surface-shadow: none;
+    --hero-inset: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 3.5%, transparent);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 12px;
+}
+
+/* Chrome / menus — só contorno bem sutil */
+#viagens-page.viagens-page--ficha .viagens-trip-status,
+#viagens-page.viagens-page--ficha .viagens-ficha__identity .trip-countries__chip,
+#viagens-page.viagens-page--ficha .viagens-ficha__identity .trip-countries__add,
+#viagens-page.viagens-page--ficha .viagens-ficha__delete,
+#viagens-page.viagens-page--ficha .viagens-back--icon {
+    border: 1px solid var(--viagens-canvas-border-menu) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-trip-status:focus-within {
+    border-color: color-mix(in srgb, var(--trip-status, var(--v-ouro)) 22%, var(--viagens-canvas-border-menu)) !important;
+    box-shadow: none !important;
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo:hover {
+    border-color: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 18%, var(--viagens-canvas-border-menu)) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulo:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--v-turquesa, #2ec4b6) 16%, transparent) !important;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha__header {
+    padding: 0.35rem 0.15rem 0.55rem;
+    border-bottom: 1px solid var(--viagens-canvas-border-hairline);
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top :is(.viagens-cal__sim, .viagens-checklist-item) {
+    border-color: var(--viagens-canvas-border-hairline) !important;
+    box-shadow: var(--viagens-canvas-inset-highlight) !important;
+}
+
+/* Submódulos — painéis com borda herdam lift global via --v-painel */
+#viagens-page :is(.hosp-card, .roteiro-scene, .pontos-wallet).viagens-panel,
+#viagens-page #milhas-page .summary-cards.movements-summary .movement-summary-card,
+#viagens-page .orc-kpi {
+    box-shadow: var(--viagens-canvas-elev-soft);
+}
+
+/* Menu lateral do app — lift sutil vs canvas #0b0e11 / ambiente */
+#app:has(#viagens-page) {
+    --viagens-sidebar-page: #f2f2f7;
+    --viagens-sidebar-lift-top: color-mix(in srgb, #1c2230 4.5%, var(--viagens-sidebar-page));
+    --viagens-sidebar-lift-mid: color-mix(in srgb, #1c2230 2%, var(--viagens-sidebar-page));
+    --viagens-sidebar-lift-grad: linear-gradient(
+        168deg,
+        var(--viagens-sidebar-lift-top) 0%,
+        var(--viagens-sidebar-lift-mid) 46%,
+        color-mix(in srgb, var(--viagens-sidebar-lift-mid) 55%, var(--viagens-sidebar-page)) 100%
+    );
+    --viagens-sidebar-border: color-mix(in srgb, #1c2230 5%, transparent);
+    --viagens-sidebar-elev:
+        0 1px 0 color-mix(in srgb, #1c2230 7%, transparent),
+        0 10px 26px -16px color-mix(in srgb, #000 18%, transparent);
+}
+
+[data-theme='dark'] #app:has(#viagens-page) {
+    --viagens-sidebar-page: #0b0e11;
+    --viagens-sidebar-lift-top: color-mix(in srgb, #f4f4f6 6%, var(--viagens-sidebar-page));
+    --viagens-sidebar-lift-mid: color-mix(in srgb, #f4f4f6 3%, var(--viagens-sidebar-page));
+    --viagens-sidebar-lift-grad: linear-gradient(
+        168deg,
+        var(--viagens-sidebar-lift-top) 0%,
+        var(--viagens-sidebar-lift-mid) 44%,
+        color-mix(in srgb, var(--viagens-sidebar-lift-mid) 35%, var(--viagens-sidebar-page)) 100%
+    );
+    --viagens-sidebar-border: color-mix(in srgb, #fff 4.5%, transparent);
+    --viagens-sidebar-elev:
+        0 1px 0 color-mix(in srgb, #fff 8%, transparent),
+        0 14px 32px -20px color-mix(in srgb, #000 62%, transparent);
+}
+
+#app:has(#viagens-page) #app-sidebar.sidebar.sidebar--modern {
+    background: var(--viagens-sidebar-lift-grad) !important;
+    background-color: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-right: 1px solid var(--viagens-sidebar-border) !important;
+    box-shadow: var(--viagens-sidebar-elev) !important;
+}
+
+#app:has(#viagens-page) .sidebar.sidebar--modern .sidebar-profile-row {
+    background: transparent !important;
+    border-bottom: 1px solid var(--viagens-sidebar-border) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+[data-theme='dark'] #app:has(#viagens-page) .sidebar.sidebar--modern .sidebar-profile-row {
+    background: transparent !important;
+}

@@ -1,6 +1,6 @@
 /**
  * Decide se o aceite de rateio deve lançar o Gain de estorno agora.
- * Estorno só quando a parte do destinatário está paga (ou confirmação por parcela).
+ * Política atual: nunca — o rateio só reduz a saída líquida (`net_expense_only`).
  */
 
 import { normalizeSplitScope } from './split-net.js';
@@ -30,7 +30,7 @@ export function shouldPostSplitReimbursementOnAccept(opts = {}) {
         return { post: false, settle: false, reason: 'recipient_unpaid' };
     }
 
-    return { post: true, settle: true, reason: 'recipient_paid' };
+    return { post: false, settle: true, reason: 'net_expense_only' };
 }
 
 /**
@@ -59,8 +59,9 @@ export function shouldPostSplitReimbursementOnRecipientPaid(opts = {}) {
         sourceInstallmentCount: opts.sourceInstallmentCount,
         recipientExpenseIsPaid: true
     });
-    if (!decision.post) {
+    if (decision.reason === 'credit_card' || decision.reason === 'defer_installments') {
         return { post: false, reason: decision.reason };
     }
-    return { post: true, reason: 'recipient_marked_paid' };
+
+    return { post: false, reason: 'net_expense_only' };
 }

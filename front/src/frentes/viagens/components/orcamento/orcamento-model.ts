@@ -44,6 +44,59 @@ export const ORCAMENTO_CUSTOM_ICON_CYCLE = [
     'folder'
 ] as const;
 
+export const ORCAMENTO_CATEGORY_COLOR_KEYS = ['turquesa', 'oceano', 'coral', 'ouro', 'tinta'] as const;
+export type OrcamentoCategoryColorKey = (typeof ORCAMENTO_CATEGORY_COLOR_KEYS)[number];
+
+export function orcamentoCategoryColorCss(key: OrcamentoCategoryColorKey | string | undefined | null): string {
+    const map: Record<OrcamentoCategoryColorKey, string> = {
+        turquesa: 'var(--v-turquesa)',
+        oceano: 'var(--v-oceano, #2aa8a0)',
+        coral: 'var(--v-coral)',
+        ouro: 'var(--v-ouro)',
+        tinta: 'var(--v-legenda, var(--v-tinta))'
+    };
+    if (key && map[key as OrcamentoCategoryColorKey]) return map[key as OrcamentoCategoryColorKey];
+    return map.turquesa;
+}
+
+export function readBudgetCategoryAppearance(
+    payload?: TripPayload | null
+): Record<string, { icon?: string; color?: string }> {
+    const raw = payload?.budgetCategoryAppearance ?? payload?.budget_category_appearance;
+    if (!raw || typeof raw !== 'object') return {};
+    const out: Record<string, { icon?: string; color?: string }> = {};
+    for (const [key, val] of Object.entries(raw)) {
+        if (!key || !val || typeof val !== 'object') continue;
+        const icon = (val as { icon?: string }).icon?.trim();
+        const color = (val as { color?: string }).color?.trim();
+        if (!icon && !color) continue;
+        out[key] = {
+            ...(icon ? { icon } : {}),
+            ...(color ? { color } : {})
+        };
+    }
+    return out;
+}
+
+export function defaultOrcamentoCategoryColor(): OrcamentoCategoryColorKey {
+    return 'turquesa';
+}
+
+export function orcamentoCategoryColor(
+    payload: TripPayload | undefined | null,
+    categoryId: string
+): OrcamentoCategoryColorKey {
+    const appearance = readBudgetCategoryAppearance(payload)[categoryId];
+    const custom = payload?.budgetCustomCategories ?? payload?.budget_custom_categories ?? [];
+    const hit = custom.find((c) => c.id === categoryId);
+    const fromCustom = (hit as { color?: string } | undefined)?.color?.trim();
+    const raw = appearance?.color?.trim() || fromCustom;
+    if (raw && (ORCAMENTO_CATEGORY_COLOR_KEYS as readonly string[]).includes(raw)) {
+        return raw as OrcamentoCategoryColorKey;
+    }
+    return defaultOrcamentoCategoryColor();
+}
+
 export function readBudgetCategoryLabels(payload?: TripPayload | null): Record<string, string> {
     const raw = payload?.budgetCategoryLabels ?? payload?.budget_category_labels;
     if (!raw || typeof raw !== 'object') return {};
@@ -106,6 +159,9 @@ function inferCustomCategoryIcon(cat: { id: string; label?: string | null }): st
         .normalize('NFD')
         .replace(/\p{M}/gu, '');
     if (/\bvoo|aviao|aereo|flight|airline|passagem|milhas|emiss/.test(hay)) return 'flight_takeoff';
+    if (/\btrem|bala|rail|metro|subway|train/.test(hay)) return 'train';
+    if (/\bonibus|bus\b/.test(hay)) return 'directions_bus';
+    if (/\bbarco|ferry|boat|cruise/.test(hay)) return 'directions_boat';
     return 'folder';
 }
 
@@ -113,6 +169,8 @@ export function orcamentoCategoryIcon(
     payload: TripPayload | undefined | null,
     categoryId: string
 ): string {
+    const appearance = readBudgetCategoryAppearance(payload)[categoryId];
+    if (appearance?.icon?.trim()) return appearance.icon.trim();
     const builtin = builtinOrcamentoCategoryIcon(categoryId);
     if (builtin) return builtin;
     const custom = payload?.budgetCustomCategories ?? payload?.budget_custom_categories ?? [];
@@ -309,7 +367,9 @@ export function buildOrcamentoSnapshot(
         const pay = paymentBreakdown(tripRef, { category: def.id });
         const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
         const label = orcamentoCategoryLabel(draft.payload, def.id, def.label);
-        return { ...def, label, cap, used, pct, pay };
+        const icon = orcamentoCategoryIcon(draft.payload, def.id);
+        const color = orcamentoCategoryColor(draft.payload, def.id);
+        return { ...def, label, icon, color, cap, used, pct, pay };
     });
 
     const custom = draft.payload.budgetCustomCategories ?? draft.payload.budget_custom_categories ?? [];
@@ -322,6 +382,7 @@ export function buildOrcamentoSnapshot(
             id: c.id as OrcamentoCategoryId,
             label: c.label || c.id,
             icon: orcamentoCategoryIcon(draft.payload, c.id),
+            color: orcamentoCategoryColor(draft.payload, c.id),
             cap,
             used,
             pct,

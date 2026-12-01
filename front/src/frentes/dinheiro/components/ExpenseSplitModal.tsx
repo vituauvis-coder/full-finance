@@ -162,7 +162,7 @@ export function ExpenseSplitModal({
             return;
         }
         if (!creditAccountId) {
-            setError('Selecione a conta do estorno.');
+            setError('Selecione a conta para referência do rateio.');
             return;
         }
         const periodKey =

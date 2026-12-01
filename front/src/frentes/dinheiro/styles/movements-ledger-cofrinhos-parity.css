@@ -1,0 +1,270 @@
+/**
+ * Saídas / Entradas — tabela no estilo Cofrinhos + Orçamento (grade, lift, soma acima da paginação).
+ */
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel:has(.movements-ledger-panel),
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel:has(.movements-ledger-tabbed) {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern {
+    --movements-ledger-divider: color-mix(in srgb, var(--dash-border, #e5e7eb) 82%, transparent);
+    --movements-ledger-panel-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
+    --movements-ledger-panel-border: color-mix(in srgb, var(--dash-border) 58%, transparent);
+    --movements-ledger-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft, var(--dash-surface-shadow)));
+}
+
+/* Abas = faixa de título (como orçamento) */
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tabs {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0 var(--dash-surface-pad-x);
+    padding: 0.58rem 0.72rem 0.62rem;
+    border: 1px solid var(--movements-ledger-panel-border);
+    border-bottom: 1px solid var(--movements-ledger-divider);
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--dash-text-primary) 3.2%, transparent) 0%,
+        color-mix(in srgb, var(--dash-text-primary) 1.8%, transparent) 100%
+    );
+}
+
+#expenses-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tabs {
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--expenses-accent, #ff5a36) 5%, transparent) 0%,
+        color-mix(in srgb, var(--dash-text-primary) 2%, transparent) 100%
+    );
+}
+
+#gains-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tabs {
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--gains-accent, #2ec4b6) 5%, transparent) 0%,
+        color-mix(in srgb, var(--dash-text-primary) 2%, transparent) 100%
+    );
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab {
+    flex: 1 1 0;
+    margin-bottom: 0;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    border-bottom: none;
+    background: transparent;
+    font-size: 0.78rem;
+    font-weight: 650;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab + .gains-tabbed-ledger__tab {
+    border-left: none;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab:hover:not(.is-active) {
+    color: var(--dash-text-primary);
+}
+
+#expenses-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab:hover:not(.is-active) {
+    color: color-mix(in srgb, var(--expenses-accent, #ff5a36) 62%, var(--dash-text-primary));
+    background: color-mix(in srgb, var(--expenses-accent, #ff5a36) 8%, transparent);
+}
+
+#gains-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab:hover:not(.is-active) {
+    color: color-mix(in srgb, var(--gains-accent, #2ec4b6) 62%, var(--dash-text-primary));
+    background: color-mix(in srgb, var(--gains-accent, #2ec4b6) 8%, transparent);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab.is-active {
+    border-color: var(--movements-ledger-divider);
+    background: color-mix(in srgb, var(--dash-text-primary) 4%, transparent);
+    font-weight: 750;
+}
+
+#expenses-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab.is-active {
+    color: color-mix(in srgb, var(--expenses-accent, #ff5a36) 55%, var(--dash-text-primary));
+    background: color-mix(in srgb, var(--expenses-accent, #ff5a36) 9%, transparent);
+    border-color: color-mix(in srgb, var(--expenses-accent, #ff5a36) 22%, var(--movements-ledger-divider));
+}
+
+#gains-page.movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tab.is-active {
+    color: color-mix(in srgb, var(--gains-accent, #2ec4b6) 55%, var(--dash-text-primary));
+    background: color-mix(in srgb, var(--gains-accent, #2ec4b6) 9%, transparent);
+    border-color: color-mix(in srgb, var(--gains-accent, #2ec4b6) 22%, var(--movements-ledger-divider));
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__panel {
+    padding: 0 var(--dash-surface-pad-x) var(--dash-surface-pad-y);
+}
+
+/* Cartão da grade */
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel {
+    --movements-ledger-accent: var(--gains-accent, #2ec4b6);
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--movements-ledger-panel-border);
+    border-radius: 12px;
+    background: var(--movements-ledger-panel-bg);
+    box-shadow: var(--movements-ledger-elev);
+    overflow: hidden;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .movements-ledger-panel {
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel--expenses {
+    --movements-ledger-accent: var(--expenses-accent, #ff5a36);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel__body .table-container.data-table-host {
+    margin: 0;
+    padding: 0;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table {
+    width: 100%;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table thead th {
+    padding: 0.52rem 0.85rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--dash-text-primary) 52%, var(--dash-text-secondary));
+    background: color-mix(in srgb, var(--dash-text-primary) 2.5%, transparent);
+    border-bottom: 1px solid var(--movements-ledger-divider);
+    vertical-align: middle;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table thead th + th {
+    border-left: 1px solid var(--movements-ledger-divider);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody td {
+    padding: 0.62rem 0.85rem;
+    font-size: 0.82rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--movements-ledger-divider) 88%, transparent);
+    vertical-align: middle;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody td + td {
+    border-left: 1px solid var(--movements-ledger-divider);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody tr:hover,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel
+    .data-table
+    tbody
+    tr.data-table__row--clickable:hover {
+    background: color-mix(in srgb, var(--movements-ledger-accent) 7%, transparent);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody tr:hover td,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel
+    .data-table
+    tbody
+    tr.data-table__row--clickable:hover
+    td {
+    background: color-mix(in srgb, var(--movements-ledger-accent) 7%, transparent) !important;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table tbody tr.data-table__row--selected,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel
+    .data-table
+    tbody
+    tr.data-table__row--selected
+    td {
+    background: color-mix(in srgb, var(--movements-ledger-accent) 11%, transparent) !important;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table .table-action-btn:hover,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel
+    .data-table
+    .btn-secondary.table-action-btn:hover {
+    background: color-mix(in srgb, var(--movements-ledger-accent) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--movements-ledger-accent) 28%, var(--movements-ledger-divider)) !important;
+    color: color-mix(in srgb, var(--movements-ledger-accent) 92%, var(--dash-text-primary)) !important;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel .data-table__empty {
+    padding: 1.35rem 1rem !important;
+    font-size: 0.82rem;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem 0.58rem;
+    border-top: 1px solid var(--movements-ledger-divider);
+    background: color-mix(in srgb, var(--dash-text-primary) 2.5%, transparent);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel__foot-label {
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--movements-ledger-accent) 58%, var(--dash-text-primary));
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel__foot-value {
+    font-size: 0.82rem;
+    font-weight: 850;
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--movements-ledger-accent) 94%, var(--dash-text-primary));
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-panel__pagination {
+    border-top: 1px solid var(--movements-ledger-divider);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel__pagination
+    .table-pagination-host,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel__pagination
+    .table-pagination-bar {
+    margin: 0;
+    padding: 0.42rem 0.75rem;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-ledger-panel__pagination
+    .table-pagination__btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--movements-ledger-accent) 32%, var(--movements-ledger-divider));
+    background: color-mix(in srgb, var(--movements-ledger-accent) 6%, transparent);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .movements-ledger-panel {
+    margin: 0 var(--dash-surface-pad-x);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .movements-ledger-panel {
+    margin: 0;
+}

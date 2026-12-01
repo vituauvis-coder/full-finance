@@ -32,10 +32,11 @@
 #dashboard-page.dashboard-page--modern .dashboard-page-filter-ribbon {
     margin: 0;
     padding: 0.6rem var(--dash-surface-pad-x);
-    border: 1px solid var(--dash-surface-border);
-    border-radius: var(--dash-surface-radius);
-    background: color-mix(in srgb, var(--dash-layer-inset) 88%, var(--dash-surface-bg));
-    box-shadow: var(--dash-surface-shadow);
+    border: none;
+    border-bottom: 1px solid var(--dashboard-canvas-border, var(--dash-border));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     overflow: visible;
 }
 
@@ -73,8 +74,8 @@
     padding: 3px;
     gap: 3px;
     border-radius: 10px;
-    border: 1px solid var(--dash-border);
-    background: var(--dash-layer-inset);
+    border: 1px solid var(--dashboard-canvas-border, var(--dash-border));
+    background: transparent;
     box-sizing: border-box;
 }
 

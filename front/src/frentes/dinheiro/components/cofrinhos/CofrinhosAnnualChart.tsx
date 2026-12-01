@@ -169,9 +169,6 @@ export function CofrinhosAnnualChart({
         <section className="cofrinhos-annual-chart" aria-label={`Alocação anual ${year}`}>
             <header className="cofrinhos-annual-chart__head">
                 <h3 className="cofrinhos-annual-chart__title">Alocação anual {year}</h3>
-                <p className="cofrinhos-annual-chart__hint">
-                    Colunas = saldo acumulado (trecho verde = rendimento do mês) · linha roxa = aporte
-                </p>
             </header>
             {!hasData ? (
                 <p className="cofrinhos-annual-chart__empty">Sem aportes neste ano para exibir.</p>

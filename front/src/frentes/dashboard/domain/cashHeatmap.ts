@@ -1,4 +1,5 @@
 import { buildDayDetailItems, buildMonthDayMap } from '@motor/dinheiro/cash-heatmap.js';
+import { filterGainsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { isCivilYearPeriod, monthIndexFromPeriod } from '../../../lib/period';
 import { buildYearMonthMap } from '@motor/dinheiro/cash-heatmap.js';
 import type { Account, Movement } from '../../../lib/types/finance';
@@ -40,7 +41,7 @@ export function buildYearMonthMapTyped(
     accounts: Account[],
     year: number
 ): Map<number, DayAgg> {
-    return buildYearMonthMap(expenses, gains, accounts, year);
+    return buildYearMonthMap(expenses, filterGainsAsIncome(gains), accounts, year);
 }
 
 export function buildMonthDayMapTyped(
@@ -50,7 +51,7 @@ export function buildMonthDayMapTyped(
     year: number,
     monthIndex: number
 ): Map<number, DayAgg> {
-    return buildMonthDayMap(expenses, gains, accounts, year, monthIndex);
+    return buildMonthDayMap(expenses, filterGainsAsIncome(gains), accounts, year, monthIndex);
 }
 
 export function buildDayDetailItemsTyped(
@@ -61,5 +62,5 @@ export function buildDayDetailItemsTyped(
     monthIndex: number,
     day: number
 ): DayDetailItem[] {
-    return buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day);
+    return buildDayDetailItems(expenses, filterGainsAsIncome(gains), accounts, year, monthIndex, day);
 }

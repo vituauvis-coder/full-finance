@@ -1,123 +1,168 @@
 /**
- * Saídas — blocos integrados ao canvas (paridade com viagens-transporte-modern).
- * Escopo: apenas #expenses-page; Entradas e demais páginas inalteradas.
+ * Saídas — canvas integrado (paridade movements-gains-canvas + chrome).
  */
 
 #expenses-page.movements-page--modern {
-    --expenses-shell-bg: transparent;
-    --expenses-shell-border: transparent;
-    --expenses-shell-shadow: none;
-    --expenses-panel-bg: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
-    --expenses-panel-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --expenses-inset-bg: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-}
-
-#expenses-page.movements-page--modern .expense-splits-incoming--modern {
-    background: var(--expenses-shell-bg);
-    border: none;
-    border-top: 1px solid var(--expenses-panel-border);
-    border-radius: 0;
-    box-shadow: var(--expenses-shell-shadow);
-}
-
-#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__head {
-    border-bottom-color: var(--expenses-panel-border);
+    --expenses-canvas-shell-bg: transparent;
+    --expenses-canvas-shell-shadow: none;
+    --expenses-canvas-panel-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --expenses-canvas-panel-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
+    --expenses-canvas-panel-hover-bg: var(--finance-canvas-hover, color-mix(in srgb, var(--dash-text-primary) 6.5%, var(--dash-layer-canvas)));
+    --expenses-canvas-panel-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --expenses-canvas-inset-bg: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
 }
 
 #expenses-page.movements-page--modern
     .movements-treemap-hero__summary.movements-summary
     .movement-summary-card {
-    border-color: var(--expenses-panel-border);
-    background: var(--expenses-panel-bg);
+    border: 1px solid var(--expenses-canvas-panel-border);
+    background: var(--expenses-canvas-panel-bg) !important;
+    box-shadow: var(--expenses-canvas-panel-elev) !important;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+#expenses-page.movements-page--modern .movements-treemap-hero__summary .card-icon,
+#expenses-page.movements-page--modern .movements-treemap-hero__summary .card-icon.expense {
+    background: transparent !important;
     box-shadow: none;
+    color: var(--expenses-accent, #f43f5e);
 }
 
 #expenses-page.movements-page--modern
     .movements-treemap-hero__summary
     .movement-summary-card:hover {
+    background: var(--expenses-canvas-panel-hover-bg) !important;
     border-color: var(--dash-border-strong, var(--dash-border));
-    box-shadow: none;
+    box-shadow: var(--expenses-canvas-panel-elev) !important;
 }
 
-#expenses-page.movements-page--modern .treemap-container {
-    border-color: var(--expenses-panel-border);
-    background: var(--expenses-panel-bg);
-    box-shadow: none;
+#expenses-page.movements-page--modern .treemap-container,
+#expenses-page.movements-page--modern .movements-treemap-hero__map.treemap-container {
+    border: 1px solid var(--expenses-canvas-panel-border);
+    background: var(--expenses-canvas-panel-bg) !important;
+    box-shadow: var(--expenses-canvas-panel-elev) !important;
+}
+
+#expenses-page.movements-page--modern .movement-treemap__footer {
+    border-top-color: var(--expenses-canvas-panel-border);
+}
+
+#expenses-page.movements-page--modern .movement-treemap__footer .chart-type-toggle {
+    border-color: var(--expenses-canvas-panel-border);
+    background: var(--expenses-canvas-inset-bg);
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #expenses-page.movements-page--modern .movements-extrato-panel {
-    background: var(--expenses-shell-bg);
+    background: var(--expenses-canvas-shell-bg);
     border: none;
-    border-top: 1px solid var(--expenses-panel-border);
+    border-top: 1px solid var(--expenses-canvas-panel-border);
     border-radius: 0;
-    box-shadow: var(--expenses-shell-shadow);
+    box-shadow: var(--expenses-canvas-shell-shadow);
 }
 
 #expenses-page.movements-page--modern .movements-extrato-panel .movement-filter-ribbon {
-    background: var(--expenses-shell-bg);
-    border-bottom-color: var(--expenses-panel-border);
+    background: var(--expenses-canvas-shell-bg);
+    border-bottom-color: var(--expenses-canvas-panel-border);
     border-radius: 0;
 }
 
 #expenses-page.movements-page--modern .movement-filter-ribbon {
-    border-top-color: var(--expenses-panel-border);
+    border-top-color: var(--expenses-canvas-panel-border);
 }
 
 #expenses-page.movements-page--modern .movement-filter-ribbon__group,
 #expenses-page.movements-page--modern .movement-filter-ribbon__clear,
 #expenses-page.movements-page--modern .movement-status-pills,
 #expenses-page.movements-page--modern .movement-filter-ribbon__icon-btn {
-    border-color: var(--expenses-panel-border);
-    background: var(--expenses-inset-bg);
+    border-color: var(--expenses-canvas-panel-border);
+    background: var(--expenses-canvas-inset-bg);
 }
 
 #expenses-page.movements-page--modern .movement-filter-ribbon__group:focus-within {
-    border-color: color-mix(in srgb, var(--expenses-accent, #f43f5e) 45%, var(--dash-border));
+    border-color: color-mix(in srgb, var(--expenses-accent, #ff5a36) 45%, var(--dash-border));
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--expenses-accent, #f43f5e) 16%, transparent);
 }
 
 #expenses-page.movements-page--modern .movements-extrato-panel .gains-tabbed-ledger__tabs,
 #expenses-page.movements-page--modern .movements-extrato-panel .expenses-tabbed-ledger__tabs,
 #expenses-page.movements-page--modern .movements-extrato-panel .movements-tabbed-ledger__tabs {
-    border-bottom-color: var(--expenses-panel-border);
+    border-bottom-color: var(--expenses-canvas-panel-border);
 }
 
-#expenses-page.movements-page--modern .movements-extrato-panel .gains-tabbed-ledger__panel > .table-pagination-bar,
-#expenses-page.movements-page--modern .movements-extrato-panel .expenses-tabbed-ledger__panel > .table-pagination-bar,
-#expenses-page.movements-page--modern .movements-extrato-panel .movements-tabbed-ledger__panel > .table-pagination-bar,
-#expenses-page.movements-page--modern .movements-extrato-panel > .table-pagination-bar {
-    border-top-color: var(--expenses-panel-border);
+#expenses-page.movements-page--modern .movements-extrato-panel .table-pagination-host {
+    border-top-color: var(--expenses-canvas-panel-border);
 }
 
 #expenses-page.movements-page--modern .movement-category-tag--expenses {
-    background: color-mix(in srgb, var(--expenses-accent, #f43f5e) 11%, var(--expenses-panel-bg));
-    border-color: color-mix(in srgb, var(--expenses-accent, #f43f5e) 32%, var(--expenses-panel-border));
+    background: color-mix(in srgb, var(--expenses-accent, #f43f5e) 11%, var(--dash-layer-canvas));
+    border-color: color-mix(in srgb, var(--expenses-accent, #f43f5e) 32%, var(--expenses-canvas-panel-border));
+}
+
+/* Compartilhamentos — faixa integrada (vence dashboard-surfaces) */
+#expenses-page.movements-page--modern .expense-splits-incoming--modern,
+[data-theme='dark'] #expenses-page.movements-page--modern .expense-splits-incoming--modern {
+    padding: 0.65rem 0 0.55rem;
+    background: var(--expenses-canvas-shell-bg);
+    border: none;
+    border-top: 1px solid var(--expenses-canvas-panel-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__head {
+    border-bottom-color: var(--expenses-canvas-panel-border);
+}
+
+#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__icon-wrap {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    width: auto;
+    height: auto;
+    color: var(--expenses-accent, #ff5a36);
+}
+
+#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__item {
+    background: transparent;
+    border-color: var(--expenses-canvas-panel-border);
+    box-shadow: none;
+}
+
+#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__item:hover {
+    background: color-mix(in srgb, var(--dash-text-primary) 5%, transparent);
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
 #expenses-page.movements-page--modern .skeleton-movement-summary-card {
-    --skeleton-base: color-mix(in srgb, var(--dash-text-secondary, #6e6e73) 16%, var(--expenses-panel-bg));
-    --skeleton-highlight: color-mix(in srgb, var(--dash-text-secondary, #6e6e73) 8%, var(--expenses-panel-bg));
-    background-color: var(--expenses-panel-bg) !important;
-    border: 1px solid var(--expenses-panel-border) !important;
+    --skeleton-base: color-mix(in srgb, var(--dash-text-secondary, #6e6e73) 16%, var(--dash-layer-canvas));
+    --skeleton-highlight: color-mix(in srgb, var(--dash-text-secondary, #6e6e73) 8%, var(--dash-layer-canvas));
+    background: var(--expenses-canvas-panel-bg) !important;
+    border: 1px solid var(--expenses-canvas-panel-border) !important;
     border-radius: 12px !important;
-    box-shadow: none !important;
+    box-shadow: var(--expenses-canvas-panel-elev) !important;
 }
 
 [data-theme='dark'] #expenses-page.movements-page--modern .skeleton-movement-summary-card {
-    --skeleton-base: color-mix(in srgb, var(--dash-text-secondary, #86868b) 22%, var(--expenses-panel-bg));
-    --skeleton-highlight: color-mix(in srgb, var(--dash-text-secondary, #86868b) 12%, var(--expenses-panel-bg));
-}
-
-#expenses-page.movements-page--modern .movements-treemap-hero__map.treemap-container {
-    border-color: var(--expenses-panel-border);
-    background: var(--expenses-panel-bg);
-    box-shadow: none;
+    --skeleton-base: color-mix(in srgb, var(--dash-text-secondary, #86868b) 22%, var(--expenses-canvas-panel-bg));
+    --skeleton-highlight: color-mix(in srgb, var(--dash-text-secondary, #86868b) 12%, var(--expenses-canvas-panel-bg));
 }
 
 #expenses-page.movements-page--modern .skeleton-table-host {
     border: none;
-    border-top: 1px solid var(--expenses-panel-border);
+    border-top: 1px solid var(--expenses-canvas-panel-border);
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+}
+
+#expenses-page.movements-page--modern .expenses-tabbed-ledger__panel > .table-container.data-table-host,
+#expenses-page.movements-page--modern .movements-tabbed-ledger__panel > .table-container.data-table-host {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
 }

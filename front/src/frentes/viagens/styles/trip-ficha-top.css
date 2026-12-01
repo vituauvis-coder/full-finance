@@ -47,7 +47,12 @@
     padding: 0.45rem;
     border-radius: 12px;
     border: 1px solid var(--dash-surface-border, color-mix(in srgb, var(--v-borda) 70%, transparent));
-    background: var(--dash-layer-inset, var(--bg-color));
+    background: color-mix(in srgb, var(--v-tinta, #fff) 3%, transparent);
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-top .viagens-panel--resumo-mac .viagens-resumo-orc {
+    background: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 2.5%, transparent);
+    border-color: var(--viagens-canvas-border-hairline, color-mix(in srgb, #fff 3%, transparent));
 }
 
 
@@ -754,7 +759,7 @@
 #viagens-page .viagens-check-due__nav p {
     margin: 0;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: capitalize;
 }
 
@@ -1007,7 +1012,7 @@
 #viagens-page .viagens-docs-empty__lead {
     margin: 0;
     font-size: 0.85rem;
-    font-weight: 800;
+    font-weight: 600;
     color: color-mix(in srgb, var(--text-color) 72%, transparent);
 }
 
@@ -1146,7 +1151,7 @@
 
 #viagens-page .viagens-docs-field__open {
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     text-decoration: none;
     color: var(--v-oceano, #2aa8a0);
 }

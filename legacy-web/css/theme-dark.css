@@ -93,7 +93,7 @@
 }
 
 [data-theme="dark"] .app-header--gains .header-page-title {
-    color: #10b981;
+    color: var(--gains-accent);
 }
 
 [data-theme="dark"] .app-header--zero-budget .header-page-title {
@@ -129,7 +129,7 @@
 }
 
 [data-theme="dark"] .app-header--gains .header-page-emoji i {
-    color: #10b981;
+    color: var(--gains-accent);
 }
 
 [data-theme="dark"] .app-header--zero-budget .header-page-emoji i {
@@ -159,8 +159,8 @@
 }
 
 [data-theme="dark"] .app-header--gains .header-page-actions .btn-primary.header-action-btn {
-    background-color: #10b981;
-    border-color: #10b981;
+    background-color: var(--gains-accent);
+    border-color: var(--gains-accent);
 }
 
 [data-theme="dark"] .app-header--zero-budget .header-page-actions .btn-primary.header-action-btn {

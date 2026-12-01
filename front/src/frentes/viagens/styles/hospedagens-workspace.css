@@ -64,7 +64,7 @@
 #viagens-page .hosp-rail__head h2 {
     margin: 0;
     font-size: 1.02rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     color: var(--v-tinta);
 }
@@ -144,7 +144,7 @@
     padding: 0.28rem 0.62rem;
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     background: transparent;
     cursor: pointer;
@@ -260,7 +260,7 @@
 #viagens-page .hosp-resumo__stat dd {
     margin: 0.15rem 0 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
     line-height: 1.25;
@@ -357,7 +357,7 @@
     color: var(--v-janela);
     font: inherit;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
 }
@@ -476,13 +476,13 @@
 
 #viagens-page .hosp-search__hit strong {
     font-size: 0.9rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
 }
 
 #viagens-page .hosp-search__locale {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.12rem 0.38rem;
@@ -517,7 +517,7 @@
 #viagens-page .hosp-list__kicker {
     margin: 0;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -633,7 +633,7 @@
 
 #viagens-page .hosp-row__main strong {
     font-size: 0.9rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
 }
 
@@ -653,7 +653,7 @@
 
 #viagens-page .hosp-row__amount {
     font-size: 0.82rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
 }
@@ -713,7 +713,7 @@
 #viagens-page .hosp-editor__kicker {
     margin: 0;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -722,7 +722,7 @@
 #viagens-page .hosp-editor__title {
     margin: 0.12rem 0 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.25;
 }
@@ -778,7 +778,7 @@
 #viagens-page .hosp-editor__amount-label {
     margin: 0;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -787,7 +787,7 @@
 #viagens-page .hosp-editor__amount-value {
     margin: 0;
     font-size: 1.15rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.03em;
     color: var(--v-turquesa);
@@ -842,7 +842,7 @@
     align-items: center;
     gap: 0.35rem;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--v-tinta);
 }
@@ -886,7 +886,7 @@
 
 #viagens-page .hosp-editor__amount-input {
     font-size: 1rem !important;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
@@ -917,7 +917,7 @@
 #viagens-page .hosp-editor__callout strong {
     display: block;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
 }
 
@@ -1028,7 +1028,7 @@
 #viagens-page .hosp-fact__label {
     margin: 0;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -1129,7 +1129,7 @@
     padding: 0 0.35rem;
     border-radius: 999px;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     background: var(--v-ouro);
     color: var(--v-noite, #121214);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--v-ouro) 35%, transparent);
@@ -1151,13 +1151,13 @@
 
 #viagens-page .hosp-map-hint strong {
     color: var(--v-tinta);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .hosp-board__map-kicker {
     margin: 0;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.07em;
     color: var(--v-legenda);
@@ -1166,7 +1166,7 @@
 #viagens-page .hosp-board__map-title {
     margin: 0.1rem 0 0;
     font-size: 0.92rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.3;
 }
@@ -1187,7 +1187,7 @@
     height: 2rem;
     border-radius: 999px;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     background: var(--v-turquesa);
     color: var(--v-noite, #121214);
     box-shadow: 0 4px 14px color-mix(in srgb, var(--v-turquesa) 35%, transparent);
@@ -1294,7 +1294,7 @@
 #viagens-page .hosp-resumo__block-head h2 {
     margin: 0;
     font-size: 0.95rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
 }
 
@@ -1424,7 +1424,7 @@
     flex: 1;
     min-width: 0;
     font-size: 0.82rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1760,14 +1760,14 @@
 
 #viagens-page .hosp-trail-list__title {
     font-size: 0.9rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.25;
 }
 
 #viagens-page .hosp-trail-list__period {
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-turquesa);
     letter-spacing: 0.02em;
 }
@@ -1805,7 +1805,7 @@
     gap: 0.28rem;
     margin: 0.15rem 0 0;
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
 }
 
@@ -1844,7 +1844,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 0.82rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
 }
 
@@ -1997,7 +1997,7 @@
     height: 1.45rem;
     border-radius: 999px;
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: 600;
     color: #fff;
     background: rgba(0, 0, 0, 0.35);
     border: 1px solid rgba(255, 255, 255, 0.22);
@@ -2052,7 +2052,7 @@
     align-items: center;
     gap: 0.28rem;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.28rem 0.55rem;
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.28);
@@ -2070,7 +2070,7 @@
     right: 0.65rem;
     z-index: 1;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.03em;
     text-transform: uppercase;
     padding: 0.25rem 0.5rem;
@@ -2116,7 +2116,7 @@
 #viagens-page .hosp-lodge-card__name {
     margin: 0;
     font-size: 0.94rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.25;
     color: var(--v-tinta);
@@ -2154,7 +2154,7 @@
 
 #viagens-page .hosp-lodge-card__loc-name {
     font-size: 0.9rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.15;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -2242,7 +2242,7 @@
     align-items: center;
     gap: 0.22rem;
     font-size: 0.56rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -2270,7 +2270,7 @@
 
 #viagens-page .hosp-lodge-card__voucher-week {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.18rem 0.38rem;
@@ -2285,7 +2285,7 @@
     align-items: baseline;
     gap: 0.22rem;
     font-size: 1.18rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -2392,7 +2392,7 @@
 
 #viagens-page .hosp-lodge-card__price-value {
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
     line-height: 1.1;
@@ -2411,7 +2411,7 @@
     flex-shrink: 0;
     margin-left: auto;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
     padding: 0.26rem 0.46rem;
     border-radius: 999px;
@@ -2526,7 +2526,7 @@
     border: none;
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-noite, #121214);
     background: var(--v-turquesa);
     cursor: pointer;

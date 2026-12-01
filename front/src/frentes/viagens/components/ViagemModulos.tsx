@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MaterialIcon } from '../../../components/icons/MaterialIcon';
 import '../styles/viagens-ficha-modulos.css';
+import '../styles/viagens-canvas.css';
 
 export type FichaModuloId = 'orcamento' | 'roteiros' | 'hospedagens';
 

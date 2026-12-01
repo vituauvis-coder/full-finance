@@ -33,6 +33,7 @@ import { expenseRowDisplayDate, filterExpensesInPeriod } from '../../../lib/filt
 import { capCofrinhoTreemapBlocks, capTreemapBlocks, EXPENSE_TREEMAP_PALETTE } from '../../../lib/treemapData';
 import { buildExpenseTreemapBlocks } from '../../../lib/expenseTreemap';
 import { useTablePagination } from '../../../hooks/useTablePagination';
+import { MOVEMENT_LEDGER_PAGE_SIZE_KEY } from '../../../lib/tablePagination';
 import { compareExpenseRows, useMovementSort, type ExpenseSortKey } from '../../../hooks/useMovementSort';
 import {
     EXPENSE_SORT_KEYS,
@@ -44,6 +45,7 @@ import {
     splitExpenseLedgerRows
 } from '../domain/expenseLedgerBuckets';
 import { ExpensesTabbedLedger } from '../components/ExpensesTabbedLedger';
+import { MovementsLedgerPanel } from '../components/MovementsLedgerPanel';
 import { usePeriodSyncedDrawerDates } from '../../../hooks/usePeriodSyncedDrawerDates';
 import { ExpenseBatchModal } from '../../../components/finance/ExpenseBatchModal';
 import {
@@ -355,7 +357,7 @@ export function SaidasPage() {
     }, [cofrinhoExtratoRows, sortKey, sortDir, accountLabelFn]);
 
     const simpleListSource = cofrinhoCategoryFilter ? sortedCofrinhoExtrato : sorted;
-    const pagination = useTablePagination(simpleListSource.length, 'expenses');
+    const pagination = useTablePagination(simpleListSource.length, MOVEMENT_LEDGER_PAGE_SIZE_KEY.expenses);
     const rows = simpleListSource.slice(pagination.start, pagination.end);
 
     const expenseSummary = useMemo(() => {
@@ -799,70 +801,80 @@ export function SaidasPage() {
                     onSort={toggleSort}
                 />
             ) : (
-                <>
-            <MovementsTable
-                idPrefix="expenses"
-                rows={rows}
-                currency={currency}
-                expenseAccounts={data.userAccounts}
-                allExpenses={data.userExpenses}
-                acceptedSplits={acceptedOutgoingSplits(data.expenseSplitRequests)}
-                userProfile={userProfile}
-                listPeriod={installmentListPeriod ?? listPeriod}
-                expenseDisplayDate={expenseDisplayDate}
-                accountLabel={(id) => accountName(data.userAccounts, id)}
-                statusLabel={expenseStatusLabel}
-                onToggleStatus={(m) => void onToggleStatus(m)}
-                statusToggleBusy={statusToggleBusy}
-                selectedIds={selected}
-                onToggleRow={(id) =>
-                    setSelected((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(id)) next.delete(id);
-                        else next.add(id);
-                        return next;
-                    })
-                }
-                onTogglePage={(on) =>
-                    setSelected((prev) => {
-                        const next = new Set(prev);
-                        for (const r of rows) {
-                            if (on) next.add(r.id);
-                            else next.delete(r.id);
+            <>
+                <MovementsLedgerPanel
+                    tone="expenses"
+                    currency={currency}
+                    total={expenseSummary.total}
+                    footLabel="Soma das saídas"
+                    pagination={
+                        <TablePaginationBar
+                            compact
+                            page={pagination.page}
+                            pageCount={pagination.pageCount}
+                            total={simpleListSource.length}
+                            pageSize={pagination.pageSize}
+                            onPageSizeChange={pagination.setPageSize}
+                            onPrev={pagination.prev}
+                            onNext={pagination.next}
+                        />
+                    }
+                >
+                    <MovementsTable
+                        idPrefix="expenses"
+                        rows={rows}
+                        currency={currency}
+                        expenseAccounts={data.userAccounts}
+                        allExpenses={data.userExpenses}
+                        acceptedSplits={acceptedOutgoingSplits(data.expenseSplitRequests)}
+                        userProfile={userProfile}
+                        listPeriod={installmentListPeriod ?? listPeriod}
+                        expenseDisplayDate={expenseDisplayDate}
+                        accountLabel={(id) => accountName(data.userAccounts, id)}
+                        statusLabel={expenseStatusLabel}
+                        onToggleStatus={(m) => void onToggleStatus(m)}
+                        statusToggleBusy={statusToggleBusy}
+                        selectedIds={selected}
+                        onToggleRow={(id) =>
+                            setSelected((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(id)) next.delete(id);
+                                else next.add(id);
+                                return next;
+                            })
                         }
-                        return next;
-                    })
-                }
-                onSplit={(m) => {
-                    setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
-                    setSplitModalOpen(true);
-                }}
-                onEdit={(m) => {
-                    if (isCofrinhoApplicationExtratoRow(m)) return;
-                    setSplitSeed(null);
-                    setEditing(resolveExpenseBaseRow(m));
-                    setModalOpen(true);
-                }}
-                onDelete={(m) => {
-                    if (isCofrinhoApplicationExtratoRow(m)) return;
-                    void onDelete(resolveExpenseBaseRow(m));
-                }}
-                onRowClick={openExpenseView}
-                rowClassName="expenses-detail-row"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onSort={(key) => toggleSort(key as ExpenseSortKey)}
-            />
-            <TablePaginationBar
-                page={pagination.page}
-                pageCount={pagination.pageCount}
-                total={simpleListSource.length}
-                pageSize={pagination.pageSize}
-                onPageSizeChange={pagination.setPageSize}
-                onPrev={pagination.prev}
-                onNext={pagination.next}
-            />
-                </>
+                        onTogglePage={(on) =>
+                            setSelected((prev) => {
+                                const next = new Set(prev);
+                                for (const r of rows) {
+                                    if (on) next.add(r.id);
+                                    else next.delete(r.id);
+                                }
+                                return next;
+                            })
+                        }
+                        onSplit={(m) => {
+                            setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
+                            setSplitModalOpen(true);
+                        }}
+                        onEdit={(m) => {
+                            if (isCofrinhoApplicationExtratoRow(m)) return;
+                            setSplitSeed(null);
+                            setEditing(resolveExpenseBaseRow(m));
+                            setModalOpen(true);
+                        }}
+                        onDelete={(m) => {
+                            if (isCofrinhoApplicationExtratoRow(m)) return;
+                            void onDelete(resolveExpenseBaseRow(m));
+                        }}
+                        onRowClick={openExpenseView}
+                        rowClassName="expenses-detail-row"
+                        sortKey={sortKey}
+                        sortDir={sortDir}
+                        onSort={(key) => toggleSort(key as ExpenseSortKey)}
+                    />
+                </MovementsLedgerPanel>
+            </>
             )}
             </div>
             <ExpenseDetailModal

@@ -17,9 +17,9 @@
 
 .page-content.page-content--dashboard-modern:has(#viagens-page .viagens-casa-layout) > .app-header,
 .page-content.page-content--dashboard-modern:has(#viagens-page .skeleton-viagens-atlas) > .app-header {
-    margin-bottom: var(--dash-stack-gap, 1.25rem);
-    border-radius: 12px;
-    border: 1px solid var(--dash-border, var(--v-borda));
+    margin-bottom: 0.5rem;
+    border-radius: 0;
+    border: none;
     box-shadow: none !important;
 }
 
@@ -30,10 +30,10 @@
 #viagens-page .viagens-casa-layout,
 section.viagens-page.viagens-page--atlas-modern .viagens-casa-layout {
     gap: 0 !important;
-    border: 1px solid var(--dash-border, var(--v-borda));
-    border-radius: 12px;
+    border: none;
+    border-radius: 0;
     overflow: hidden;
-    background: var(--dash-layer-raised, var(--v-painel));
+    background: transparent;
 }
 
 /* Véu de rota — grid do atlas sem duplicar #viagens-page */
@@ -62,19 +62,29 @@ section.viagens-page.viagens-page--atlas-modern .viagens-casa-main {
     grid-column: 2;
     min-height: 0;
     padding: 0 !important;
-    background: var(--dash-layer-inset, var(--v-noite));
+    background: transparent;
 }
 
 #viagens-page .viagens-casa-main {
     padding: 0 !important;
-    background: var(--dash-layer-inset, var(--v-noite));
+    background: transparent;
 }
 
+#viagens-page .viagens-casa-main #viagens-map-host,
 #viagens-page .viagens-casa-main #viagens-map-host .viagens-map-frame,
 #viagens-page .viagens-map-frame {
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none;
+    background: var(--viagens-canvas-page, var(--dash-layer-canvas, #0b0e11));
+}
+
+#viagens-page .viagens-map-frame__space {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--viagens-canvas-page, var(--dash-layer-canvas, #0b0e11));
 }
 
 .page-content.page-content--dashboard-modern:has(#viagens-page .skeleton-viagens-atlas) .screen-swap {

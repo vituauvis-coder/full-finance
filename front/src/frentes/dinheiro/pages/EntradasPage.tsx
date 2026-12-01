@@ -20,6 +20,7 @@ import { accountName, filterMovementsInPeriod, type ListFilter } from '../../../
 import { useGainsTreemapPalette } from '../../../lib/treemapAccentPalette';
 import { buildGainTreemapBlocks } from '../../../lib/gainTreemap';
 import { useTablePagination } from '../../../hooks/useTablePagination';
+import { MOVEMENT_LEDGER_PAGE_SIZE_KEY } from '../../../lib/tablePagination';
 import { MovementsPageSkeleton } from '../../../components/skeleton/MovementsPageSkeleton';
 import { useFinanceShellVeil } from '../../../hooks/useFinanceShellVeil';
 import { compareGainRows, useMovementSort, type GainSortKey } from '../../../hooks/useMovementSort';
@@ -41,9 +42,8 @@ import { GAINS_SUMMARY_COPY, gainsSummaryTitles } from '../../../lib/movementSum
 import { SummaryMomVariation } from '../../../components/finance/SummaryMomVariation';
 import type { Movement } from '../../../lib/types/finance';
 import { useConfirm } from '../../../components/ui/confirm';
-import { useGainsLedgerViewMode } from '../../../hooks/useGainsLedgerViewMode';
-import { gainEstornoAppearsInLists, isGainEstornoRow } from '../domain/gainEstorno';
-import { GainsTabbedLedger } from '../components/GainsTabbedLedger';
+import { filterGainsAsIncome } from '../domain/gainIncome';
+import { MovementsLedgerPanel } from '../components/MovementsLedgerPanel';
 
 export function EntradasPage() {
     const { confirm } = useConfirm();
@@ -82,7 +82,7 @@ export function EntradasPage() {
 
     const filtered = useMemo(() => {
         if (!data) return [];
-        return filterMovementsInPeriod(
+        const inPeriod = filterMovementsInPeriod(
             data.userGains,
             period,
             year,
@@ -98,6 +98,7 @@ export function EntradasPage() {
             },
             data.userAccounts
         );
+        return filterGainsAsIncome(inPeriod);
     }, [data, period, year, listFilters?.searchQ, paymentStatus, drawer, amountMin, amountMax]);
 
     const accountLabelFn = useMemo(
@@ -112,30 +113,15 @@ export function EntradasPage() {
         GAINS_LEDGER_SORT_STORAGE_KEY,
         GAIN_SORT_KEYS
     );
-    const { viewMode, setViewMode } = useGainsLedgerViewMode();
-
     const sorted = useMemo(() => sortRows(accountLabelFn), [sortRows, accountLabelFn]);
 
-    const splitSorted = useMemo(() => {
-        const category: Movement[] = [];
-        const estorno: Movement[] = [];
-        for (const m of sorted) {
-            if (isGainEstornoRow(m)) {
-                if (gainEstornoAppearsInLists(m)) estorno.push(m);
-            } else category.push(m);
-        }
-        return { category, estorno };
-    }, [sorted]);
-
-    const pagination = useTablePagination(sorted.length, 'gains');
+    const pagination = useTablePagination(sorted.length, MOVEMENT_LEDGER_PAGE_SIZE_KEY.gains);
     const rows = sorted.slice(pagination.start, pagination.end);
 
     const gainsLedgerControls = {
         sortKey,
         sortDir,
-        onSelectSort: toggleSort,
-        viewMode,
-        onViewModeChange: setViewMode
+        onSelectSort: toggleSort
     };
 
     const periodLabel = useMemo(() => {
@@ -364,35 +350,25 @@ export function EntradasPage() {
                     mapStatus={{ paidLabel: 'Recebido', unpaidLabel: 'Pendente' }}
                     gainsLedgerControls={gainsLedgerControls}
                 />
-            {viewMode === 'split' ? (
-                <GainsTabbedLedger
-                    categoryRows={splitSorted.category}
-                    estornoRows={splitSorted.estorno}
+            <>
+                <MovementsLedgerPanel
+                    tone="gains"
                     currency={currency}
-                    accountLabel={(id) => accountName(data.userAccounts, id)}
-                    statusLabel={(m) => (m.isPaid === false ? 'Pendente' : 'Recebido')}
-                    onToggleStatus={(m) => void onToggleStatus(m)}
-                    statusToggleBusy={statusToggleBusy}
-                    selectedIds={selected}
-                    onToggleRow={(id) =>
-                        setSelected((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(id)) next.delete(id);
-                            else next.add(id);
-                            return next;
-                        })
+                    total={gainSummary.total}
+                    footLabel="Soma das entradas"
+                    pagination={
+                        <TablePaginationBar
+                            compact
+                            page={pagination.page}
+                            pageCount={pagination.pageCount}
+                            total={sorted.length}
+                            pageSize={pagination.pageSize}
+                            onPageSizeChange={pagination.setPageSize}
+                            onPrev={pagination.prev}
+                            onNext={pagination.next}
+                        />
                     }
-                    onEdit={(m) => {
-                        setEditing(m);
-                        setModalOpen(true);
-                    }}
-                    onDelete={(m) => void onDelete(m)}
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onSort={toggleSort}
-                />
-            ) : (
-                <>
+                >
                     <MovementsTable
                         idPrefix="gains"
                         rows={rows}
@@ -431,17 +407,8 @@ export function EntradasPage() {
                             toggleSort((key === 'status' ? 'received' : key) as GainSortKey)
                         }
                     />
-                    <TablePaginationBar
-                        page={pagination.page}
-                        pageCount={pagination.pageCount}
-                        total={sorted.length}
-                        pageSize={pagination.pageSize}
-                        onPageSizeChange={pagination.setPageSize}
-                        onPrev={pagination.prev}
-                        onNext={pagination.next}
-                    />
-                </>
-            )}
+                </MovementsLedgerPanel>
+            </>
             </div>
             <GainFormModal
                 open={modalOpen}

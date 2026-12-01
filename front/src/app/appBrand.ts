@@ -1,3 +1,5 @@
+import { TABLE_PAGE_SIZE_CHANGED_EVENT, parseTablePageSize } from '../lib/tablePagination';
+
 export const AppBrand = Object.freeze({
     NAME: 'Meu Mundo',
     TAGLINE: 'Dinheiro, viagens e o que mais importa',
@@ -91,6 +93,14 @@ export function writeBrandTablePageSize(storageKey: string, value: string) {
         localStorage.removeItem(legacyTablePageSizeKey(storageKey));
     } catch {
         /* ignore */
+    }
+    if (typeof window !== 'undefined') {
+        const pageSize = parseTablePageSize(value, 25);
+        window.dispatchEvent(
+            new CustomEvent(TABLE_PAGE_SIZE_CHANGED_EVENT, {
+                detail: { storageKey, pageSize }
+            })
+        );
     }
 }
 

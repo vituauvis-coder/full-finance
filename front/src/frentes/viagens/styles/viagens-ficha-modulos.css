@@ -6,6 +6,39 @@
     gap: var(--ficha-section-gap, var(--dash-stack-gap, 1.25rem));
     width: 100%;
     padding-bottom: 0;
+    background: transparent;
+}
+
+#viagens-page .viagens-ficha-home__split {
+    flex-shrink: 0;
+    width: 100%;
+    height: 1px;
+    margin: 0.15rem 0 0;
+    border: 0;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in srgb, var(--v-tinta, #f4f4f6) 5%, transparent) 14%,
+        color-mix(in srgb, var(--v-tinta, #f4f4f6) 5%, transparent) 86%,
+        transparent 100%
+    );
+    pointer-events: none;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-home {
+    gap: 0.85rem;
+}
+
+#viagens-page.viagens-page--ficha .viagens-ficha-home__split {
+    margin-top: 0.35rem;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        var(--viagens-canvas-border-hairline, color-mix(in srgb, #fff 3%, transparent)) 12%,
+        color-mix(in srgb, var(--v-turquesa, #2ec4b6) 12%, var(--viagens-canvas-border-hairline)) 50%,
+        var(--viagens-canvas-border-hairline) 88%,
+        transparent 100%
+    );
 }
 
 #viagens-page .viagem-modulos {
@@ -20,9 +53,12 @@
 
 #viagens-page .viagem-modulo {
     --modulo-ink: var(--v-turquesa, #2ec4b6);
-    --mod-surface: var(--dash-surface-bg, var(--v-painel, #1c1c20));
-    --mod-border: var(--dash-surface-border, var(--v-borda, rgba(255, 255, 255, 0.1)));
-    --mod-shadow: var(--dash-surface-shadow, 0 0 0 1px rgba(255, 255, 255, 0.06));
+    --mod-surface: var(--viagens-canvas-lift-grad, var(--dash-surface-bg, var(--v-painel, #1c1c20)));
+    --mod-border: var(
+        --viagens-canvas-border-menu,
+        var(--dash-surface-border, color-mix(in srgb, var(--v-tinta, #f4f4f6) 5%, transparent))
+    );
+    --mod-shadow: var(--viagens-canvas-elev-soft, none);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -80,9 +116,17 @@
     width: 2.1rem;
     height: 2.1rem;
     border-radius: 10px;
-    background: var(--dash-layer-inset, color-mix(in srgb, var(--v-campo) 50%, transparent));
+  border: 1px solid var(--viagens-canvas-border-hairline, color-mix(in srgb, var(--v-tinta, #f4f4f6) 4%, transparent));
+    background: var(--viagens-canvas-inset-fill, color-mix(in srgb, var(--v-tinta, #f4f4f6) 3%, transparent));
+    box-shadow: var(--viagens-canvas-inset-highlight);
     flex-shrink: 0;
-    transition: background 0.15s ease;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+#viagens-page.viagens-page--ficha .viagem-modulos {
+    gap: 0.45rem;
 }
 
 #viagens-page .viagem-modulo .viagem-modulo__icon.app-icon {

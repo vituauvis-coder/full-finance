@@ -13,6 +13,51 @@
 
 [data-theme='dark'] .page-content--dashboard-modern #gains-header-actions .header-quick-filter-btn--ghost.active,
 [data-theme='dark'] .page-content--dashboard-modern #gains-header-actions .header-quick-filter-btn--ghost[aria-pressed='true'] {
-    background: rgba(52, 211, 153, 0.18);
-    color: #34d399;
+    background: color-mix(in srgb, var(--gains-accent, #2ec4b6) 18%, transparent);
+    color: var(--gains-accent, #2ec4b6);
+}
+
+[data-theme='dark'] .page-content--dashboard-modern #expenses-header-actions .header-quick-filter-btn--ghost.active,
+[data-theme='dark'] .page-content--dashboard-modern #expenses-header-actions .header-quick-filter-btn--ghost[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--expenses-accent, #ff5a36) 18%, transparent);
+    color: var(--expenses-accent, #ff5a36);
+}
+
+/* Header — ações só ícone, sem caixa (entradas / saídas) */
+.page-content--dashboard-modern #gains-header-actions .movements-header-btn--ghost,
+.page-content--dashboard-modern #expenses-header-actions .movements-header-btn--ghost {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--dash-text-secondary);
+    filter: none;
+}
+
+.page-content--dashboard-modern #gains-header-actions .movements-header-btn--ghost:hover,
+.page-content--dashboard-modern #expenses-header-actions .movements-header-btn--ghost:hover,
+.page-content--dashboard-modern #gains-header-actions .movements-header-btn--ghost:focus-visible,
+.page-content--dashboard-modern #expenses-header-actions .movements-header-btn--ghost:focus-visible {
+    background: color-mix(in srgb, var(--dash-text-primary) 7%, transparent);
+    border: none;
+    color: var(--dash-text-primary);
+    filter: none;
+}
+
+.page-content--dashboard-modern .app-header--gains #gains-header-actions .btn-primary.movements-header-btn--ghost {
+    color: var(--gains-accent, #2ec4b6);
+}
+
+.page-content--dashboard-modern .app-header--expenses #expenses-header-actions .btn-primary.movements-header-btn--ghost {
+    color: var(--expenses-accent, #ff5a36);
+}
+
+.page-content--dashboard-modern .app-header--gains #gains-header-actions .btn-primary.movements-header-btn--ghost:hover,
+.page-content--dashboard-modern .app-header--expenses #expenses-header-actions .btn-primary.movements-header-btn--ghost:hover {
+    background: color-mix(in srgb, var(--dash-text-primary) 7%, transparent);
 }

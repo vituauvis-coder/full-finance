@@ -21,7 +21,7 @@
         cursor: pointer;
         opacity: 1;
         transform: translate(-55%, -50%);
-        background: color-mix(in srgb, var(--shell-control) 92%, var(--shell-canvas));
+        background: color-mix(in srgb, var(--shell-canvas-base, #f2f2f7) 65%, transparent);
         color: var(--shell-text-secondary);
         box-shadow:
             0 0 0 1px var(--shell-border-strong),

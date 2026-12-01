@@ -32,17 +32,17 @@
     margin: 0;
     padding: 0.5rem var(--dash-surface-pad-x);
     border-top: 0;
-    border-bottom: 1px solid var(--dash-border);
-    background: color-mix(in srgb, var(--dash-layer-inset) 88%, var(--dash-surface-bg));
+    border-bottom: 1px solid var(--dashboard-canvas-border, var(--dash-border));
+    background: transparent;
 }
 
 #dashboard-page.dashboard-page--modern .dashboard-flux-filter-ribbon--page {
     padding: 0.62rem 0.85rem;
-    border: 1px solid var(--dash-surface-border);
-    border-radius: var(--dash-surface-radius);
-    background: var(--dash-surface-bg);
-    box-shadow: var(--dash-surface-shadow);
-    border-bottom: 1px solid var(--dash-surface-border);
+    border: none;
+    border-bottom: 1px solid var(--dashboard-canvas-border, var(--dash-border));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
 /* Faixa em uma única linha: filtros com scroll | controles do gráfico fixos à direita */
@@ -364,12 +364,70 @@
 }
 
 #dashboard-page.dashboard-page--modern .dashboard-flux-chart-float-bar .dashboard-flux-chart-controls__inner {
-    padding: 0.25rem 0.35rem;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--dash-surface-bg) 88%, transparent);
-    border: 1px solid var(--dash-border);
-    box-shadow: 0 6px 20px color-mix(in srgb, #000 12%, transparent);
-    backdrop-filter: blur(8px);
+    padding: 0.15rem 0.2rem;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--dash-surface-bg) 72%, transparent);
+    border: none;
+    box-shadow: none;
+    backdrop-filter: blur(10px);
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-float-bar .chart-type-toggle:has(.dashboard-flux-chart-controls__inner--integrated) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    gap: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated {
+    gap: 0.12rem;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__gap {
+    flex: 0 0 0.35rem;
+    width: 0.35rem;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated .chart-type-btn--icon {
+    width: 1.85rem;
+    min-width: 1.85rem;
+    height: 1.85rem;
+    min-height: 1.85rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated .chart-type-btn--icon:hover {
+    background: color-mix(in srgb, var(--dash-layer-control) 55%, transparent);
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated .chart-type-btn--icon.is-active {
+    background: color-mix(in srgb, var(--dash-layer-control) 72%, transparent);
+    color: var(--dash-text-primary);
+    box-shadow: none;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated .chart-type-btn--icon.is-active:not(.chart-type-btn--saldo) {
+    box-shadow: none;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-flux-chart-controls__inner--integrated .chart-type-btn--saldo.is-active {
+    background: color-mix(in srgb, var(--dash-chart-saldo, #0a84ff) 16%, transparent);
+    box-shadow: none;
+}
+
+#dashboard-page.dashboard-page--modern
+    .dashboard-flux-filter-ribbon__chart-tools
+    .chart-type-toggle:has(.dashboard-flux-chart-controls__inner--integrated) {
+    border: none;
+    background: transparent;
+    padding: 0;
 }
 
 #dashboard-page.dashboard-page--modern .flux-chart-canvas .recharts-legend-wrapper {

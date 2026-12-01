@@ -53,6 +53,9 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 civilYear={civilYear}
                 currency={currency}
                 metrics={metrics}
+                heatmapYear={year}
+                heatmapMonthIndex={monthIndex}
+                selectedDay={selectedDay}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 <CashHeatmapCalendar

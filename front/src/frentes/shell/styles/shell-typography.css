@@ -1,0 +1,41 @@
+/**
+ * Tipografia do shell (menu lateral) — Inter, paridade dashboard/dinheiro.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600&display=swap');
+
+.sidebar.sidebar--modern,
+.sidebar-shell.app-sidebar-shell {
+    --shell-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
+        'Segoe UI', sans-serif;
+    --font-family: var(--shell-font-sans);
+
+    font-family: var(--shell-font-sans);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+.sidebar.sidebar--modern .app-sidebar__profile-name,
+.sidebar.sidebar--modern .app-sidebar__link,
+.sidebar.sidebar--modern .sidebar-group__chev,
+.sidebar.sidebar--modern #sidebar-theme-toggle,
+.sidebar.sidebar--modern .sidebar-footer-label {
+    font-family: inherit;
+    font-weight: 500;
+}
+
+.sidebar.sidebar--modern .sidebar-group--active > .sidebar-group__row > .app-sidebar__link.active,
+.sidebar.sidebar--modern .app-sidebar__link.active {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+
+.sidebar.sidebar--modern .app-sidebar__profile-email,
+.sidebar.sidebar--modern .sidebar-nav-sublabel {
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}

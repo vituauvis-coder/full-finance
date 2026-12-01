@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { brlToForeignAmount, formatForeignMoney } from '@motor/viagens/trip-country-travel.js';
-import { formatClockInZone } from '@motor/viagens/trip-diary-feed.js';
+import { TripFeedZoneModules } from './TripFeedZoneModules';
 import type { Trip } from '../../types';
 import type { TripDraft } from '../ViagemFicha';
 import {
@@ -16,6 +16,7 @@ import { isCheckDone } from '../../domain/tripChecklistUtils';
 import { formatBRL } from '../../utils/map-utils';
 import '../../styles/viagens-dash-hero.css';
 import '../../styles/trip-feed.css';
+import '../../styles/viagens-canvas.css';
 
 type Props = {
     trip: Trip;
@@ -106,57 +107,40 @@ function FeedCountdownCard({ countdown }: { countdown: ReturnType<typeof buildTr
     );
 }
 
-function FeedWorldClocks({ zones }: { zones: ReturnType<typeof buildTripDiaryFeed>['clocks'] }) {
-    const [now, setNow] = useState(() => new Date());
-    useEffect(() => {
-        const id = window.setInterval(() => setNow(new Date()), 1000);
-        return () => window.clearInterval(id);
-    }, []);
-
-    if (!zones.length) return null;
-
-    return (
-        <div className="trip-feed__clocks" aria-label="Horários locais">
-            {zones.map((z) => (
-                <div key={z.id} className={`trip-feed__clock${z.id === 'home' ? ' trip-feed__clock--home' : ''}`}>
-                    <span className="trip-feed__clock-flag" aria-hidden>
-                        {z.flag}
-                    </span>
-                    <span className="trip-feed__clock-city">{z.label}</span>
-                    <time className="trip-feed__clock-time">{formatClockInZone(now, z.timeZone)}</time>
-                </div>
-            ))}
-        </div>
-    );
-}
-
 function FeedCityTrail({ cities }: { cities: TripFeedCityPin[] }) {
     if (!cities.length) return null;
 
+    const last = cities.length - 1;
+
     return (
-        <nav className="trip-feed__route" aria-label="Locais do roteiro">
-            {cities.map((city, i) => (
-                <Fragment key={city.id}>
-                    {i > 0 ? (
-                        <span className="trip-feed__route-sep" aria-hidden>
-                            →
+        <nav className="trip-feed__route trip-feed__route--timeline" aria-label="Trechos do roteiro">
+            <ol className="trip-feed__timeline">
+                {cities.map((city, index) => (
+                    <li
+                        key={city.id}
+                        className={`trip-feed__timeline-node${index === 0 ? ' is-origin' : ''}${index === last ? ' is-dest' : ''}`}
+                    >
+                        <span className="trip-feed__timeline-marker" aria-hidden />
+                        <span className="trip-feed__timeline-label" title={city.sub || undefined}>
+                            {city.name}
                         </span>
-                    ) : null}
-                    <span className="trip-feed__route-stop" title={city.sub || undefined}>
-                        {city.name}
-                    </span>
-                </Fragment>
-            ))}
+                    </li>
+                ))}
+            </ol>
         </nav>
     );
 }
 
+const DIARY_DAYS_PER_PAGE = 10;
+
 function DayBudget({
     day,
-    rates
+    rates,
+    variant = 'card'
 }: {
     day: TripDiaryDayEntry;
     rates: Record<string, number> | null | undefined;
+    variant?: 'card' | 'inline';
 }) {
     const hasAmount = day.budget.amount != null && Boolean(day.budget.formatted);
     const code = (day.currencyCode || 'BRL').toUpperCase();
@@ -173,9 +157,12 @@ function DayBudget({
               : `Moeda local: ${code}`
           : 'Real (BRL)';
 
+    const compact = variant === 'inline';
+
     return (
         <div
-            className={`trip-feed__budget trip-feed__budget--card${hasAmount ? '' : ' trip-feed__budget--empty'}`}
+            className={`trip-feed__budget trip-feed__budget--${variant}${hasAmount ? '' : ' trip-feed__budget--empty'}`}
+            title={compact ? rateLabel : undefined}
         >
             <span className="trip-feed__budget-label">Carteira</span>
             <strong className={`trip-feed__budget-brl${hasAmount ? '' : ' trip-feed__budget-brl--muted'}`}>
@@ -184,7 +171,7 @@ function DayBudget({
             {hasAmount && showFx ? (
                 <span className="trip-feed__budget-fx">{foreign ?? `— ${code}`}</span>
             ) : null}
-            <span className="trip-feed__budget-rate">{rateLabel}</span>
+            {compact ? null : <span className="trip-feed__budget-rate">{rateLabel}</span>}
         </div>
     );
 }
@@ -234,11 +221,16 @@ function cityTagLabel(day: TripDiaryDayEntry): string {
 
 function FeedDayCard({
     day,
-    rates
+    rates,
+    expanded,
+    onToggle
 }: {
     day: TripDiaryDayEntry;
     rates: Record<string, number> | null | undefined;
+    expanded: boolean;
+    onToggle: () => void;
 }) {
+    const panelId = `trip-feed-panel-${day.dayKey}`;
     const dateLine = day.label
         ? (() => {
               const short = day.label.short.trim();
@@ -253,29 +245,50 @@ function FeedDayCard({
     const where = city || day.countryLabel.trim() || '—';
 
     return (
-        <article className={`trip-feed__day${day.isToday ? ' trip-feed__day--today' : ''}`} id={`trip-feed-day-${day.dayKey}`}>
+        <article
+            className={`trip-feed__day${day.isToday ? ' trip-feed__day--today' : ''}${expanded ? ' is-expanded' : ' is-collapsed'}`}
+            id={`trip-feed-day-${day.dayKey}`}
+        >
             <header className="trip-feed__day-head">
-                <h3 className="trip-feed__day-title">
-                    <span className="trip-feed__day-index">Dia {day.dayIndex}</span>
-                    {dateLine ? (
-                        <>
-                            <span className="trip-feed__day-sep" aria-hidden>
-                                ·
-                            </span>
-                            <time className="trip-feed__day-date" title={day.label?.long}>
-                                {dateLine}
-                            </time>
-                        </>
-                    ) : null}
-                </h3>
-                <p className="trip-feed__day-where" title={where}>
-                    <span aria-hidden>{day.countryFlag || ''}</span>
-                    <span>{where}</span>
-                </p>
-                {day.isToday ? <span className="trip-feed__day-live">Hoje</span> : null}
+                <button
+                    type="button"
+                    className="trip-feed__day-toggle"
+                    onClick={onToggle}
+                    aria-expanded={expanded}
+                    aria-controls={panelId}
+                >
+                    <span className="trip-feed__day-chev" aria-hidden>
+                        <MaterialIcon name={expanded ? 'expand_more' : 'chevron_right'} variant="app" opticalSize={22} />
+                    </span>
+                    <span className="trip-feed__day-title">
+                        <span className="trip-feed__day-index">Dia {day.dayIndex}</span>
+                        {dateLine ? (
+                            <>
+                                <span className="trip-feed__day-sep" aria-hidden>
+                                    ·
+                                </span>
+                                <time className="trip-feed__day-date" title={day.label?.long}>
+                                    {dateLine}
+                                </time>
+                            </>
+                        ) : null}
+                    </span>
+                </button>
+                <span className="trip-feed__day-where" title={where}>
+                    <span className="trip-feed__day-where-flag" aria-hidden>
+                        {day.countryFlag || ''}
+                    </span>
+                    <span className="trip-feed__day-where-city">{where}</span>
+                </span>
+                <div className="trip-feed__day-head-end">
+                    {day.isToday ? <span className="trip-feed__day-live">Hoje</span> : null}
+                    <div className="trip-feed__day-wallet" aria-label={`Carteira do dia ${day.dayIndex}`}>
+                        <DayBudget day={day} rates={rates} variant="card" />
+                    </div>
+                </div>
             </header>
 
-            <div className="trip-feed__day-panel">
+            <div className="trip-feed__day-panel" id={panelId} hidden={!expanded}>
                 <div className="trip-feed__day-main">
                     {day.highlights.length > 0 ? (
                         <ul className="trip-feed__highlights">
@@ -320,10 +333,6 @@ function FeedDayCard({
                         </section>
                     ) : null}
                 </div>
-
-                <aside className="trip-feed__day-aside" aria-label={`Carteira do dia ${day.dayIndex}`}>
-                    <DayBudget day={day} rates={rates} />
-                </aside>
             </div>
         </article>
     );
@@ -333,28 +342,131 @@ export function TripFeedSection({ trip, draft }: Props) {
     const feed = useMemo(() => buildTripDiaryFeed(draft, trip), [draft, trip]);
     const { quotes } = useTaxFxQuotes();
     const rates = quotes?.rates;
+    const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>({});
+    const [dayPage, setDayPage] = useState(1);
+
+    const totalDays = feed.days.length;
+    const dayPageCount = Math.max(1, Math.ceil(totalDays / DIARY_DAYS_PER_PAGE));
+    const dayPageClamped = Math.min(dayPage, dayPageCount);
+    const dayPageStart = (dayPageClamped - 1) * DIARY_DAYS_PER_PAGE;
+    const pageDays = useMemo(
+        () => feed.days.slice(dayPageStart, dayPageStart + DIARY_DAYS_PER_PAGE),
+        [feed.days, dayPageStart]
+    );
+    const dayPageEnd = totalDays === 0 ? 0 : Math.min(dayPageStart + DIARY_DAYS_PER_PAGE, totalDays);
+
+    useEffect(() => {
+        const todayIdx = feed.days.findIndex((d) => d.isToday);
+        if (todayIdx >= 0) {
+            setDayPage(Math.floor(todayIdx / DIARY_DAYS_PER_PAGE) + 1);
+        } else {
+            setDayPage(1);
+        }
+    }, [trip.id, draft.startsOn, draft.endsOn]);
+
+    useEffect(() => {
+        if (dayPage > dayPageCount) setDayPage(dayPageCount);
+    }, [dayPage, dayPageCount]);
+
+    useEffect(() => {
+        setExpandedByKey((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            for (const d of feed.days) {
+                if (!(d.dayKey in next)) {
+                    next[d.dayKey] = d.isToday;
+                    changed = true;
+                }
+            }
+            for (const key of Object.keys(next)) {
+                if (!feed.days.some((d) => d.dayKey === key)) {
+                    delete next[key];
+                    changed = true;
+                }
+            }
+            return changed ? next : prev;
+        });
+    }, [feed.days]);
 
     if (!draft.startsOn || !draft.endsOn) return null;
 
     return (
-        <section className="trip-feed" aria-label="Diário da viagem">
-            <header className="viagens-hero trip-feed__hub">
-                <FeedCountdownCard countdown={feed.countdown} />
-                <div className="trip-feed__hub-body">
-                    <div className="trip-feed__hub-inset">
-                        <FeedCityTrail cities={feed.cityTrail} />
-                        <FeedWorldClocks zones={feed.clocks} />
+        <section className="trip-feed trip-feed--diary-layout" aria-label="Diário da viagem">
+            <div className="trip-feed__layout">
+                <aside className="trip-feed__rail" aria-label="Contagem e horários">
+                    <div className="trip-feed__rail-section trip-feed__rail-section--countdown trip-feed__rail-card">
+                        <FeedCountdownCard countdown={feed.countdown} />
+                    </div>
+                    {feed.cityTrail.length ? (
+                        <div className="trip-feed__rail-section trip-feed__rail-section--route trip-feed__rail-card">
+                            <FeedCityTrail cities={feed.cityTrail} />
+                        </div>
+                    ) : null}
+                    <div className="trip-feed__rail-section trip-feed__rail-section--zones trip-feed__rail-card">
+                        <TripFeedZoneModules zones={feed.clocks} />
+                    </div>
+                </aside>
+
+                <div className="trip-feed__layout-split" aria-hidden />
+
+                <div className="trip-feed__main">
+                    <div className="trip-feed__diary-shell">
+                        <ol className="trip-feed__diary" aria-label="Diário por dia">
+                            {pageDays.map((day) => (
+                                <li key={day.dayKey} className="trip-feed__diary-item">
+                                    <FeedDayCard
+                                        day={day}
+                                        rates={rates}
+                                        expanded={expandedByKey[day.dayKey] ?? false}
+                                        onToggle={() =>
+                                            setExpandedByKey((prev) => ({
+                                                ...prev,
+                                                [day.dayKey]: !(prev[day.dayKey] ?? false)
+                                            }))
+                                        }
+                                    />
+                                </li>
+                            ))}
+                        </ol>
+                        {totalDays > DIARY_DAYS_PER_PAGE ? (
+                            <nav
+                                className="trip-feed__diary-pagination"
+                                aria-label="Paginação do diário"
+                            >
+                                <button
+                                    type="button"
+                                    className="trip-feed__diary-pagination-btn"
+                                    disabled={dayPageClamped <= 1}
+                                    aria-label="Página anterior de dias"
+                                    onClick={() => setDayPage((p) => Math.max(1, p - 1))}
+                                >
+                                    <MaterialIcon name="chevron_left" variant="app" opticalSize={20} />
+                                </button>
+                                <p className="trip-feed__diary-pagination-meta">
+                                    Dias{' '}
+                                    <strong>
+                                        {totalDays === 0 ? 0 : dayPageStart + 1}–{dayPageEnd}
+                                    </strong>{' '}
+                                    de {totalDays}
+                                    <span className="trip-feed__diary-pagination-sep" aria-hidden>
+                                        ·
+                                    </span>
+                                    Página {dayPageClamped} de {dayPageCount}
+                                </p>
+                                <button
+                                    type="button"
+                                    className="trip-feed__diary-pagination-btn"
+                                    disabled={dayPageClamped >= dayPageCount}
+                                    aria-label="Próxima página de dias"
+                                    onClick={() => setDayPage((p) => Math.min(dayPageCount, p + 1))}
+                                >
+                                    <MaterialIcon name="chevron_right" variant="app" opticalSize={20} />
+                                </button>
+                            </nav>
+                        ) : null}
                     </div>
                 </div>
-            </header>
-
-            <ol className="trip-feed__diary" aria-label="Diário por dia">
-                {feed.days.map((day) => (
-                    <li key={day.dayKey} className="trip-feed__diary-item">
-                        <FeedDayCard day={day} rates={rates} />
-                    </li>
-                ))}
-            </ol>
+            </div>
         </section>
     );
 }

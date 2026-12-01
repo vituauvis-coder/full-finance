@@ -4399,7 +4399,7 @@ function mountProductionFrontend() {
     const reactDist = path.join(ROOT, 'front', 'dist');
     const preferReact =
         process.env.MEU_MUNDO_FRONT === 'react' ||
-        (process.env.MEU_MUNDO_FRONT !== 'legacy' && fs.existsSync(reactDist) && !fs.existsSync(legacyDist));
+        (process.env.MEU_MUNDO_FRONT !== 'legacy' && fs.existsSync(reactDist));
     const distPath = preferReact && fs.existsSync(reactDist) ? reactDist : legacyDist;
     const servingReact = distPath === reactDist;
 
@@ -4432,9 +4432,43 @@ function mountProductionFrontend() {
         });
     }
 
+    const viteDevUrl = process.env.MEU_MUNDO_VITE_URL?.trim().replace(/\/$/, '');
+    if (viteDevUrl) {
+        console.log(`[front] Dev: HTML → ${viteDevUrl} (código ao vivo no Vite, não em front/dist)`);
+        app.get(/.*/, (req, res, next) => {
+            if (req.path.startsWith('/api') || req.path.startsWith('/admin') || req.path.startsWith('/uploads')) {
+                return next();
+            }
+            if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+            const ext = path.extname(req.path);
+            if (ext && ext !== '.html') return next();
+            const accept = req.headers.accept || '';
+            const wantsHtml =
+                accept.includes('text/html') || req.path === '/' || req.path.endsWith('.html') || !ext;
+            if (!wantsHtml) return next();
+            const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+            return res.redirect(302, `${viteDevUrl}${req.path}${qs}`);
+        });
+        return;
+    }
+
     if (fs.existsSync(distPath)) {
         console.log(`[front] Servindo ${servingReact ? 'React' : 'legado'} em ${distPath}`);
-        app.use(express.static(distPath));
+        if (process.env.NODE_ENV !== 'production' && servingReact) {
+            console.warn(
+                `[front] Dev sem Vite: você vê front/dist até rodar npm run build:front. ` +
+                    `Prefira npm run dev e abra http://localhost:5174`
+            );
+        }
+        app.use(
+            express.static(distPath, {
+                setHeaders(res, filePath) {
+                    if (filePath.endsWith(`${path.sep}index.html`) || filePath.endsWith('/index.html')) {
+                        res.setHeader('Cache-Control', 'no-cache');
+                    }
+                }
+            })
+        );
         app.get(/.*/, (req, res, next) => {
             if (req.path.startsWith('/api') || req.path.startsWith('/admin')) return next();
             res.sendFile(path.join(distPath, 'index.html'), (err) => (err ? next(err) : undefined));

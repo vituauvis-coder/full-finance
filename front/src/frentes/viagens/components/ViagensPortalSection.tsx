@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import '../styles/viagens-skeleton.css';
+/* Por último no chunk Viagens — vence ficha-panels, trip-feed, dash-hero */
+import '../styles/viagens-canvas.css';
 
 type Props = {
     children: ReactNode;

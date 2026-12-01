@@ -185,10 +185,8 @@ export function VoosResumo({
                     </div>
                 </div>
                 {walletError ? <p className="voos-resumo__hint">{walletError}</p> : null}
-                {walletTripHint ? (
-                    <p
-                        className={`voos-resumo__hint voos-resumo__hint--trip voos-resumo__hint--${walletTripHint.tone}`}
-                    >
+                {walletTripHint?.tone === 'warn' ? (
+                    <p className="voos-resumo__hint voos-resumo__hint--trip voos-resumo__hint--warn">
                         {walletTripHint.text}
                     </p>
                 ) : null}

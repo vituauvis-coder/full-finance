@@ -20,8 +20,6 @@ export type GainsLedgerRibbonControls = {
     sortKey: GainSortKey;
     sortDir: SortDir;
     onSelectSort: (key: GainSortKey) => void;
-    viewMode: GainsLedgerViewMode;
-    onViewModeChange: (mode: GainsLedgerViewMode) => void;
 };
 
 const GAIN_SORT_OPTIONS: { key: GainSortKey; label: string }[] = [
@@ -57,6 +55,14 @@ type Props = {
     gainsLedgerControls?: GainsLedgerRibbonControls;
     expensesLedgerControls?: ExpensesLedgerRibbonControls;
 };
+
+type StatusSelectValue = '' | 'paid' | 'unpaid';
+
+function statusChipsToSelectValue(paid: boolean, unpaid: boolean): StatusSelectValue {
+    if (paid && !unpaid) return 'paid';
+    if (unpaid && !paid) return 'unpaid';
+    return '';
+}
 
 function hasActiveFilters(
     searchQ: string,
@@ -173,6 +179,35 @@ export function MovementListFilterRibbon({
                     </select>
                 </div>
 
+                {mapStatus ? (
+                    <div className="movement-filter-ribbon__group movement-filter-ribbon__group--status">
+                        <MaterialIcon name="task_alt" variant="app" className="movement-filter-ribbon__glyph" />
+                        <select
+                            id={`${ribbonId}-status`}
+                            className="movement-filter-ribbon__control movement-filter-ribbon__control--select"
+                            aria-label="Status"
+                            value={statusChipsToSelectValue(paid, unpaid)}
+                            onChange={(e) => {
+                                const v = e.target.value as StatusSelectValue;
+                                if (v === 'paid') {
+                                    setPaid(true);
+                                    setUnpaid(false);
+                                } else if (v === 'unpaid') {
+                                    setPaid(false);
+                                    setUnpaid(true);
+                                } else {
+                                    setPaid(false);
+                                    setUnpaid(false);
+                                }
+                            }}
+                        >
+                            <option value="">Todos</option>
+                            <option value="paid">{mapStatus.paidLabel}</option>
+                            <option value="unpaid">{mapStatus.unpaidLabel}</option>
+                        </select>
+                    </div>
+                ) : null}
+
                 <div className="movement-filter-ribbon__group movement-filter-ribbon__group--period">
                     <DateRangePicker
                         id={`${ribbonId}-period`}
@@ -202,46 +237,8 @@ export function MovementListFilterRibbon({
                     </button>
                 ) : null}
 
-                {mapStatus || gainsLedgerControls || expensesLedgerControls ? (
+                {gainsLedgerControls || expensesLedgerControls ? (
                     <div className="movement-filter-ribbon__trailing">
-                        {mapStatus ? (
-                            <>
-                                <span className="movement-filter-ribbon__divider" aria-hidden />
-                                <div
-                                    className="movement-filter-ribbon__status"
-                                    data-treemap-toolbar-accent={tone}
-                                    role="group"
-                                    aria-label="Status na lista"
-                                >
-                                    <div className="movement-status-pills">
-                                        <button
-                                            type="button"
-                                            className={`movement-status-pill${paid ? ' is-on' : ''}`}
-                                            aria-pressed={paid}
-                                            onClick={() => setPaid(!paid)}
-                                        >
-                                            <MaterialIcon
-                                                name="task_alt"
-                                                variant="app"
-                                                opticalSize={17}
-                                                filled={paid}
-                                            />
-                                            {mapStatus.paidLabel}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className={`movement-status-pill${unpaid ? ' is-on' : ''}`}
-                                            aria-pressed={unpaid}
-                                            onClick={() => setUnpaid(!unpaid)}
-                                        >
-                                            <MaterialIcon name="schedule" variant="app" opticalSize={17} filled={unpaid} />
-                                            {mapStatus.unpaidLabel}
-                                        </button>
-                                    </div>
-                                </div>
-                            </>
-                        ) : null}
-
                         {gainsLedgerControls ? (
                             <LedgerTools
                                 tone={tone}
@@ -251,8 +248,7 @@ export function MovementListFilterRibbon({
                                 sortKey={gainsLedgerControls.sortKey}
                                 sortDir={gainsLedgerControls.sortDir}
                                 onSelectSort={(key) => gainsLedgerControls.onSelectSort(key as GainSortKey)}
-                                viewMode={gainsLedgerControls.viewMode}
-                                onViewModeChange={gainsLedgerControls.onViewModeChange}
+                                showViewMode={false}
                             />
                         ) : null}
                         {expensesLedgerControls ? (
@@ -283,8 +279,9 @@ type LedgerToolsProps<T extends string> = {
     sortKey: T;
     sortDir: SortDir;
     onSelectSort: (key: T) => void;
-    viewMode: GainsLedgerViewMode | ExpensesLedgerViewMode;
-    onViewModeChange: (mode: GainsLedgerViewMode | ExpensesLedgerViewMode) => void;
+    viewMode?: GainsLedgerViewMode | ExpensesLedgerViewMode;
+    onViewModeChange?: (mode: GainsLedgerViewMode | ExpensesLedgerViewMode) => void;
+    showViewMode?: boolean;
 };
 
 function LedgerTools<T extends string>({
@@ -296,7 +293,8 @@ function LedgerTools<T extends string>({
     sortDir,
     onSelectSort,
     viewMode,
-    onViewModeChange
+    onViewModeChange,
+    showViewMode = true
 }: LedgerToolsProps<T>) {
     return (
         <div
@@ -341,51 +339,53 @@ function LedgerTools<T extends string>({
                     </>
                 )}
             </RibbonIconPopover>
-            <RibbonIconPopover icon="visibility" title="Modo de visualização" ariaLabel={viewLabel}>
-                {(close) => (
-                    <>
-                        <p className="movement-filter-ribbon__popover-title">Visualizar como</p>
-                        <ul className="movement-filter-ribbon__menu">
-                            <li>
-                                <button
-                                    type="button"
-                                    role="menuitemradio"
-                                    className={`movement-filter-ribbon__menu-item${
-                                        viewMode === 'simple' ? ' is-active' : ''
-                                    }`}
-                                    aria-checked={viewMode === 'simple'}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => {
-                                        onViewModeChange('simple');
-                                        close();
-                                    }}
-                                >
-                                    <MaterialIcon name="view_list" variant="app" opticalSize={18} />
-                                    <span>Modo simples</span>
-                                </button>
-                            </li>
-                            <li>
-                                <button
-                                    type="button"
-                                    role="menuitemradio"
-                                    className={`movement-filter-ribbon__menu-item${
-                                        viewMode === 'split' ? ' is-active' : ''
-                                    }`}
-                                    aria-checked={viewMode === 'split'}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => {
-                                        onViewModeChange('split');
-                                        close();
-                                    }}
-                                >
-                                    <MaterialIcon name="view_column" variant="app" opticalSize={18} />
-                                    <span>Modo personalizado (abas)</span>
-                                </button>
-                            </li>
-                        </ul>
-                    </>
-                )}
-            </RibbonIconPopover>
+            {showViewMode && viewMode != null && onViewModeChange ? (
+                <RibbonIconPopover icon="visibility" title="Modo de visualização" ariaLabel={viewLabel}>
+                    {(close) => (
+                        <>
+                            <p className="movement-filter-ribbon__popover-title">Visualizar como</p>
+                            <ul className="movement-filter-ribbon__menu">
+                                <li>
+                                    <button
+                                        type="button"
+                                        role="menuitemradio"
+                                        className={`movement-filter-ribbon__menu-item${
+                                            viewMode === 'simple' ? ' is-active' : ''
+                                        }`}
+                                        aria-checked={viewMode === 'simple'}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            onViewModeChange('simple');
+                                            close();
+                                        }}
+                                    >
+                                        <MaterialIcon name="view_list" variant="app" opticalSize={18} />
+                                        <span>Modo simples</span>
+                                    </button>
+                                </li>
+                                <li>
+                                    <button
+                                        type="button"
+                                        role="menuitemradio"
+                                        className={`movement-filter-ribbon__menu-item${
+                                            viewMode === 'split' ? ' is-active' : ''
+                                        }`}
+                                        aria-checked={viewMode === 'split'}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            onViewModeChange('split');
+                                            close();
+                                        }}
+                                    >
+                                        <MaterialIcon name="view_column" variant="app" opticalSize={18} />
+                                        <span>Modo personalizado (abas)</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </>
+                    )}
+                </RibbonIconPopover>
+            ) : null}
         </div>
     );
 }

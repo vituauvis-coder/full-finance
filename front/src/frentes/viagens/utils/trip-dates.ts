@@ -17,6 +17,15 @@ export function formatTripDayLabel(raw: string | null | undefined): string | nul
         .replace(/\./g, '');
 }
 
+/** Lançamento no orçamento — DD/MM/AA. */
+export function formatOrcamentoLedgerDate(raw: string | null | undefined): string {
+    const key = raw != null && raw !== '' ? toApiDayKey(raw) : null;
+    if (!key) return '—';
+    const [y, m, d] = key.split('-');
+    if (!y || !m || !d) return '—';
+    return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y.slice(-2)}`;
+}
+
 /** Data no bilhete — DD/MM/AAAA (fuso LifeOS). */
 export function formatTripTicketDay(raw: string | null | undefined): string | null {
     const key = raw != null && raw !== '' ? toApiDayKey(raw) : null;

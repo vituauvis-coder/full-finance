@@ -5,11 +5,12 @@
 #zero-budget-page.zero-budget-page {
     --zb-canvas-shell: transparent;
     --zb-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --zb-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --zb-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --zb-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --zb-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --zb-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern > .app-header.app-header--zero-budget:has(+ #zero-budget-page.zero-budget-page) {
+.page-content--dashboard-modern:has(#zero-budget-page.zero-budget-page) > .app-header.app-header--zero-budget {
     background: var(--zb-canvas-shell);
     border: none;
     border-bottom: 1px solid var(--zb-canvas-border);
@@ -56,13 +57,13 @@
 #zero-budget-page.zero-budget-page .zero-budget__summary--minimal {
     background: var(--zb-canvas-panel);
     border-color: var(--zb-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--zb-canvas-elev);
 }
 
 #zero-budget-page.zero-budget-page .zero-budget__block-card {
     background: var(--zb-canvas-panel);
     border-color: var(--zb-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--zb-canvas-elev);
 }
 
 #zero-budget-page.zero-budget-page .zero-budget__block-card:hover {
@@ -77,12 +78,13 @@
 #zero-budget-page.zero-budget-page .zero-budget__block-list-btn {
     border-color: var(--zb-canvas-border);
     background: var(--zb-canvas-inset);
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #zero-budget-page.zero-budget-page .zero-budget__empty {
     background: var(--zb-canvas-panel);
     border-color: var(--zb-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--zb-canvas-elev);
 }
 
 #zero-budget-page.zero-budget-page .skeleton-timeline.civil-period-timeline--surfaced {

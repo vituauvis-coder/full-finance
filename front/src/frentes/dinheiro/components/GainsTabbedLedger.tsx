@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MovementsTable } from '../../../components/finance/MovementsTable';
 import { TablePaginationBar } from '../../../components/finance/TablePaginationBar';
 import { useTablePagination } from '../../../hooks/useTablePagination';
+import { MOVEMENT_LEDGER_PAGE_SIZE_KEY } from '../../../lib/tablePagination';
 import type { GainSortKey, SortDir } from '../../../hooks/useMovementSort';
 import type { Movement } from '../../../lib/types/finance';
 import {
@@ -9,6 +10,8 @@ import {
     ledgerTabBodyRowCount,
     maxLedgerTabBodyRows
 } from '../../../lib/tabbedLedgerStableHeight';
+import { MovementsLedgerPanel } from './MovementsLedgerPanel';
+import { sumGainLedgerRows } from '../domain/movementsLedgerTotals';
 
 type TabKey = 'category' | 'estorno';
 
@@ -61,11 +64,14 @@ export function GainsTabbedLedger({
 
     const activeRows = tab === 'category' ? categoryRows : estornoRows;
 
-    const categoryPagination = useTablePagination(categoryRows.length, 'gains-tab-category');
-    const estornoPagination = useTablePagination(estornoRows.length, 'gains-tab-estorno');
+    const ledgerPageSizeKey = MOVEMENT_LEDGER_PAGE_SIZE_KEY.gains;
+    const categoryPagination = useTablePagination(categoryRows.length, ledgerPageSizeKey);
+    const estornoPagination = useTablePagination(estornoRows.length, ledgerPageSizeKey);
     const pagination = tab === 'category' ? categoryPagination : estornoPagination;
 
     const rows = activeRows.slice(pagination.start, pagination.end);
+
+    const tabTotal = useMemo(() => sumGainLedgerRows(activeRows), [activeRows]);
 
     const stableBodyRows = useMemo(
         () =>
@@ -99,7 +105,10 @@ export function GainsTabbedLedger({
     const tableSortKey = sortKey === 'received' ? 'status' : sortKey;
 
     return (
-        <div className="gains-tabbed-ledger" data-gains-ledger-view="tabbed">
+        <div
+            className="gains-tabbed-ledger movements-ledger-tabbed movements-ledger-tabbed--gains"
+            data-gains-ledger-view="tabbed"
+        >
             <div className="gains-tabbed-ledger__tabs" role="tablist" aria-label="Blocos do extrato">
                 <button
                     type="button"
@@ -132,45 +141,55 @@ export function GainsTabbedLedger({
                 role="tabpanel"
                 aria-labelledby={tab === 'category' ? 'gains-tab-category' : 'gains-tab-estorno'}
             >
-                <MovementsTable
-                    idPrefix="gains"
-                    tableId="gains-table"
-                    rows={rows}
+                <MovementsLedgerPanel
+                    tone="gains"
                     currency={currency}
-                    accountLabel={accountLabel}
-                    statusLabel={statusLabel}
-                    onToggleStatus={onToggleStatus}
-                    statusToggleBusy={statusToggleBusy}
-                    selectedIds={selectedIds}
-                    onToggleRow={onToggleRow}
-                    onTogglePage={(on) => {
-                        if (!onToggleRow) return;
-                        for (const r of rows) {
-                            const selected = selectedIds?.has(r.id) ?? false;
-                            if (on && !selected) onToggleRow(r.id);
-                            if (!on && selected) onToggleRow(r.id);
-                        }
-                    }}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                    sortKey={tableSortKey}
-                    sortDir={sortDir}
-                    onSort={(key) => onSort((key === 'status' ? 'received' : key) as GainSortKey)}
-                    emptyMessage={
-                        tab === 'category'
-                            ? 'Nenhuma entrada de categoria no período.'
-                            : 'Nenhum estorno no período.'
+                    total={tabTotal}
+                    footLabel="Soma do bloco"
+                    pagination={
+                        <TablePaginationBar
+                            compact
+                            page={pagination.page}
+                            pageCount={pagination.pageCount}
+                            total={activeRows.length}
+                            pageSize={pagination.pageSize}
+                            onPageSizeChange={pagination.setPageSize}
+                            onPrev={pagination.prev}
+                            onNext={pagination.next}
+                        />
                     }
-                />
-                <TablePaginationBar
-                    page={pagination.page}
-                    pageCount={pagination.pageCount}
-                    total={activeRows.length}
-                    pageSize={pagination.pageSize}
-                    onPageSizeChange={pagination.setPageSize}
-                    onPrev={pagination.prev}
-                    onNext={pagination.next}
-                />
+                >
+                    <MovementsTable
+                        idPrefix="gains"
+                        tableId="gains-table"
+                        rows={rows}
+                        currency={currency}
+                        accountLabel={accountLabel}
+                        statusLabel={statusLabel}
+                        onToggleStatus={onToggleStatus}
+                        statusToggleBusy={statusToggleBusy}
+                        selectedIds={selectedIds}
+                        onToggleRow={onToggleRow}
+                        onTogglePage={(on) => {
+                            if (!onToggleRow) return;
+                            for (const r of rows) {
+                                const selected = selectedIds?.has(r.id) ?? false;
+                                if (on && !selected) onToggleRow(r.id);
+                                if (!on && selected) onToggleRow(r.id);
+                            }
+                        }}
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                        sortKey={tableSortKey}
+                        sortDir={sortDir}
+                        onSort={(key) => onSort((key === 'status' ? 'received' : key) as GainSortKey)}
+                        emptyMessage={
+                            tab === 'category'
+                                ? 'Nenhuma entrada de categoria no período.'
+                                : 'Nenhum estorno no período.'
+                        }
+                    />
+                </MovementsLedgerPanel>
             </div>
         </div>
     );

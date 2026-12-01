@@ -13,6 +13,9 @@ import {
     ledgerTabBodyRowCount,
     maxLedgerTabBodyRows
 } from '../../../lib/tabbedLedgerStableHeight';
+import { MOVEMENT_LEDGER_PAGE_SIZE_KEY } from '../../../lib/tablePagination';
+import { MovementsLedgerPanel } from './MovementsLedgerPanel';
+import { sumExpenseLedgerRows } from '../domain/movementsLedgerTotals';
 
 type TabKey = 'essential' | 'invoices' | 'other' | 'cofrinhos';
 
@@ -181,10 +184,11 @@ export function ExpensesTabbedLedger({
         return map;
     }, [invoiceBundles]);
 
-    const essentialPagination = useTablePagination(essentialRows.length, 'expenses-tab-essential');
-    const invoicesPagination = useTablePagination(invoiceRows.length, 'expenses-tab-invoices');
-    const otherPagination = useTablePagination(otherRows.length, 'expenses-tab-other');
-    const cofrinhosPagination = useTablePagination(cofrinhoRows.length, 'expenses-tab-cofrinhos');
+    const ledgerPageSizeKey = MOVEMENT_LEDGER_PAGE_SIZE_KEY.expenses;
+    const essentialPagination = useTablePagination(essentialRows.length, ledgerPageSizeKey);
+    const invoicesPagination = useTablePagination(invoiceRows.length, ledgerPageSizeKey);
+    const otherPagination = useTablePagination(otherRows.length, ledgerPageSizeKey);
+    const cofrinhosPagination = useTablePagination(cofrinhoRows.length, ledgerPageSizeKey);
 
     const tabMeta = {
         essential: {
@@ -219,6 +223,11 @@ export function ExpensesTabbedLedger({
 
     const active = tabMeta[tab];
     const rows = active.rows.slice(active.pagination.start, active.pagination.end);
+
+    const tabTotal = useMemo(
+        () => sumExpenseLedgerRows(active.rows, expenseAccounts),
+        [active.rows, expenseAccounts]
+    );
 
     const stableBodyRows = useMemo(() => {
         const keys = Object.keys(tabMeta) as TabKey[];
@@ -286,7 +295,10 @@ export function ExpensesTabbedLedger({
     };
 
     return (
-        <div className="gains-tabbed-ledger expenses-tabbed-ledger" data-expenses-ledger-view="tabbed">
+        <div
+            className="gains-tabbed-ledger expenses-tabbed-ledger movements-ledger-tabbed movements-ledger-tabbed--expenses"
+            data-expenses-ledger-view="tabbed"
+        >
             <div className="gains-tabbed-ledger__tabs gains-tabbed-ledger__tabs--quad" role="tablist" aria-label="Blocos do extrato">
                 {(Object.keys(tabMeta) as TabKey[]).map((key) => (
                     <button
@@ -311,35 +323,45 @@ export function ExpensesTabbedLedger({
                 role="tabpanel"
                 aria-labelledby={active.tabId}
             >
-                <MovementLedgerTable
-                    rows={rows}
-                    emptyMessage={active.empty}
-                    tableProps={tableProps}
-                    onRowClick={
-                        tab === 'invoices'
-                            ? (m) => {
-                                  if (isExpenseInvoiceRowId(m.id)) openInvoice(m);
-                              }
-                            : onView
+                <MovementsLedgerPanel
+                    tone="expenses"
+                    currency={currency}
+                    total={tabTotal}
+                    footLabel="Soma do bloco"
+                    pagination={
+                        <TablePaginationBar
+                            compact
+                            page={active.pagination.page}
+                            pageCount={active.pagination.pageCount}
+                            total={active.rows.length}
+                            pageSize={active.pagination.pageSize}
+                            onPageSizeChange={active.pagination.setPageSize}
+                            onPrev={active.pagination.prev}
+                            onNext={active.pagination.next}
+                        />
                     }
-                    invoiceTableMode={tab === 'invoices'}
-                    rowClassName={
-                        tab === 'invoices'
-                            ? 'expenses-invoice-row'
-                            : onView
-                              ? 'expenses-detail-row'
-                              : undefined
-                    }
-                />
-                <TablePaginationBar
-                    page={active.pagination.page}
-                    pageCount={active.pagination.pageCount}
-                    total={active.rows.length}
-                    pageSize={active.pagination.pageSize}
-                    onPageSizeChange={active.pagination.setPageSize}
-                    onPrev={active.pagination.prev}
-                    onNext={active.pagination.next}
-                />
+                >
+                    <MovementLedgerTable
+                        rows={rows}
+                        emptyMessage={active.empty}
+                        tableProps={tableProps}
+                        onRowClick={
+                            tab === 'invoices'
+                                ? (m) => {
+                                      if (isExpenseInvoiceRowId(m.id)) openInvoice(m);
+                                  }
+                                : onView
+                        }
+                        invoiceTableMode={tab === 'invoices'}
+                        rowClassName={
+                            tab === 'invoices'
+                                ? 'expenses-invoice-row'
+                                : onView
+                                  ? 'expenses-detail-row'
+                                  : undefined
+                        }
+                    />
+                </MovementsLedgerPanel>
             </div>
 
             <ExpenseInvoiceDetailModal

@@ -1,0 +1,41 @@
+/**
+ * Tipografia Viagens — sensação minimalista (SF / Inter), isolada do Poppins global.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600&display=swap');
+
+#viagens-page,
+#viagens-page .viagens-root,
+.viagens-root {
+    --v-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui,
+        'Segoe UI', sans-serif;
+    --v-weight-regular: 400;
+    --v-weight-medium: 500;
+    --v-weight-semibold: 600;
+    --v-tracking-tight: -0.022em;
+    --v-tracking-normal: -0.011em;
+    --v-tracking-caps: 0.045em;
+    --v-leading-body: 1.45;
+    --v-leading-title: 1.2;
+
+    font-family: var(--v-font-sans);
+    font-weight: var(--v-weight-regular);
+    font-optical-sizing: auto;
+    font-synthesis: none;
+    letter-spacing: var(--v-tracking-normal);
+    line-height: var(--v-leading-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+#viagens-page :where(h1, h2, h3, h4, h5, h6),
+.viagens-root :where(h1, h2, h3, h4, h5, h6) {
+    font-weight: var(--v-weight-semibold);
+    letter-spacing: var(--v-tracking-tight);
+    line-height: var(--v-leading-title);
+}
+
+#viagens-page :where(.viagens-section-kicker, .viagens-stamp, .viagens-home-badge__label, .viagens-place-badge__label) {
+    font-weight: var(--v-weight-medium);
+    letter-spacing: var(--v-tracking-caps);
+}

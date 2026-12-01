@@ -314,8 +314,7 @@ export function TripCalendarCard({
 
             {onOpenSimulador ? (
                 <TripFichaPanelFooter>
-                    <button type="button" className="viagens-ficha-panel__cta viagens-cal__sim" onClick={onOpenSimulador}>
-                        <MaterialIcon name="query_stats" variant="app" opticalSize={18} />
+                    <button type="button" className="viagens-ficha-panel__cta viagens-ficha-panel__cta--soft viagens-cal__sim" onClick={onOpenSimulador}>
                         Simulador
                         <span className="viagens-badge">{scenarioCount}</span>
                     </button>

@@ -2,6 +2,8 @@ import { addDays, dayKey, inclusiveDayCount, parseDayKey, startOfDayInLifeOS } f
 import { daysUntilDayKey } from './atlas-home-countdown.js';
 import { effectiveStatus, spent, capFor } from './trips-engine.js';
 import { formatBRL } from './trips-engine.js';
+import { geocodeAliasFallback } from './place-display.js';
+import { VIAGENS_HOME } from './viagens-atlas.js';
 
 /** Gastos diários de bolso — sem hospedagem, voos nem pagamentos pré-viagem (só categorias de dia a dia). */
 export const TRIP_DIARY_DAILY_CATEGORIES = ['comida', 'transporte', 'passeios', 'extras'];
@@ -118,9 +120,29 @@ function isDomesticBrazilLabel(label) {
  * Aceita strings (país/cidade) ou `{ label, country }` — `country` resolve o fuso/bandeira.
  * @param {Array<string|{ label?: string; name?: string; country?: string }>} places
  */
+function coordsForPlace(label, country) {
+    if (isDomesticBrazilLabel(label) || String(label ?? '').trim().toLowerCase() === HOME_CLOCK_LABEL.toLowerCase()) {
+        return { latitude: VIAGENS_HOME.latitude, longitude: VIAGENS_HOME.longitude };
+    }
+    const hit =
+        geocodeAliasFallback(String(label ?? '').trim()) ||
+        (country ? geocodeAliasFallback(String(country).trim()) : null);
+    if (!hit || !Number.isFinite(Number(hit.latitude)) || !Number.isFinite(Number(hit.longitude))) return null;
+    return { latitude: Number(hit.latitude), longitude: Number(hit.longitude) };
+}
+
 export function tripFeedClockZones(places) {
-    /** @type {Array<{ id: string; label: string; timeZone: string; flag: string }>} */
-    const zones = [{ id: 'home', label: HOME_CLOCK_LABEL, timeZone: HOME_TZ, flag: '🇧🇷' }];
+    /** @type {Array<{ id: string; label: string; timeZone: string; flag: string; latitude?: number; longitude?: number }>} */
+    const homeCoords = coordsForPlace(HOME_CLOCK_LABEL, 'Brasil');
+    const zones = [
+        {
+            id: 'home',
+            label: HOME_CLOCK_LABEL,
+            timeZone: HOME_TZ,
+            flag: '🇧🇷',
+            ...(homeCoords ?? {})
+        }
+    ];
     const seen = new Set([HOME_TZ, 'America/Sao_Paulo']);
     for (const raw of places ?? []) {
         const entry =
@@ -137,11 +159,13 @@ export function tripFeedClockZones(places) {
         const tz = resolvePlaceTimeZone(label, country);
         if (seen.has(tz)) continue;
         seen.add(tz);
+        const coords = coordsForPlace(label, country);
         zones.push({
             id: `${label}-${tz}`,
             label: shortClockLabel(label, country),
             timeZone: tz,
-            flag: countryFlagEmoji(label) || countryFlagEmoji(country)
+            flag: countryFlagEmoji(label) || countryFlagEmoji(country),
+            ...(coords ?? {})
         });
         if (zones.length >= 4) break;
     }

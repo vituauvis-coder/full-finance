@@ -7,7 +7,7 @@
 .voos-page__title {
     margin: 0;
     font-size: 1.65rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     color: var(--v-tinta);
 }
@@ -142,7 +142,7 @@
     color: #121214;
     font: inherit;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     cursor: pointer;
 }
 
@@ -188,7 +188,7 @@
 .voos-resumo__stats dd {
     margin: 0.15rem 0 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
@@ -249,7 +249,7 @@
 .voos-scene__kicker {
     margin: 0;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -265,7 +265,7 @@
 .voos-scene__main strong {
     min-width: 0;
     font-size: 0.98rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.25;
 }
@@ -281,7 +281,7 @@
 
 .voos-scene__cost span {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -289,7 +289,7 @@
 
 .voos-scene__cost b {
     font-size: 1.22rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.045em;
     line-height: 1.05;
@@ -298,7 +298,7 @@
 .voos-scene__tag {
     font-style: normal;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.18rem 0.48rem;
@@ -352,7 +352,7 @@
 
 .voos-scene__total span {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -360,7 +360,7 @@
 
 .voos-scene__total strong {
     font-size: 1.15rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.04em;
     color: var(--v-ouro);
@@ -479,7 +479,7 @@
     height: 2.25rem;
     padding: 0.32rem 0.8rem;
     font-size: 0.98rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     background: var(--v-campo);
 }
@@ -501,7 +501,7 @@
 
 .voos-segment__best span {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -510,7 +510,7 @@
 
 .voos-segment__best b {
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--v-tinta);
     white-space: nowrap;
@@ -518,7 +518,7 @@
 
 .voos-segment__best strong {
     font-size: 0.98rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.03em;
     color: var(--v-turquesa);
@@ -621,7 +621,7 @@
 
 .voos-sim-card__code {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     padding: 0.16rem 0.42rem;
@@ -703,7 +703,7 @@
 
 .voos-when__kicker {
     font-size: 0.52rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -772,7 +772,7 @@
     margin: 0;
     font-style: normal;
     font-size: 0.5rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -784,7 +784,7 @@
 .voos-sim-card__cost {
     margin: 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
@@ -860,7 +860,7 @@
 
 .voos-sim-path__brl {
     font-size: 1.35rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.04em;
     line-height: 1.1;
@@ -919,7 +919,7 @@
 .voos-sim-stats dd {
     margin: 0.08rem 0 0;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
     white-space: nowrap;
@@ -946,7 +946,7 @@
 .voos-sim-path__club {
     font: inherit;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.03em;
     padding: 0.18rem 0.48rem;
     border-radius: 999px;
@@ -965,7 +965,7 @@
 .voos-sim-path__pills span {
     font: inherit;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.03em;
     padding: 0.12rem 0.4rem;
     border-radius: 999px;
@@ -989,7 +989,7 @@
 
 .voos-sim-card__day strong {
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
     color: var(--v-tinta);
@@ -1068,7 +1068,7 @@
 
 .voo-pay__hero-main > span:first-child {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -1076,7 +1076,7 @@
 
 .voo-pay__hero-main > strong {
     font-size: 1.7rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.045em;
     line-height: 1.05;
@@ -1146,7 +1146,7 @@
     margin: 0;
     flex: 0 0 auto;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
     white-space: nowrap;
@@ -1187,7 +1187,7 @@
 
 .voo-pay__bonus-copy span {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -1195,7 +1195,7 @@
 
 .voo-pay__bonus-copy strong {
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     color: var(--v-tinta);
 }
@@ -1314,7 +1314,7 @@
     color: var(--v-turquesa);
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
 }
@@ -1714,7 +1714,7 @@ a.voos-icon-btn {
 
 .voos-suggest button b {
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     color: var(--v-turquesa);
 }
@@ -1795,7 +1795,7 @@ a.voos-icon-btn {
     background: none;
     text-align: left;
     font: inherit;
-    font-weight: 800;
+    font-weight: 600;
     font-size: 0.95rem;
     cursor: pointer;
     padding: 0;
@@ -1827,7 +1827,7 @@ a.voos-icon-btn {
 }
 
 .voos-compare__verdict {
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .voos-editor--voo {
@@ -1998,7 +1998,7 @@ a.voos-icon-btn {
 
 .voos-leg__tag {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--v-turquesa);
@@ -2044,7 +2044,7 @@ a.voos-icon-btn {
 
 .voos-bag__kg {
     font-size: 0.92rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
     letter-spacing: -0.03em;
@@ -2210,7 +2210,7 @@ a.voos-icon-btn {
 
 .voo-pay__compare-row span {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -2244,7 +2244,7 @@ a.voos-icon-btn {
 
 .voo-pay__compare-row strong {
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -2310,7 +2310,7 @@ a.voos-icon-btn {
 .voo-pay__label {
     margin: 0.15rem 0 0;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--v-turquesa);
@@ -2318,7 +2318,7 @@ a.voos-icon-btn {
 
 .voo-pay__badge {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.22rem 0.55rem;
@@ -2564,7 +2564,7 @@ a.voos-icon-btn {
 .voos-dt__day.is-on {
     background: var(--v-turquesa);
     color: #101114;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .voos-dt__day:hover:not(:disabled):not(.is-on) {
@@ -2621,7 +2621,7 @@ a.voos-icon-btn {
 
 .voos-dt__times button.is-on {
     color: var(--v-turquesa);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .voos-dt__exact {
@@ -2719,7 +2719,7 @@ a.voos-icon-btn {
 
 .voo-pay__stat--total strong {
     font-size: 1.12rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
 }
 
@@ -2911,7 +2911,7 @@ a.voos-icon-btn {
 .carteira-sheet__figure {
     margin: 0.1rem 0 0.55rem;
     font-size: 1.85rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -3016,7 +3016,7 @@ a.voos-icon-btn {
 
 .carteira-log__tag {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.22rem 0.45rem;
@@ -3154,7 +3154,7 @@ a.voos-icon-btn {
     color: #121214;
     font: inherit;
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     cursor: pointer;
 }
 
@@ -3651,7 +3651,7 @@ a.voos-icon-btn {
 
 .carteira-mini__unit {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -3659,7 +3659,7 @@ a.voos-icon-btn {
 
 .carteira-mini__saldo {
     font-size: 1.28rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
@@ -3705,7 +3705,7 @@ a.voos-icon-btn {
 .carteira-mini__perks em {
     font-style: normal;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.12rem 0.4rem;
@@ -3734,7 +3734,7 @@ a.voos-icon-btn {
     top: 0.7rem;
     right: 0.7rem;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #161618;
@@ -4115,7 +4115,7 @@ a.voos-icon-btn {
 }
 
 #viagens-page .transporte-terrestre__card-cost {
-    font-weight: 800;
+    font-weight: 600;
     font-size: 0.95rem;
     font-variant-numeric: tabular-nums;
 }

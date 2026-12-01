@@ -399,7 +399,7 @@
 #viagens-page .trip-id-row__label {
     display: block;
     font-size: 0.66rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: color-mix(in srgb, var(--text-color) 48%, transparent);
@@ -535,7 +535,7 @@
     align-items: center;
     gap: 0.3rem;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 88%, var(--text-color));
 }
 

@@ -1,0 +1,19 @@
+---
+description: Ao remover fundo de blocos UI, manter contorno sutil visível
+globs: front/**/*.{css,tsx,jsx}
+alwaysApply: true
+---
+
+# Fundo transparente → contorno sutil
+
+Quando o usuário pedir para **tirar o fundo**, **integrar ao canvas**, **minimal** ou **sem painel/cartão** em telas do app (especialmente Viagens e dashboard):
+
+1. **`background: transparent`** (ou equivalente) no bloco.
+2. **Sempre** manter delimitação com **borda hairline**:
+   - Viagens ficha: `border: 1px solid var(--viagens-canvas-border-menu)` (hover/focus pode misturar turquesa leve).
+   - Outros módulos: `var(--dash-surface-border)` ou hairline derivado do canvas (`color-mix` ~3–5% na tinta).
+3. **Não** usar `border: none` junto com fundo transparente, salvo se existir outro divisor inequívoco (ex.: linha de layout dedicada).
+4. **`box-shadow`** de cartão: preferir `none`; o contorno é a borda, não sombra.
+5. **Ícones / wells internos**: se o poço perder fundo, dar **borda hairline** (`--viagens-canvas-border-hairline` ou similar).
+
+Não reintroduzir fundos opacos sem o usuário pedir.

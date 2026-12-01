@@ -616,7 +616,7 @@
 }
 
 .app-header--gains .header-page-title {
-    color: #10b981;
+    color: var(--gains-accent);
 }
 
 .app-header--zero-budget .header-page-title {

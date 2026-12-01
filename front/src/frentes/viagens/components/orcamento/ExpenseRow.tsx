@@ -10,6 +10,7 @@ import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import type { TripDestination, TripExpense, TripExpensePaymentMethod, TripPayload } from '../../types';
 import { formatBRL } from '../../utils/map-utils';
+import { formatOrcamentoLedgerDate } from '../../utils/trip-dates';
 import { ExpenseDateField } from './ExpenseDateField';
 import {
     ORCAMENTO_CATEGORIES,
@@ -37,13 +38,6 @@ export function expenseDescriptionValue(ex: TripExpense): string {
     if (ex.description != null && ex.description !== '') return ex.description;
     const legacy = (ex as { title?: string }).title;
     return legacy != null ? legacy : '';
-}
-
-function expenseDateShort(spentOn?: string): string {
-    if (!spentOn?.trim()) return '—';
-    const d = new Date(`${spentOn.trim().slice(0, 10)}T12:00:00`);
-    if (Number.isNaN(d.getTime())) return spentOn;
-    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).replace(/\./g, '');
 }
 
 function parseAmountInput(raw: string): number {
@@ -118,6 +112,7 @@ type Props = {
     destinations: TripDestination[];
     creditAccounts: TripCreditAccountOption[];
     bankAccounts?: TripBankAccountOption[];
+    layout?: 'cards' | 'table';
     isEditing: boolean;
     onStartEdit: () => void;
     onEndEdit: () => void;
@@ -132,6 +127,7 @@ export function ExpenseRow({
     destinations,
     creditAccounts,
     bankAccounts = [],
+    layout = 'cards',
     isEditing,
     onStartEdit,
     onEndEdit,
@@ -179,6 +175,63 @@ export function ExpenseRow({
         else onEndEdit();
     }
 
+    if (layout === 'table' && !isEditing) {
+        return (
+            <li className="orc-ledger-table__row orc-ledger-table__row--expense" role="row">
+                <button
+                    type="button"
+                    className="orc-ledger-table__cell orc-ledger-table__cell--name orc-ledger-table__cell--hit"
+                    role="cell"
+                    onClick={onStartEdit}
+                    aria-label={`Editar ${title || 'lançamento'}`}
+                >
+                    <span className={`orc-ledger-table__exp-title${title ? '' : ' is-empty'}`}>
+                        {title || 'Sem nome'}
+                    </span>
+                    {destName ? <span className="orc-ledger-table__exp-sub">{destName}</span> : null}
+                </button>
+                <span className="orc-ledger-table__cell" role="cell">
+                    {catLabel}
+                </span>
+                <span className="orc-ledger-table__cell" role="cell">
+                    {payLabel}
+                    {fromCofrinho ? ' · Cofrinho' : null}
+                    {parcelHint ? ` (${parcelHint})` : null}
+                </span>
+                <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                    {formatOrcamentoLedgerDate(ex.spentOn)}
+                </span>
+                <span
+                    className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
+                    role="cell"
+                >
+                    <strong>{formatBRL(amount)}</strong>
+                </span>
+                <span className="orc-ledger-table__cell orc-ledger-table__cell--muted" role="cell">
+                    {author?.name ?? '—'}
+                </span>
+                <span className="orc-ledger-table__cell orc-ledger-table__cell--actions" role="cell">
+                    <button
+                        type="button"
+                        className="orc-ledger-table__action"
+                        aria-label={`Editar ${title || 'lançamento'}`}
+                        onClick={onStartEdit}
+                    >
+                        <MaterialIcon name="edit" variant="app" opticalSize={16} />
+                    </button>
+                    <button
+                        type="button"
+                        className="orc-ledger-table__action orc-ledger-table__action--delete"
+                        aria-label="Excluir lançamento"
+                        onClick={onDelete}
+                    >
+                        <DeleteIcon size="sm" />
+                    </button>
+                </span>
+            </li>
+        );
+    }
+
     if (!isEditing) {
         return (
             <li className="orc-exp-view">
@@ -200,7 +253,7 @@ export function ExpenseRow({
                                         <span className="orc-exp-view__chip orc-exp-view__chip--cofrinho">Cofrinho</span>
                                     ) : null}
                                 </span>
-                                <span className="orc-exp-view__date">{expenseDateShort(ex.spentOn)}</span>
+                                <span className="orc-exp-view__date">{formatOrcamentoLedgerDate(ex.spentOn)}</span>
                                 {destName ? <span className="orc-exp-view__dest">{destName}</span> : null}
                             </span>
                         </div>
@@ -232,8 +285,8 @@ export function ExpenseRow({
         );
     }
 
-    return (
-        <li ref={cardRef} className="orc-exp-card orc-exp-card--edit">
+    const editShell = (
+        <>
             <header className="orc-exp-edit__head">
                 <span className="orc-exp-edit__head-title">Editando lançamento</span>
             </header>
@@ -501,6 +554,20 @@ export function ExpenseRow({
                     Concluir
                 </button>
             </footer>
+        </>
+    );
+
+    if (layout === 'table') {
+        return (
+            <li ref={cardRef} className="orc-ledger-table__row orc-ledger-table__row--expense-edit" role="row">
+                <div className="orc-ledger-table__edit-fill orc-exp-card orc-exp-card--edit">{editShell}</div>
+            </li>
+        );
+    }
+
+    return (
+        <li ref={cardRef} className="orc-exp-card orc-exp-card--edit">
+            {editShell}
         </li>
     );
 }

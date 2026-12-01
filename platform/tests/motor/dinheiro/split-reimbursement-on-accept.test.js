@@ -5,7 +5,7 @@ import {
     shouldPostSplitReimbursementOnRecipientPaid
 } from '../../../../motor/dinheiro/split-reimbursement-on-accept.js';
 
-test('aceite pendente (destinatário não pagou) NÃO lança estorno', () => {
+test('aceite pendente (destinatário não pagou) não lança gain', () => {
     const d = shouldPostSplitReimbursementOnAccept({
         sourcePaymentType: 'conta_corrente',
         splitScope: 'FULL_EXPENSE',
@@ -17,19 +17,19 @@ test('aceite pendente (destinatário não pagou) NÃO lança estorno', () => {
     assert.equal(d.reason, 'recipient_unpaid');
 });
 
-test('aceite com parte do destinatário já paga lança estorno', () => {
+test('aceite com parte paga — só líquido na saída (sem estorno)', () => {
     const d = shouldPostSplitReimbursementOnAccept({
         sourcePaymentType: 'conta_corrente',
         splitScope: 'FULL_EXPENSE',
         sourceInstallmentCount: 1,
         recipientExpenseIsPaid: true
     });
-    assert.equal(d.post, true);
+    assert.equal(d.post, false);
     assert.equal(d.settle, true);
-    assert.equal(d.reason, 'recipient_paid');
+    assert.equal(d.reason, 'net_expense_only');
 });
 
-test('cartão de crédito nunca lança estorno no aceite', () => {
+test('cartão de crédito nunca “liquida” estorno', () => {
     const d = shouldPostSplitReimbursementOnAccept({
         sourcePaymentType: 'cartao_credito',
         splitScope: 'FULL_EXPENSE',
@@ -40,7 +40,7 @@ test('cartão de crédito nunca lança estorno no aceite', () => {
     assert.equal(d.reason, 'credit_card');
 });
 
-test('parcelado FULL adia estorno (por confirmação de parcela)', () => {
+test('parcelado FULL adia liquidação', () => {
     const d = shouldPostSplitReimbursementOnAccept({
         sourcePaymentType: 'conta_corrente',
         splitScope: 'FULL_EXPENSE',
@@ -51,7 +51,7 @@ test('parcelado FULL adia estorno (por confirmação de parcela)', () => {
     assert.equal(d.reason, 'defer_installments');
 });
 
-test('marcar pago depois do aceite lança estorno se ainda não houver gain', () => {
+test('marcar pago depois do aceite não cria gain', () => {
     const d = shouldPostSplitReimbursementOnRecipientPaid({
         sourcePaymentType: 'conta_corrente',
         splitScope: 'FULL_EXPENSE',
@@ -59,11 +59,11 @@ test('marcar pago depois do aceite lança estorno se ainda não houver gain', ()
         splitStatus: 'ACCEPTED',
         alreadyHasGain: false
     });
-    assert.equal(d.post, true);
-    assert.equal(d.reason, 'recipient_marked_paid');
+    assert.equal(d.post, false);
+    assert.equal(d.reason, 'net_expense_only');
 });
 
-test('marcar pago não relança se já existir gain', () => {
+test('marcar pago não relança se já existir gain legado', () => {
     const d = shouldPostSplitReimbursementOnRecipientPaid({
         sourcePaymentType: 'conta_corrente',
         splitScope: 'FULL_EXPENSE',

@@ -7,6 +7,7 @@ import { DeleteIcon } from '../../../components/icons/DeleteIcon';
 import type { FichaModuloId } from './ViagemModulos';
 import { FICHA_MODULO_TITLE } from './ViagemModulos';
 import '../styles/viagens-dash-hero.css';
+import '../styles/viagens-canvas.css';
 
 type HomeProps = {
     mode: 'home';

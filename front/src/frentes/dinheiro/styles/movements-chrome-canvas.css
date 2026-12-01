@@ -5,17 +5,82 @@
 :is(#gains-page, #expenses-page).movements-page--modern {
     --movements-chrome-shell: transparent;
     --movements-chrome-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --movements-chrome-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --movements-chrome-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --movements-chrome-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --movements-chrome-panel: var(--finance-canvas-hover, var(--dash-canvas-lift-mid));
+    --movements-chrome-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern > .app-header.app-header--gains:has(+ #gains-page.movements-page--modern),
-.page-content--dashboard-modern > .app-header.app-header--expenses:has(+ #expenses-page.movements-page--modern) {
-    background: var(--movements-chrome-shell);
-    border: none;
+.page-content--dashboard-modern:has(#gains-page.movements-page--modern) > .app-header.app-header--gains,
+.page-content--dashboard-modern:has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses {
+    background: var(--movements-chrome-shell) !important;
+    border: none !important;
     border-bottom: 1px solid var(--movements-chrome-border);
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: 0;
+}
+
+/* Faixa do título — sem cartão (só o fundo da página) */
+.page-content--dashboard-modern:has(#gains-page.movements-page--modern) > .app-header.app-header--gains {
+    border-bottom: none !important;
+    padding-block: 0.5rem;
+}
+
+.page-content--dashboard-modern
+    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
+    .header-page-title {
+    color: var(--gains-accent, #2ec4b6) !important;
+    font-weight: 650;
+}
+
+.page-content--dashboard-modern
+    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
+    .header-page-emoji {
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: transparent;
+    border: none;
     border-radius: 0;
     box-shadow: none;
+}
+
+.page-content--dashboard-modern
+    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
+    .header-page-emoji
+    .app-icon {
+    color: var(--gains-accent, #2ec4b6);
+}
+
+.page-content--dashboard-modern
+    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
+    .header-page-title {
+    color: var(--gains-accent, #2ec4b6);
+}
+
+.page-content--dashboard-modern
+    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
+    .header-page-emoji {
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.page-content--dashboard-modern
+    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
+    .header-page-emoji
+    .app-icon {
+    color: var(--expenses-accent, #f43f5e);
+}
+
+.page-content--dashboard-modern
+    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
+    .header-page-title {
+    color: var(--expenses-accent, #f43f5e);
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern .civil-period-timeline.civil-period-timeline--surfaced {
@@ -38,7 +103,7 @@
 :is(#gains-page, #expenses-page).movements-page--modern
     .civil-period-timeline--surfaced
     .civil-period-timeline__year-stepper {
-    background: var(--movements-chrome-inset);
+    background: transparent;
     border-color: var(--movements-chrome-border);
     box-shadow: none;
 }
@@ -86,11 +151,11 @@
 }
 
 .page-content--dashboard-modern
-    > .app-header.app-header--gains:has(+ #gains-page.movements-page--modern)
+    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
     #gains-header-actions
     .header-quick-filter-btn--ghost:not(.active):not([aria-pressed='true']),
 .page-content--dashboard-modern
-    > .app-header.app-header--expenses:has(+ #expenses-page.movements-page--modern)
+    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
     #expenses-header-actions
     .header-quick-filter-btn--ghost:not(.active):not([aria-pressed='true']) {
     border-color: var(--movements-chrome-border);
@@ -114,4 +179,88 @@
     background: transparent !important;
     border-color: var(--movements-chrome-border) !important;
     box-shadow: none !important;
+}
+
+/* Paginação integrada ao extrato (paridade cofrinhos) */
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .table-pagination-host {
+    width: 100%;
+    margin-top: 0.2rem;
+    margin-bottom: 0.15rem;
+    padding: 0.5rem var(--dash-surface-pad-x, 0.85rem) var(--dash-surface-pad-y, 0.65rem);
+    border-top: 1px solid var(--movements-chrome-border);
+    box-sizing: border-box;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination-host--compact
+    .table-pagination--compact,
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination--modern:not(.table-pagination--compact) {
+    padding: 0.2rem 0;
+    gap: 0.35rem 0.75rem;
+    font-size: 0.72rem;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination-host--compact
+    .table-pagination__size-label {
+    font-size: 0.68rem;
+    color: var(--dash-text-secondary);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination-host--compact
+    .table-pagination__select {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.35rem;
+    min-width: 3.25rem;
+    min-height: 1.65rem;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination-host--compact
+    .table-pagination__info {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--dash-text-secondary);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel
+    .table-pagination-host--compact
+    .table-pagination__btn {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.65rem;
+}
+
+#gains-page.movements-page--modern .movement-status-pills .movement-status-pill,
+#expenses-page.movements-page--modern .movement-status-pills .movement-status-pill {
+    background: var(--movements-chrome-inset);
+}
+
+#gains-page.movements-page--modern .movement-treemap__footer .chart-type-toggle,
+#expenses-page.movements-page--modern .movement-treemap__footer .chart-type-toggle {
+    background: transparent;
+}
+
+/* KPIs + treemap — sobretom + elevação (paridade dashboard) */
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-treemap-hero__summary.movements-summary
+    .movement-summary-card,
+:is(#gains-page, #expenses-page).movements-page--modern .movements-treemap-hero__map .treemap-container,
+:is(#gains-page, #expenses-page).movements-page--modern .treemap-container {
+    background: var(--finance-canvas-panel, var(--dash-canvas-lift-grad)) !important;
+    box-shadow: var(--movements-chrome-elev) !important;
 }

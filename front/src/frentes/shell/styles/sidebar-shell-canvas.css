@@ -1,0 +1,88 @@
+/**
+ * Shell — canvas do app + neutralização final do legado (importar por último).
+ */
+
+#app.app-container,
+#main-content.main-content {
+    --shell-canvas-base: #f2f2f7;
+    background-color: var(--shell-canvas-base);
+}
+
+[data-theme='dark'] #app.app-container,
+[data-theme='dark'] #main-content.main-content {
+    --shell-canvas-base: #0b0e11;
+}
+
+#app-sidebar.sidebar.sidebar--modern,
+.sidebar.sidebar--modern {
+    background: var(--shell-canvas) !important;
+    background-color: var(--shell-canvas) !important;
+    backdrop-filter: blur(var(--shell-canvas-blur)) saturate(var(--shell-canvas-saturate));
+    -webkit-backdrop-filter: blur(var(--shell-canvas-blur)) saturate(var(--shell-canvas-saturate));
+    border-right-color: var(--shell-border) !important;
+    box-shadow: none !important;
+}
+
+[data-theme='dark'] .sidebar-profile-row {
+    background: var(--shell-canvas) !important;
+    border-bottom-color: var(--shell-border) !important;
+    box-shadow: none !important;
+}
+
+[data-theme='dark'] .sidebar.sidebar--modern .sidebar-profile-row {
+    background: color-mix(in srgb, var(--shell-canvas-base) 55%, transparent) !important;
+}
+
+[data-theme='dark'] .sidebar.sidebar--modern .sidebar-menu li a:hover {
+    background: var(--shell-nav-hover) !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    transform: none !important;
+}
+
+[data-theme='dark'] .sidebar-menu li a.active,
+[data-theme='dark'] .sidebar.sidebar--modern .sidebar-menu li a.active {
+    background: var(--shell-nav-active-bg) !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    transform: none !important;
+}
+
+.sidebar .sidebar-menu li a.active,
+.sidebar .sidebar-menu li a:hover {
+    background-image: none !important;
+}
+
+#sidebar-theme-toggle,
+#logout-btn {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+[data-theme='dark'] #sidebar-theme-toggle,
+[data-theme='dark'] #sidebar-theme-toggle:hover,
+[data-theme='dark'] #sidebar-theme-toggle[aria-pressed='true'],
+[data-theme='dark'] #logout-btn {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+}
+
+.sidebar.sidebar--modern .sidebar-submenu[hidden] {
+    display: none !important;
+}
+
+/* Garantia: subtítulos removidos no React; neutraliza JS/CSS em cache */
+#app-sidebar.sidebar.sidebar--modern .sidebar-nav-sublabel,
+.sidebar.sidebar--modern .sidebar-nav-sublabel {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}

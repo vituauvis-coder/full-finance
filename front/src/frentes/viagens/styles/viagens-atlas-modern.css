@@ -1,8 +1,9 @@
 /* Atlas (home) — superfícies alinhadas ao dashboard (Minimals / MUI-like) */
 
 #viagens-page.viagens-page--atlas-modern .viagens-casa-sidebar {
-    background: transparent;
-    border-right-color: var(--dash-surface-border, var(--v-borda));
+    background: var(--viagens-canvas-lift-grad, var(--dash-surface-bg, var(--v-painel)));
+    border-right-color: var(--viagens-canvas-border-menu, var(--dash-surface-border, var(--v-borda)));
+    box-shadow: var(--viagens-canvas-elev-soft, none);
     gap: 0;
 }
 

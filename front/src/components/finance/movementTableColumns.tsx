@@ -231,7 +231,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                     {opts.kind === 'expense' && opts.onSplit ? (
                         <button
                             type="button"
-                            className="btn-secondary btn-small table-action-btn"
+                            className="table-action-btn"
                             aria-label="Dividir com outro usuário"
                             title="Dividir com outro usuário"
                             onClick={() => opts.onSplit?.(m)}
@@ -243,7 +243,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                     {onEdit ? (
                         <button
                             type="button"
-                            className="btn-secondary btn-small table-action-btn"
+                            className="table-action-btn"
                             aria-label="Editar lançamento"
                             title="Editar"
                             onClick={() => onEdit(m)}
@@ -254,7 +254,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                     {onDelete ? (
                         <button
                             type="button"
-                            className="btn-secondary btn-small table-action-btn table-action-btn--delete"
+                            className="table-action-btn table-action-btn--delete"
                             aria-label="Excluir lançamento"
                             title="Excluir"
                             onClick={() => onDelete(m)}

@@ -565,7 +565,7 @@
 
 /* Cores para valores de ganho e despesa - estilo verde/vermelho vibrante */
 #gains-table td.receita {
-    color: #4ade80;
+    color: var(--gains-accent, var(--movement-gain-color, #2ec4b6));
     font-weight: 700;
     font-size: 0.95rem;
 }

@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import { buildSyntheticExpectedSplitGainsRows } from '@motor/dinheiro/expected-split-gain-rows.js';
 import { isCreditCardType } from '../lib/accounts';
-import { monthIndexFromPeriod } from '../lib/period';
 import { listPendingCashOutForProfile } from '../frentes/dashboard/domain/ledgerExtratoEnrichment';
 import type { Account, FinanceData } from '../lib/types/finance';
 
@@ -62,17 +60,6 @@ export function useHeaderComputedNotifications(data: FinanceData | null | undefi
             });
         }
 
-        const mi = monthIndexFromPeriod('month-current');
-        const year = now.getFullYear();
-        const estornoPending = buildSyntheticExpectedSplitGainsRows(
-            `month-${mi}`,
-            now,
-            data.userExpenses,
-            data.userAccounts,
-            data.expenseSplitRequests?.outgoing ?? [],
-            data.userGains,
-            year
-        );
         const incomingRateio = (data.expenseSplitRequests?.incoming ?? []).filter(
             (s) => String(s.status ?? '').toUpperCase() === 'PENDING'
         );
@@ -94,18 +81,6 @@ export function useHeaderComputedNotifications(data: FinanceData | null | undefi
                 id: 'rateio-outgoing',
                 title: n === 1 ? 'Compartilhamento enviado' : `${n} compartilhamentos enviados`,
                 body: 'Aguardando resposta do outro usuário.',
-                kind: 'computed'
-            });
-        }
-
-        if (estornoPending.length > 0) {
-            out.push({
-                id: 'estorno-expectativa',
-                title:
-                    estornoPending.length === 1
-                        ? 'Estorno previsto'
-                        : `${estornoPending.length} estornos previstos`,
-                body: 'Depois do rateio aceito — filtro «Estorno» no extrato (ícone de estorno).',
                 kind: 'computed'
             });
         }

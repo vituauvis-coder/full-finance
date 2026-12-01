@@ -50,8 +50,8 @@
     padding: 0.78rem 0.82rem;
     border-radius: 12px;
     border: 1px solid var(--estudos-canvas-border, var(--dash-surface-border));
-    box-shadow: none;
-    background: var(--estudos-canvas-panel, var(--dash-surface-bg));
+    box-shadow: var(--estudos-canvas-elev, var(--dash-canvas-elev-soft));
+    background: var(--estudos-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
 }
 
 #estudos-page.estudos-page--modern .movements-treemap-hero__summary .movement-summary-card.card {

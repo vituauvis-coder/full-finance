@@ -38,9 +38,9 @@ export async function maybeCreateSplitReimbursementOnAccept(db, p) {
     if (!decision.post) {
         await db.query(
             `UPDATE expense_split_requests
-             SET status = 'ACCEPTED', created_gain_id = NULL, is_settled = false, updated_at = now()
+             SET status = 'ACCEPTED', created_gain_id = NULL, is_settled = $2, updated_at = now()
              WHERE id = $1`,
-            [p.split.id]
+            [p.split.id, Boolean(decision.settle)]
         );
         return { gain: null, decision };
     }
@@ -145,51 +145,15 @@ export async function maybeCreateSplitReimbursementOnRecipientMarkedPaid(db, p) 
         splitStatus: split.status,
         alreadyHasGain: Boolean(split.createdGainId) || Boolean(split.isSettled)
     });
-    if (!decision.post) return { gain: null, posted: false };
+    if (decision.reason === 'net_expense_only') {
+        await db.query(
+            `UPDATE expense_split_requests
+             SET is_settled = true, updated_at = now()
+             WHERE id = $1 AND is_settled IS NOT TRUE`,
+            [split.id]
+        );
+        return { gain: null, posted: false };
+    }
 
-    const gainAccountId = String(split.requesterCreditAccountId ?? '').trim();
-    if (!gainAccountId) return { gain: null, posted: false };
-
-    const sourceDesc = String(src?.description ?? 'Compra').trim() || 'Compra';
-    const refGain = await referenceOnlyForUserMovement(split.requesterUserId, new Date());
-    const gainId = crypto.randomUUID();
-    const { rows: gainRows } = await db.query(
-        `INSERT INTO gains (
-            id, user_id, account_id, category, subcategory, amount, description,
-            date, is_paid, recurrence_group_id, related_expense_id, reference_only
-         ) VALUES (
-            $1,$2,$3,'Reembolsos','PIX',$4,$5,
-            now(), true, NULL, $6, $7
-         )
-         RETURNING
-            id,
-            user_id AS "userId",
-            account_id AS "accountId",
-            category,
-            subcategory,
-            amount,
-            description,
-            date,
-            is_paid AS "isPaid",
-            recurrence_group_id AS "recurrenceGroupId",
-            related_expense_id AS "relatedExpenseId",
-            reference_only AS "referenceOnly"`,
-        [
-            gainId,
-            split.requesterUserId,
-            gainAccountId,
-            Number(split.amount) || 0,
-            `Estorno parcial — ${sourceDesc}`,
-            split.sourceExpenseId,
-            refGain
-        ]
-    );
-    const gain = gainRows[0] || null;
-    await db.query(
-        `UPDATE expense_split_requests
-         SET created_gain_id = $2, is_settled = true, updated_at = now()
-         WHERE id = $1 AND created_gain_id IS NULL`,
-        [split.id, gain?.id || null]
-    );
-    return { gain, posted: true };
+    return { gain: null, posted: false };
 }

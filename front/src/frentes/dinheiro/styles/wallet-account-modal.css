@@ -1,22 +1,7 @@
 /* Modal Nova / Editar conta — padrão visual moderno alinhado a expense-form-modal e dialog.css */
 
-#wallet-account-modal.ui-dialog .wallet-account-dialog.ui-dialog__panel {
+#wallet-account-modal.ui-dialog.ui-dialog--finance .wallet-account-dialog.ui-dialog__panel {
     width: min(100%, 35rem);
-    border-radius: 18px;
-}
-
-#wallet-account-modal .ui-dialog__header {
-    padding: 1.05rem 1.25rem 0.4rem;
-}
-
-#wallet-account-modal .ui-dialog__title {
-    font-size: 1.05rem;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-}
-
-#wallet-account-modal .ui-dialog__body {
-    padding: 0.25rem 1.25rem 1rem;
 }
 
 #wallet-account-modal .wallet-account-dialog__footer {

@@ -5,11 +5,12 @@
 #debts-page.debts-page--modern {
     --debts-canvas-shell: transparent;
     --debts-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --debts-canvas-inset: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas));
-    --debts-canvas-panel: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas));
+    --debts-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+    --debts-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --debts-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern > .app-header.app-header--debts:has(+ #debts-page.debts-page--modern) {
+.page-content--dashboard-modern:has(#debts-page.debts-page--modern) > .app-header.app-header--debts {
     background: var(--debts-canvas-shell);
     border: none;
     border-bottom: 1px solid var(--debts-canvas-border);
@@ -21,7 +22,7 @@
 #debts-page.debts-page--modern .debts-summary-metrics--stack .movement-summary-card {
     background: var(--debts-canvas-panel);
     border-color: var(--debts-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--debts-canvas-elev);
 }
 
 .page-content--dashboard-modern
@@ -35,13 +36,13 @@
 #debts-page.debts-page--modern .debts-hero__chart {
     background: var(--debts-canvas-panel);
     border-color: var(--debts-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--debts-canvas-elev);
 }
 
 #debts-page.debts-page--modern .debt-bucket-card.zero-budget__block-card {
     background: var(--debts-canvas-panel);
     border-color: var(--debts-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--debts-canvas-elev);
 }
 
 #debts-page.debts-page--modern .debt-bucket-card.zero-budget__block-card:hover {
@@ -57,10 +58,11 @@
 #debts-page.debts-page--modern .zero-budget__block-list-btn {
     border-color: var(--debts-canvas-border);
     background: var(--debts-canvas-inset);
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #debts-page.debts-page--modern .zero-budget__empty.goals-empty-state {
     background: var(--debts-canvas-panel);
     border-color: var(--debts-canvas-border);
-    box-shadow: none;
+    box-shadow: var(--debts-canvas-elev);
 }

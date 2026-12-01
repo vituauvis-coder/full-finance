@@ -3,6 +3,7 @@ import { categoryLedgerItems } from '@motor/viagens/trip-category-ledger.js';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import type { TripDestination } from '../../types';
 import { formatBRL } from '../../utils/map-utils';
+import { formatOrcamentoLedgerDate } from '../../utils/trip-dates';
 import { ORCAMENTO_CATEGORIES } from './orcamento-model';
 import { PayMethodChips } from './PayMethodChips';
 
@@ -24,15 +25,6 @@ type Props = {
     onClose: () => void;
     onAddExpense: (categoryId: string) => void;
 };
-
-function expenseDateShort(spentOn?: string): string {
-    if (!spentOn?.trim()) return '—';
-    const d = new Date(`${spentOn.trim().slice(0, 10)}T12:00:00`);
-    if (Number.isNaN(d.getTime())) return spentOn;
-    return d
-        .toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' })
-        .replace(/\./g, '');
-}
 
 export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddExpense }: Props) {
     const isBuiltin = ORCAMENTO_CATEGORIES.some((c) => c.id === row.id);
@@ -102,7 +94,7 @@ export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddEx
                                     <span className="orc-ledger-row__title">{item.title}</span>
                                     <span className="orc-ledger-row__meta">
                                         <span className="orc-ledger-row__source">{item.source}</span>
-                                        <span className="orc-ledger-row__date">{expenseDateShort(item.spentOn)}</span>
+                                        <span className="orc-ledger-row__date">{formatOrcamentoLedgerDate(item.spentOn)}</span>
                                         {destName(item.destinationId) ? (
                                             <span className="orc-ledger-row__dest">{destName(item.destinationId)}</span>
                                         ) : null}

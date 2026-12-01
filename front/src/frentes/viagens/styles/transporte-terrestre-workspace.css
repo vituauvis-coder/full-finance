@@ -24,7 +24,7 @@
 #viagens-page .terrestre-resumo__block-head h2 {
     margin: 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .terrestre-resumo__kpis {
@@ -76,7 +76,7 @@
 #viagens-page .terrestre-registry__head h2 {
     margin: 0;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .terrestre-registry__sub {
@@ -189,7 +189,7 @@
 
 #viagens-page .terrestre-ticket__stub-amount {
     font-size: 0.82rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
     line-height: 1.2;
@@ -220,7 +220,7 @@
 
 #viagens-page .terrestre-board__summary strong {
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-turquesa);
     font-variant-numeric: tabular-nums;
 }
@@ -326,7 +326,7 @@
 
 #viagens-page .terrestre-trip-card__type {
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--v-legenda);
@@ -334,7 +334,7 @@
 
 #viagens-page .terrestre-trip-card__amount {
     font-size: 0.95rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
 }
@@ -403,7 +403,7 @@
 #viagens-page .terrestre-modal__section-label {
     margin: 0 0 0.5rem;
     font-size: 0.75rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--v-legenda);
@@ -481,7 +481,7 @@
 
 #viagens-page .terrestre-modal__money {
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
@@ -490,7 +490,7 @@
     padding: 0.45rem 0.7rem;
     border-radius: 0.75rem;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-turquesa);
     background: color-mix(in srgb, var(--v-turquesa) 12%, var(--v-janela));

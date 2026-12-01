@@ -687,6 +687,15 @@
     max-width: 7.25rem;
 }
 
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .movement-filter-ribbon__group--status {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .movement-filter-ribbon__group--status .movement-filter-ribbon__control--select {
+    max-width: 6.5rem;
+}
+
 :is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .movement-filter-ribbon__group--grow {
     flex: 1 1 8rem;
     min-width: 6.5rem;

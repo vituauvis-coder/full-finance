@@ -1,4 +1,5 @@
 import { gainMatchesDashboardFacet } from '../../../lib/dashboardExpenseFacets';
+import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { getPeriodDateBounds, movementDate, monthIndexFromPeriod, MONTH_NAMES } from '../../../lib/period';
 import type { Account, DashboardFacets, ExpenseSplitRequest, Movement } from '../../../lib/types/finance';
 import {
@@ -30,6 +31,7 @@ function sumGainsInRange(
     for (const g of gains) {
         const d = movementDate(g);
         if (d < start || d > end) continue;
+        if (!gainCountsAsIncome(g)) continue;
         if (facets && !gainMatchesDashboardFacet(g, facets.gains)) continue;
         gSum += Number(g.amount) || 0;
     }

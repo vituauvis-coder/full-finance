@@ -1,6 +1,6 @@
-import { buildSyntheticExpectedSplitGainsRows } from '@motor/dinheiro/expected-split-gain-rows.js';
 import type { Account, Movement, SplitBundle } from '../../../lib/types/finance';
 
+/** Entradas do painel — só ganhos persistidos (sem expectativa de estorno de rateio). */
 export function gainsWithSyntheticExpectedSplits(params: {
     period: string;
     civilYear: number;
@@ -10,19 +10,8 @@ export function gainsWithSyntheticExpectedSplits(params: {
     splitBundle?: SplitBundle;
     now?: Date;
 }): Movement[] {
-    const now = params.now ?? new Date();
-    const base = (params.gains ?? []).filter((g) => g);
-    const synthetic = buildSyntheticExpectedSplitGainsRows(
-        params.period,
-        now,
-        params.expenses,
-        params.accounts,
-        params.splitBundle?.outgoing ?? [],
-        params.gains,
-        params.civilYear
-    ) as Movement[];
-    return [...base, ...synthetic];
+    return (params.gains ?? []).filter((g) => g);
 }
 
-/** Período usado para gerar estornos sintéticos no gráfico anual (12 meses do ano civil). */
+/** Mantido para compatibilidade do gráfico anual (sem sintéticos). */
 export const FLUX_CHART_SYNTHETIC_PERIOD = 'current-year';

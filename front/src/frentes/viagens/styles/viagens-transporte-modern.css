@@ -15,13 +15,14 @@
     --transport-shell-bg: transparent;
     --transport-shell-border: transparent;
     --transport-shell-shadow: none;
-    --transport-panel-bg: color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas, transparent));
+    --transport-panel-bg: var(--viagens-canvas-lift-grad, color-mix(in srgb, var(--dash-text-primary) 3.5%, var(--dash-layer-canvas, transparent)));
     --transport-panel-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --transport-inset-bg: color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas, transparent));
+    --transport-panel-elev: var(--viagens-canvas-elev-soft, none);
+    --transport-inset-bg: var(--viagens-canvas-inset-fill, color-mix(in srgb, var(--dash-text-primary) 4%, var(--dash-layer-canvas, transparent)));
 
-    --v-painel: var(--dash-layer-raised);
-    --v-janela: var(--dash-layer-inset);
-    --v-campo: var(--dash-layer-inset);
+    --v-painel: var(--viagens-canvas-lift-grad, var(--dash-layer-raised));
+    --v-janela: var(--viagens-canvas-inset-fill, var(--dash-layer-inset));
+    --v-campo: var(--viagens-canvas-inset-fill, var(--dash-layer-inset));
     --v-borda: var(--dash-border);
     --v-tinta: var(--dash-text-primary);
     --v-legenda: var(--dash-text-secondary);
@@ -913,7 +914,7 @@
 
 #viagens-page.viagens-page--ficha .voos-page .voos-when__kicker {
     font-size: var(--transport-type-kicker);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page.viagens-page--ficha .voos-page .voos-sim-path--solo .voos-sim-path__brl {

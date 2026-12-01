@@ -19,7 +19,7 @@ type Props = {
 };
 
 const BALANCO_MES_HINT =
-    'Entradas do mês (inclui expectativa de estorno) menos fixas e faturas de cartão — mesmo balanço do painel e da carteira.';
+    'Entradas do mês (renda, sem rateio) menos fixas e faturas de cartão — mesmo balanço do painel e da carteira.';
 
 export function ZeroBudgetSummaryHero({
     currency,

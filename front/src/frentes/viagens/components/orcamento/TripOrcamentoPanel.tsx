@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { fetchFinanceData } from '../../../dinheiro/api/finance';
 import { createExpense, deleteExpense } from '../../../dinheiro/api/movements';
 import { EXPENSE_COFRINHO_CATEGORY } from '../../../dinheiro/domain/cofrinhoConstants';
@@ -12,24 +12,29 @@ import {
     ORCAMENTO_CATEGORIES,
     defaultOrcamentoCategoryLabel,
     isBuiltinOrcamentoCategory,
-    nextCustomCategoryIcon,
+    orcamentoCategoryColorCss,
     patchDeposits,
     readDeposits,
+    readBudgetCategoryAppearance,
     readBudgetCategoryLabels,
     readBudgetHiddenCategories,
+    type OrcamentoCategoryColorKey,
     type PiggyDeposit
 } from './orcamento-model';
+import { CategoryAppearancePop } from './CategoryAppearancePop';
 import { CategoryLedgerPop } from './CategoryLedgerPop';
+import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import { ExpenseRow } from './ExpenseRow';
 import { PiggyAportePop } from './PiggyAportePop';
 import { OrcamentoOverview } from './OrcamentoOverview';
-import { PayMethodChips } from './PayMethodChips';
 import { PiggyHistoryPop } from './PiggyHistoryPop';
 import '../../styles/orcamento-workspace.css';
 
 function sortExpenses(list: TripExpense[]): TripExpense[] {
     return [...list].sort((a, b) => String(b.spentOn ?? '').localeCompare(String(a.spentOn ?? '')));
 }
+
+const ORC_LEDGER_PAGE_SIZE = 8;
 
 function parseCapInput(raw: string): number {
     const norm = raw.trim().replace(/\s/g, '').replace(',', '.');
@@ -67,6 +72,9 @@ export function TripOrcamentoPanel({
     const [aporteOpen, setAporteOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [ledgerCategoryId, setLedgerCategoryId] = useState<string | null>(null);
+    const [appearanceCategoryId, setAppearanceCategoryId] = useState<string | null>(null);
+    const [catPage, setCatPage] = useState(1);
+    const [expPage, setExpPage] = useState(1);
     const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
     const expenseOrderFrozen = useRef<string[] | null>(null);
     const [metaEdit, setMetaEdit] = useState(false);
@@ -109,6 +117,10 @@ export function TripOrcamentoPanel({
     }
 
     function openExpenseEdit(id: string) {
+        const idx = (draft.payload.expenses ?? []).findIndex((e) => e.id === id);
+        if (idx >= 0) {
+            setExpPage(Math.floor(idx / ORC_LEDGER_PAGE_SIZE) + 1);
+        }
         freezeExpenseOrder();
         setEditingExpenseId(id);
     }
@@ -143,6 +155,8 @@ export function TripOrcamentoPanel({
 
     function addCustomCategory() {
         const id = `custom_${crypto.randomUUID().slice(0, 8)}`;
+        const nextCount = snap.categoryRows.length + 1;
+        setCatPage(Math.max(1, Math.ceil(nextCount / ORC_LEDGER_PAGE_SIZE)));
         onPatch((d) => {
             const custom = [...(d.payload.budgetCustomCategories ?? d.payload.budget_custom_categories ?? [])];
             custom.push({ id, label: 'Nova categoria' });
@@ -157,21 +171,33 @@ export function TripOrcamentoPanel({
         });
     }
 
-    function cycleCustomCategoryIcon(id: string, currentIcon: string) {
-        const next = nextCustomCategoryIcon(currentIcon);
+    function setCategoryAppearance(
+        catId: string,
+        patch: { icon: string; color: OrcamentoCategoryColorKey }
+    ) {
         onPatch((d) => {
-            const custom = (d.payload.budgetCustomCategories ?? d.payload.budget_custom_categories ?? []).map((c) =>
-                c.id === id ? { ...c, icon: next } : c
-            );
-            return {
-                ...d,
-                payload: {
-                    ...d.payload,
+            const appearance = {
+                ...readBudgetCategoryAppearance(d.payload),
+                [catId]: { icon: patch.icon, color: patch.color }
+            };
+            let payload: TripDraft['payload'] = {
+                ...d.payload,
+                budgetCategoryAppearance: appearance,
+                budget_category_appearance: appearance
+            };
+            if (!isBuiltinOrcamentoCategory(catId)) {
+                const custom = (payload.budgetCustomCategories ?? payload.budget_custom_categories ?? []).map((c) =>
+                    c.id === catId ? { ...c, icon: patch.icon, color: patch.color } : c
+                );
+                payload = {
+                    ...payload,
                     budgetCustomCategories: custom,
                     budget_custom_categories: custom
-                }
-            };
+                };
+            }
+            return { ...d, payload };
         });
+        setAppearanceCategoryId(null);
     }
 
     function removeBudgetCategory(id: string) {
@@ -342,6 +368,8 @@ export function TripOrcamentoPanel({
 
     function addExpense() {
         const created = newExpense();
+        const nextCount = (draft.payload.expenses ?? []).length + 1;
+        setExpPage(Math.max(1, Math.ceil(nextCount / ORC_LEDGER_PAGE_SIZE)));
         freezeExpenseOrder();
         setExpenses([...(draft.payload.expenses ?? []), created]);
         if (expenseOrderFrozen.current) expenseOrderFrozen.current.push(created.id);
@@ -349,6 +377,8 @@ export function TripOrcamentoPanel({
     }
 
     function addExpenseInCategory(categoryId: string) {
+        const nextCount = (draft.payload.expenses ?? []).length + 1;
+        setExpPage(Math.max(1, Math.ceil(nextCount / ORC_LEDGER_PAGE_SIZE)));
         const isBuiltin = ORCAMENTO_CATEGORIES.some((c) => c.id === categoryId);
         const created = newExpense(
             isBuiltin
@@ -371,15 +401,29 @@ export function TripOrcamentoPanel({
         return sortExpenses(list);
     }, [draft.payload.expenses, editingExpenseId]);
 
-    const categoryCount = snap.categoryRows.length;
-    const expenseCount = expenses.length;
-    const columnListRows = Math.max(categoryCount, expenseCount, 3);
+    const categoryRows = snap.categoryRows;
+    const catPageCount = Math.max(1, Math.ceil(categoryRows.length / ORC_LEDGER_PAGE_SIZE));
+    const catPageClamped = Math.min(Math.max(1, catPage), catPageCount);
+    const catPageStart = (catPageClamped - 1) * ORC_LEDGER_PAGE_SIZE;
+    const catPageEnd = Math.min(catPageStart + ORC_LEDGER_PAGE_SIZE, categoryRows.length);
+    const pagedCategoryRows = categoryRows.slice(catPageStart, catPageEnd);
 
-    const columnsLayoutStyle = {
-        '--orc-cat-count': categoryCount,
-        '--orc-exp-count': expenseCount,
-        '--orc-list-rows': columnListRows
-    } as CSSProperties;
+    const expTotal = expenses.length;
+    const expPageCount = Math.max(1, Math.ceil(expTotal / ORC_LEDGER_PAGE_SIZE));
+    const expPageClamped = Math.min(Math.max(1, expPage), expPageCount);
+    const expPageStart = (expPageClamped - 1) * ORC_LEDGER_PAGE_SIZE;
+    const expPageEnd = Math.min(expPageStart + ORC_LEDGER_PAGE_SIZE, expTotal);
+    const pagedExpenses = expenses.slice(expPageStart, expPageEnd);
+
+    useEffect(() => {
+        const max = Math.max(1, Math.ceil(snap.categoryRows.length / ORC_LEDGER_PAGE_SIZE));
+        setCatPage((p) => Math.min(p, max));
+    }, [snap.categoryRows.length]);
+
+    useEffect(() => {
+        const max = Math.max(1, Math.ceil(expTotal / ORC_LEDGER_PAGE_SIZE));
+        setExpPage((p) => Math.min(p, max));
+    }, [expTotal]);
 
     return (
         <section className="orc-workspace" aria-label="Orçamento da viagem">
@@ -399,15 +443,15 @@ export function TripOrcamentoPanel({
                 onOpenAporte={() => setAporteOpen(true)}
             />
 
-            <div className="orc-columns" style={columnsLayoutStyle}>
-                <section className="orc-panel orc-panel--categories" aria-labelledby="orc-cat-title">
-                    <div className="orc-panel__head">
-                        <h3 id="orc-cat-title" className="orc-panel__title">
+            <div className="orc-tables-stack">
+                <section className="orc-table-section orc-table-section--categories" aria-labelledby="orc-cat-title">
+                    <div className="orc-table-section__head">
+                        <h3 id="orc-cat-title" className="orc-table-section__title">
                             Categorias
                         </h3>
                         <button
                             type="button"
-                            className="orc-panel__add"
+                            className="orc-table-section__add"
                             aria-label="Nova categoria"
                             title="Nova categoria"
                             onClick={addCustomCategory}
@@ -415,9 +459,32 @@ export function TripOrcamentoPanel({
                             <MaterialIcon name="add" variant="app" opticalSize={18} />
                         </button>
                     </div>
-                    <div className="orc-panel__scroll">
-                        <ul className="orc-cat-list">
-                            {snap.categoryRows.map((row) => (
+                    <div className="orc-ledger-table orc-ledger-table--categories" role="table" aria-labelledby="orc-cat-title">
+                        <div className="orc-ledger-table__header" role="row">
+                            <span role="columnheader" className="orc-ledger-table__th-name">
+                                Categoria
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Pix
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Cartão
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Usado
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Teto
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-progress">
+                                Uso
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-actions">
+                                <span className="sr-only">Ações</span>
+                            </span>
+                        </div>
+                        <ul className="orc-ledger-table__body" role="rowgroup">
+                            {pagedCategoryRows.map((row) => (
                                 <CategoryBudgetRow
                                     key={row.id}
                                     row={row}
@@ -428,39 +495,65 @@ export function TripOrcamentoPanel({
                                     onClear={() => clearCap(row.id)}
                                     onLabelChange={(label) => setCategoryLabel(row.id, label)}
                                     onRemove={() => removeBudgetCategory(row.id)}
-                                    onCycleIcon={
-                                        isBuiltinOrcamentoCategory(row.id)
-                                            ? undefined
-                                            : () => cycleCustomCategoryIcon(row.id, row.icon)
-                                    }
+                                    onEditAppearance={() => setAppearanceCategoryId(row.id)}
                                     onOpen={() => setLedgerCategoryId(row.id)}
                                 />
                             ))}
                         </ul>
+                        <div className="orc-ledger-table__footer" role="row">
+                            <span className="orc-ledger-table__foot-label">Soma dos tetos</span>
+                            <span className="orc-ledger-table__foot-value">{formatBRL(snap.totalCaps)}</span>
+                        </div>
+                        <OrcLedgerPagination
+                            id="orc-cat"
+                            label="categorias"
+                            page={catPageClamped}
+                            pageCount={catPageCount}
+                            rangeStart={categoryRows.length === 0 ? 0 : catPageStart + 1}
+                            rangeEnd={catPageEnd}
+                            total={categoryRows.length}
+                            onPage={(p) => setCatPage(p)}
+                        />
                     </div>
-                    <p className="orc-cat-foot-total" title="Soma dos tetos por categoria">
-                        <span className="orc-cat-foot-total__label">Soma dos tetos</span>
-                        <strong className="orc-cat-foot-total__value">{formatBRL(snap.totalCaps)}</strong>
-                    </p>
                 </section>
 
-                <section className="orc-panel orc-panel--expenses" aria-labelledby="orc-exp-title">
-                    <div className="orc-panel__head">
-                        <h3 id="orc-exp-title" className="orc-panel__title">
+                <section className="orc-table-section orc-table-section--expenses" aria-labelledby="orc-exp-title">
+                    <div className="orc-table-section__head">
+                        <h3 id="orc-exp-title" className="orc-table-section__title">
                             Lançamentos
                         </h3>
-                        <button type="button" className="orc-panel__add" aria-label="Novo lançamento" onClick={addExpense}>
+                        <button type="button" className="orc-table-section__add" aria-label="Novo lançamento" onClick={addExpense}>
                             <MaterialIcon name="add" variant="app" opticalSize={18} />
                         </button>
                     </div>
-                    <div className="orc-panel__scroll">
-                        {expenses.length === 0 ? (
-                            <p className="orc-exp-empty">Nenhum gasto lançado ainda.</p>
-                        ) : (
-                            <ul className="orc-exp-list">
-                                {expenses.map((ex) => (
+                    <div className="orc-ledger-table orc-ledger-table--expenses" role="table" aria-labelledby="orc-exp-title">
+                        <div className="orc-ledger-table__header" role="row">
+                            <span role="columnheader" className="orc-ledger-table__th-name">
+                                Descrição
+                            </span>
+                            <span role="columnheader">Categoria</span>
+                            <span role="columnheader">Pagamento</span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Data
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Valor
+                            </span>
+                            <span role="columnheader">Autor</span>
+                            <span role="columnheader" className="orc-ledger-table__th-actions">
+                                <span className="sr-only">Ações</span>
+                            </span>
+                        </div>
+                        <ul className="orc-ledger-table__body" role="rowgroup">
+                            {expenses.length === 0 ? (
+                                <li className="orc-ledger-table__empty" role="row">
+                                    <span role="cell">Nenhum gasto lançado ainda.</span>
+                                </li>
+                            ) : (
+                                pagedExpenses.map((ex) => (
                                     <ExpenseRow
                                         key={ex.id}
+                                        layout="table"
                                         ex={ex}
                                         destinations={destinations}
                                         creditAccounts={creditAccounts}
@@ -483,13 +576,46 @@ export function TripOrcamentoPanel({
                                             if (editingExpenseId === ex.id) closeExpenseEdit();
                                         }}
                                     />
-                                ))}
-                            </ul>
-                        )}
+                                ))
+                            )}
+                        </ul>
+                        <div
+                            className="orc-ledger-table__footer orc-ledger-table__footer--expenses"
+                            role="row"
+                        >
+                            <span className="orc-ledger-table__foot-label">Soma dos gastos</span>
+                            <span className="orc-ledger-table__foot-value">{formatBRL(snap.spentTotal)}</span>
+                        </div>
+                        <OrcLedgerPagination
+                            id="orc-exp"
+                            label="lançamentos"
+                            tone="ouro"
+                            page={expPageClamped}
+                            pageCount={expPageCount}
+                            rangeStart={expTotal === 0 ? 0 : expPageStart + 1}
+                            rangeEnd={expPageEnd}
+                            total={expTotal}
+                            onPage={(p) => setExpPage(p)}
+                        />
                     </div>
                 </section>
             </div>
 
+            {appearanceCategoryId ? (
+                (() => {
+                    const row = snap.categoryRows.find((r) => r.id === appearanceCategoryId);
+                    if (!row) return null;
+                    return (
+                        <CategoryAppearancePop
+                            label={row.label}
+                            icon={row.icon}
+                            colorKey={row.color ?? 'turquesa'}
+                            onClose={() => setAppearanceCategoryId(null)}
+                            onSave={(patch) => setCategoryAppearance(appearanceCategoryId, patch)}
+                        />
+                    );
+                })()
+            ) : null}
             {aporteOpen ? <PiggyAportePop onClose={() => setAporteOpen(false)} onSave={addDeposit} /> : null}
             {historyOpen ? (
                 <PiggyHistoryPop
@@ -507,6 +633,7 @@ export function TripOrcamentoPanel({
                             id: ledgerCategoryId,
                             label: ledgerCategoryId,
                             icon: 'folder',
+                            color: 'turquesa',
                             used: 0,
                             cap: 0,
                             pay: { pixPaid: 0, cardCommitted: 0, cardInstallmentMonthly: 0 }
@@ -522,6 +649,66 @@ export function TripOrcamentoPanel({
     );
 }
 
+function OrcLedgerPagination({
+    id,
+    label,
+    tone = 'turquesa',
+    page,
+    pageCount,
+    rangeStart,
+    rangeEnd,
+    total,
+    onPage
+}: {
+    id: string;
+    label: string;
+    tone?: 'turquesa' | 'ouro';
+    page: number;
+    pageCount: number;
+    rangeStart: number;
+    rangeEnd: number;
+    total: number;
+    onPage: (p: number) => void;
+}) {
+    if (total === 0) return null;
+    return (
+        <nav
+            className={`orc-ledger-table__pagination${tone === 'ouro' ? ' orc-ledger-table__pagination--ouro' : ''}`}
+            aria-label={`Paginação de ${label}`}
+        >
+            <button
+                type="button"
+                className="orc-ledger-table__pagination-btn"
+                disabled={page <= 1}
+                aria-label="Página anterior"
+                onClick={() => onPage(Math.max(1, page - 1))}
+            >
+                <MaterialIcon name="chevron_left" variant="app" opticalSize={18} />
+            </button>
+            <p className="orc-ledger-table__pagination-meta" id={`${id}-pagination-meta`}>
+                <span className="sr-only">{label}: </span>
+                <strong>
+                    {rangeStart}–{rangeEnd}
+                </strong>{' '}
+                de {total}
+                <span className="orc-ledger-table__pagination-sep" aria-hidden>
+                    ·
+                </span>
+                Página {page} de {pageCount}
+            </p>
+            <button
+                type="button"
+                className="orc-ledger-table__pagination-btn"
+                disabled={page >= pageCount}
+                aria-label="Próxima página"
+                onClick={() => onPage(Math.min(pageCount, page + 1))}
+            >
+                <MaterialIcon name="chevron_right" variant="app" opticalSize={18} />
+            </button>
+        </nav>
+    );
+}
+
 function CategoryBudgetRow({
     row,
     defaultLabel,
@@ -531,13 +718,14 @@ function CategoryBudgetRow({
     onClear,
     onLabelChange,
     onRemove,
-    onCycleIcon,
+    onEditAppearance,
     onOpen
 }: {
     row: {
         id: string;
         label: string;
         icon: string;
+        color?: OrcamentoCategoryColorKey;
         used: number;
         pay: { pixPaid: number; cardCommitted: number; cardInstallmentMonthly: number };
     };
@@ -548,78 +736,94 @@ function CategoryBudgetRow({
     onClear: () => void;
     onLabelChange: (label: string) => void;
     onRemove?: () => void;
-    onCycleIcon?: () => void;
+    onEditAppearance: () => void;
     onOpen: () => void;
 }) {
     const pct = cap > 0 ? Math.min(100, Math.round((row.used / cap) * 100)) : 0;
     const over = cap > 0 && row.used > cap;
+    const accent = over ? 'var(--v-coral)' : orcamentoCategoryColorCss(row.color);
+
     return (
         <li
-            className={`orc-cat-row${cap > 0 ? ' has-cap' : ''}${over ? ' is-over' : ''}${isCustom ? ' is-custom' : ''}`}
+            className={`orc-ledger-table__row orc-ledger-table__row--category${cap > 0 ? ' has-cap' : ''}${over ? ' is-over' : ''}`}
+            role="row"
             data-cat={row.id}
-            style={{ '--orc-pct': `${pct}%` } as CSSProperties}
+            style={{ ['--orc-row-accent' as string]: accent }}
         >
-            <div className="orc-cat-row__name-wrap">
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--name" role="cell">
+                <button
+                    type="button"
+                    className="orc-ledger-table__icon-well"
+                    aria-label={`Ícone e cor de ${row.label}`}
+                    title="Ícone e cor"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onEditAppearance();
+                    }}
+                >
+                    <MaterialIcon name={row.icon} variant="app" opticalSize={18} filled />
+                </button>
                 <CategoryNameInput
                     value={row.label}
                     defaultLabel={defaultLabel}
                     onCommit={onLabelChange}
                 />
-            </div>
-            {onRemove ? (
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                {formatBRL(row.pay.pixPaid)}
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                {formatBRL(row.pay.cardCommitted)}
+            </span>
+            <span
+                className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
+                role="cell"
+            >
+                <strong>{formatBRL(row.used)}</strong>
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--cap" role="cell">
+                <CategoryCapControl cap={cap} label={row.label} onCapChange={onCapChange} onClear={onClear} />
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--progress" role="cell">
+                {cap > 0 ? (
+                    <>
+                        <span className="orc-ledger-table__progress-pct">{pct}%</span>
+                        <span
+                            className="orc-ledger-table__progress"
+                            role="progressbar"
+                            aria-valuenow={pct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`${pct}% do teto`}
+                        >
+                            <span style={{ width: `${pct}%` }} />
+                        </span>
+                    </>
+                ) : (
+                    <span className="orc-ledger-table__meta-unset">—</span>
+                )}
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--actions" role="cell">
                 <button
                     type="button"
-                    className="orc-cat-row__remove-cat"
-                    aria-label={`Excluir categoria ${row.label}`}
-                    onClick={onRemove}
+                    className="orc-ledger-table__action"
+                    aria-label={`Ver gastos de ${row.label}`}
+                    title="Extrato da categoria"
+                    onClick={onOpen}
                 >
-                    <MaterialIcon name="delete" variant="app" opticalSize={14} />
+                    <MaterialIcon name="receipt_long" variant="app" opticalSize={16} />
                 </button>
-            ) : null}
-            <button type="button" className="orc-cat-row__hit" onClick={onOpen} aria-label={`Ver gastos de ${row.label}`}>
-                {onCycleIcon ? (
+                {onRemove ? (
                     <button
                         type="button"
-                        className="orc-cat-row__chip orc-cat-row__chip--pick"
-                        aria-label={`Trocar ícone de ${row.label}`}
-                        title="Trocar ícone (voos: avião decolando)"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onCycleIcon();
-                        }}
+                        className="orc-ledger-table__action orc-ledger-table__action--delete"
+                        aria-label={`Excluir categoria ${row.label}`}
+                        onClick={onRemove}
                     >
-                        <MaterialIcon name={row.icon} variant="app" opticalSize={16} />
+                        <DeleteIcon size="sm" />
                     </button>
-                ) : (
-                    <span className="orc-cat-row__chip" aria-hidden="true">
-                        <MaterialIcon name={row.icon} variant="app" opticalSize={16} />
-                    </span>
-                )}
-                <div className="orc-cat-row__main">
-                    <div className="orc-cat-row__meta">
-                        <div className="orc-cat-row__pay">
-                            <PayMethodChips pay={row.pay} layout="inline" ariaHidden />
-                        </div>
-                    </div>
-                    <div className="orc-cat-row__track" aria-hidden={cap <= 0}>
-                        <span className="orc-cat-row__fill" />
-                    </div>
-                </div>
-                <MaterialIcon
-                    className="orc-cat-row__chev"
-                    name="chevron_right"
-                    variant="app"
-                    opticalSize={18}
-                    aria-hidden
-                />
-            </button>
-            <div className="orc-cat-row__aside">
-                <span className="orc-cat-row__spent">
-                    {formatBRL(row.used)}
-                    {cap > 0 ? <span className="orc-cat-row__of"> · {pct}%</span> : null}
-                </span>
-                <CategoryCapControl cap={cap} label={row.label} onCapChange={onCapChange} onClear={onClear} />
-            </div>
+                ) : null}
+            </span>
         </li>
     );
 }
@@ -651,7 +855,7 @@ function CategoryNameInput({
     return (
         <input
             type="text"
-            className="orc-cat-row__name-input"
+            className="orc-ledger-table__name-input"
             value={draft}
             aria-label="Nome da categoria"
             onChange={(e) => setDraft(e.target.value)}
@@ -694,7 +898,7 @@ function CategoryCapControl({
     }
 
     function handleBlur(e: FocusEvent<HTMLInputElement>) {
-        if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest('.orc-cat-row__clear')) return;
+        if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest('.orc-ledger-table__cap-clear')) return;
         if (cancelEditRef.current) {
             cancelEditRef.current = false;
             setEditing(false);
@@ -708,12 +912,12 @@ function CategoryCapControl({
 
     return (
         <div
-            className={`orc-cat-row__cap-shell${cap > 0 ? ' has-value' : ''}${editing ? ' is-focus' : ''}`}
+            className={`orc-ledger-table__cap${cap > 0 ? ' has-value' : ''}${editing ? ' is-focus' : ''}`}
         >
             <input
                 type="text"
                 inputMode="decimal"
-                className="orc-cat-row__cap"
+                className="orc-ledger-table__cap-input"
                 placeholder="Teto"
                 aria-label={`Teto ${label}`}
                 value={shown}
@@ -733,7 +937,7 @@ function CategoryCapControl({
             {cap > 0 ? (
                 <button
                     type="button"
-                    className="orc-cat-row__clear"
+                    className="orc-ledger-table__cap-clear"
                     aria-label={`Limpar teto ${label}`}
                     tabIndex={-1}
                     onMouseDown={(e) => e.preventDefault()}

@@ -14,9 +14,9 @@
 
     gap: 0;
     padding: 0;
-    background: var(--dash-layer-raised) !important;
-    border-right: 1px solid var(--dash-border);
-    box-shadow: none;
+    background: var(--viagens-canvas-lift-grad, var(--dash-surface-bg, var(--v-painel))) !important;
+    border-right: 1px solid var(--viagens-canvas-border-menu, var(--dash-border, var(--v-borda)));
+    box-shadow: var(--viagens-canvas-elev-soft, none);
 }
 
 #viagens-page .atlas-sidebar-divider {

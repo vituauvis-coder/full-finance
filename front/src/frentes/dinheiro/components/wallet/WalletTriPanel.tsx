@@ -111,6 +111,9 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 currency={currency}
                 metrics={metrics}
                 showCta={false}
+                heatmapYear={year}
+                heatmapMonthIndex={monthIndex}
+                selectedDay={selectedDay}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 {yearScope ? (

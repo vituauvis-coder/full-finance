@@ -71,7 +71,7 @@ export function MovementFacetHeaderActions({
                     <button
                         type="button"
                         id={ctx.headerIconAction.id}
-                        className="page-toolbar__icon btn-secondary header-action-btn header-action-btn--icon page-toolbar__icon--badge-host"
+                        className="page-toolbar__icon btn-secondary header-action-btn header-action-btn--icon page-toolbar__icon--badge-host movements-header-btn--ghost"
                         title={ctx.headerIconAction.title}
                         aria-label={ctx.headerIconAction.title}
                         onClick={ctx.headerIconAction.onClick}
@@ -88,11 +88,12 @@ export function MovementFacetHeaderActions({
                     <button
                         type="button"
                         id={ctx.headerAddAction.id}
-                        className="page-toolbar__cta btn-primary header-action-btn"
+                        className="page-toolbar__icon btn-primary header-action-btn header-action-btn--icon movements-header-btn--ghost"
+                        title={tone === 'gains' ? 'Nova entrada' : 'Nova saída'}
+                        aria-label={tone === 'gains' ? 'Nova entrada' : 'Nova saída'}
                         onClick={ctx.headerAddAction.onClick}
                     >
                         <MaterialIcon name="add" variant="app" />
-                        Nova
                     </button>
                 ) : null}
             </div>

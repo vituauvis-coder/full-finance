@@ -1,4 +1,3 @@
-import { unitLabel } from '@motor/milhas/catalog.js';
 import { formatPts, type MilesProgram } from '../../pages/pontos/pontos-format';
 
 export type WalletNeed = {
@@ -34,14 +33,14 @@ export function CarteiraResumo({ programs, needs, onOpen }: Props) {
                     const needed = need?.needed ?? 0;
                     const gap = need?.gap ?? 0;
                     const pct = needed > 0 ? Math.min(100, Math.round((have / needed) * 100)) : have > 0 ? 100 : 0;
-                    const unit = unitLabel(program.unit || 'pontos', 2);
-                    const meta = [program.issuer, unit].filter(Boolean).join(' · ');
                     const needCopy =
+                        needed > 0 && gap > 0 ? `Faltam ${formatPts(gap)}` : null;
+                    const ariaNeed =
                         needed > 0
                             ? gap > 0
-                                ? `Precisa ${formatPts(needed)} · faltam ${formatPts(gap)}`
-                                : `Precisa ${formatPts(needed)} · coberto`
-                            : 'Nenhum voo usa esta carteira';
+                                ? `Faltam ${formatPts(gap)} para emitir.`
+                                : 'Pontos cobertos para esta viagem.'
+                            : 'Sem uso nos voos desta viagem.';
                     return (
                         <button
                             key={program.id}
@@ -49,19 +48,15 @@ export function CarteiraResumo({ programs, needs, onOpen }: Props) {
                             className={`carteira-mini pontos-wallet--${program.brand} pontos-wallet--unit-${program.unit || 'pontos'}`}
                             style={{ ['--shine-delay' as string]: `${index * 0.55}s` }}
                             onClick={() => onOpen(program.id)}
-                            aria-label={`Abrir ${program.name}, ${formatPts(have)} disponíveis. ${needCopy}`}
+                            aria-label={`Abrir ${program.name}, ${formatPts(have)} disponíveis. ${ariaNeed}`}
                         >
                             <div className="carteira-mini__head">
                                 <span className="carteira-mini__name">{program.name}</span>
-                                {meta ? <span className="carteira-mini__issuer">{meta}</span> : null}
                             </div>
-                            <span className="carteira-mini__unit">Disponível</span>
+                            <span className="sr-only">Disponível</span>
                             <strong className="carteira-mini__saldo">{formatPts(have)}</strong>
-                            {reserved > 0 || balance !== have ? (
-                                <span className="carteira-mini__sub">
-                                    Saldo {formatPts(balance)}
-                                    {reserved > 0 ? ` · reservado ${formatPts(reserved)}` : ''}
-                                </span>
+                            {reserved > 0 ? (
+                                <span className="carteira-mini__sub">Reservado {formatPts(reserved)}</span>
                             ) : null}
                             {(program.transferBonusPercent ?? 0) > 0 || program.clubActive ? (
                                 <span className="carteira-mini__perks">
@@ -71,13 +66,9 @@ export function CarteiraResumo({ programs, needs, onOpen }: Props) {
                                     {program.clubActive ? <em>Clube</em> : null}
                                 </span>
                             ) : null}
-                            <span
-                                className={`carteira-mini__need${
-                                    needed > 0 && gap > 0 ? ' is-out' : needed > 0 ? ' is-ok' : ''
-                                }`}
-                            >
-                                {needCopy}
-                            </span>
+                            {needCopy ? (
+                                <span className="carteira-mini__need is-out">{needCopy}</span>
+                            ) : null}
                             {needed > 0 ? (
                                 <span
                                     className={`carteira-mini__bar${gap > 0 ? ' is-out' : ' is-ok'}`}

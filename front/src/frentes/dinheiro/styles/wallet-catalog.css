@@ -417,6 +417,75 @@
     color: var(--dash-text-primary);
 }
 
+#wallet-page.wallet-page--modern .dashboard-wallet__head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    flex-shrink: 0;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.95rem;
+    height: 1.95rem;
+    padding: 0;
+    border-radius: 9px;
+    text-decoration: none;
+    border: none;
+    background: transparent;
+    color: var(--dash-text-tertiary);
+    font: inherit;
+    cursor: pointer;
+    opacity: 0.8;
+    transition:
+        transform 0.12s ease,
+        background 0.15s ease,
+        color 0.15s ease,
+        opacity 0.15s ease;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn .app-icon {
+    line-height: 1;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn:hover {
+    opacity: 1;
+    transform: translateY(-1px);
+    background: var(--dash-layer-control);
+    color: var(--dash-text-primary);
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn:active {
+    transform: translateY(0);
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn--utility {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dash-text-tertiary);
+    opacity: 0.78;
+    cursor: pointer;
+    transition:
+        opacity 0.15s ease,
+        color 0.15s ease,
+        background 0.15s ease;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__icon-btn--utility:hover {
+    opacity: 1;
+    color: var(--dash-text-secondary);
+    background: color-mix(in srgb, var(--dash-text-primary) 7%, transparent);
+}
+
 #wallet-page.wallet-page--modern .dashboard-wallet__balance-top {
     display: flex;
     align-items: center;
@@ -462,6 +531,13 @@
     text-transform: uppercase;
     letter-spacing: 0.07em;
     color: var(--dash-text-tertiary);
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__balance-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
 }
 
 #wallet-page.wallet-page--modern .dashboard-wallet__balance-value {

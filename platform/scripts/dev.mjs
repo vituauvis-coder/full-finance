@@ -38,7 +38,14 @@ await runDailyDevBackupIfDue();
 
 const preferred = Number(process.env.PORT) || 3003;
 const port = await findFreePort(preferred, preferred + 40);
-const env = envWithPgToolsPath({ ...process.env, PORT: String(port) });
+const vitePort = Number(process.env.VITE_PORT) || 5174;
+const viteUrl = `http://localhost:${vitePort}`;
+const env = envWithPgToolsPath({
+    ...process.env,
+    PORT: String(port),
+    /** API redireciona HTML para o Vite — não serve front/dist desatualizado em :PORT */
+    MEU_MUNDO_VITE_URL: viteUrl
+});
 logPgToolsPathHint();
 
 if (port !== preferred) {
@@ -48,6 +55,8 @@ if (port !== preferred) {
 } else {
     console.log(`[dev] API na porta ${port}`);
 }
+
+console.log(`[dev] Abra o app em ${viteUrl} (hot reload). A porta ${port} é só API + redirect.`);
 
 // No Windows, spawn direto em npm/cmd costuma dar EINVAL; usar cmd.exe.
 function spawnDevApp() {

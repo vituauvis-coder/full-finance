@@ -48,7 +48,11 @@ export function SidebarNavGroup({ group, expanded, onToggle, onReveal }: Props) 
                     aria-expanded={expanded}
                     aria-controls={panelId}
                     aria-label={expanded ? `Recolher ${group.label}` : `Expandir ${group.label}`}
-                    onClick={onToggle}
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onToggle();
+                    }}
                 >
                     <MaterialIcon name="expand_more" variant="app" opticalSize={20} />
                 </button>

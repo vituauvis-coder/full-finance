@@ -18,10 +18,10 @@
 
 /* KPI Milhas — mesmo formato dos cards de Dinheiro, paleta Viagens (painel branco + turquesa) */
 #milhas-page .summary-cards.movements-summary .movement-summary-card {
-    background: var(--v-painel, #ffffff);
+    background: var(--viagens-canvas-lift-grad, var(--v-painel, #ffffff));
     border: 1px solid var(--v-borda);
     border-radius: 1.15rem;
-    box-shadow: none;
+    box-shadow: var(--viagens-canvas-elev-soft, none);
 }
 
 #milhas-page .summary-cards.movements-summary .card-icon,
@@ -44,7 +44,7 @@
 
 #milhas-page .summary-cards.movements-summary .movement-summary-card__value {
     color: var(--v-tinta);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #milhas-page .summary-cards.movements-summary .card-metric-hint {
@@ -112,7 +112,7 @@
     margin-top: 0.5rem !important;
     padding: 0.5rem 0.65rem;
     border-radius: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     background: color-mix(in srgb, var(--v-ouro, #f0c14b) 16%, transparent);
     color: var(--v-ouro, #c49a2e);
 }
@@ -156,7 +156,7 @@
     color: var(--v-turquesa);
     font: inherit;
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.4rem 0.7rem;
     border-radius: 999px;
     cursor: pointer;
@@ -205,7 +205,7 @@
 .pontos-hero-card__saldo {
     margin: 0.75rem 0 0.9rem;
     font-size: 2.35rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.04em;
     color: var(--v-tinta);
     font-variant-numeric: tabular-nums;
@@ -429,7 +429,7 @@
     display: block;
     margin: 0 0 0.2rem;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--v-turquesa);
@@ -478,7 +478,7 @@
     border: 0;
     cursor: pointer;
     font: inherit;
-    font-weight: 800;
+    font-weight: 600;
     font-size: 0.9rem;
     padding: 0.7rem 1.1rem;
     border-radius: 999px;
@@ -534,14 +534,14 @@ button.pontos-wallet {
 
 .pontos-wallet strong {
     font-size: 1.45rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
 }
 
 .pontos-wallet__brand {
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--v-legenda);
@@ -635,7 +635,7 @@ button.pontos-wallet {
 
 .pontos-sheet summary {
     cursor: pointer;
-    font-weight: 800;
+    font-weight: 600;
     font-size: 0.95rem;
 }
 
@@ -681,7 +681,7 @@ button.pontos-wallet {
     transform: translateY(-50%);
     font-style: normal;
     font-size: 0.75rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     pointer-events: none;
 }
@@ -765,7 +765,7 @@ button.pontos-wallet {
 .pontos-ratio-colon {
     padding-bottom: 0.7rem;
     font-size: 1.25rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
 }
 
@@ -796,7 +796,7 @@ button.pontos-wallet {
 
 .pontos-stage__col strong {
     font-size: 1.45rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     color: #fff;
@@ -952,7 +952,7 @@ button.pontos-wallet {
 
 .pontos-status {
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.22rem 0.55rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--v-tinta) 8%, transparent);
@@ -1017,7 +1017,7 @@ button.pontos-wallet {
 }
 
 .pontos-option__label {
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .pontos-metrics {
@@ -1044,7 +1044,7 @@ button.pontos-wallet {
 
 .pontos-seal {
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-turquesa);
     background: color-mix(in srgb, var(--v-turquesa) 14%, transparent);
     padding: 0.2rem 0.5rem;
@@ -1141,7 +1141,7 @@ button.pontos-wallet {
 #milhas-page .milhas-canvas__head h1 {
     margin: 0;
     font-size: 1.35rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
     color: var(--v-tinta);
 }
@@ -1213,7 +1213,7 @@ button.pontos-wallet {
 #milhas-page .milhas-spotlight__unit {
     display: block;
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--v-legenda);
@@ -1222,7 +1222,7 @@ button.pontos-wallet {
 #milhas-page .milhas-spotlight h2 {
     margin: 0.1rem 0 0;
     font-size: 1.35rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.03em;
 }
 
@@ -1239,7 +1239,7 @@ button.pontos-wallet {
 #milhas-page .milhas-spotlight__balance strong {
     display: block;
     font-size: 1.85rem;
-    font-weight: 800;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.04em;
     line-height: 1.05;

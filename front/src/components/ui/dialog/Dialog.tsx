@@ -18,6 +18,14 @@ type DialogContextValue = {
 
 const DialogContext = createContext<DialogContextValue | null>(null);
 
+const FINANCE_SURFACE_SELECTOR =
+    '#expenses-page, #gains-page, #cofrinhos-page, #debts-page, #zero-budget-page, #wallet-page, #dashboard-page';
+
+function financeDialogSkinActive(): boolean {
+    if (typeof document === 'undefined') return false;
+    return Boolean(document.querySelector(FINANCE_SURFACE_SELECTOR));
+}
+
 function useDialogContext() {
     const ctx = useContext(DialogContext);
     if (!ctx) throw new Error('Dialog subcomponents must be used inside <Dialog>.');
@@ -52,9 +60,15 @@ export function Dialog({ open, onClose, children, id: idProp }: DialogRootProps)
 
     if (!open) return null;
 
+    const financeSkin = financeDialogSkinActive();
+
     return createPortal(
         <DialogContext.Provider value={{ onClose, titleId }}>
-            <div id={dialogId} className="ui-dialog" role="presentation">
+            <div
+                id={dialogId}
+                className={`ui-dialog${financeSkin ? ' ui-dialog--finance' : ''}`}
+                role="presentation"
+            >
                 <button type="button" className="ui-dialog__backdrop" aria-label="Fechar" onClick={onClose} />
                 {children}
             </div>

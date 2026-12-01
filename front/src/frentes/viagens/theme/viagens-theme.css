@@ -1,3 +1,5 @@
+@import './viagens-typography.css';
+
 /* Tokens — paridade ViagensTheme.swift */
 .viagens-toast {
     margin: 0 0 12px;
@@ -21,7 +23,7 @@
   min-height: 0;
   background: var(--v-janela, #f2f2f7);
   color: var(--v-tinta, #1c2230);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--v-font-sans);
 }
 
 #viagens-page:not(.viagens-page--ficha) {
@@ -67,9 +69,9 @@
 
 .viagens-section-kicker {
     margin: 0;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
+    font-size: 0.6875rem;
+    font-weight: var(--v-weight-medium, 500);
+    letter-spacing: var(--v-tracking-caps, 0.045em);
     text-transform: uppercase;
     color: var(--v-legenda);
 }
@@ -93,9 +95,9 @@
 }
 
 .viagens-poster {
-    font-size: 2.125rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-size: 1.75rem;
+    font-weight: var(--v-weight-semibold, 600);
+    letter-spacing: var(--v-tracking-tight, -0.022em);
     margin: 0;
     color: var(--v-tinta);
 }
@@ -213,7 +215,7 @@
     border-radius: 50%;
     background: var(--v-ouro);
     border: 1.5px solid rgba(26, 26, 46, 0.85);
-    font-weight: 800;
+    font-weight: 600;
     font-size: 0.9375rem;
     cursor: pointer;
     box-shadow: 0 2px 6px rgba(11, 31, 51, 0.35);
@@ -249,7 +251,7 @@
 .viagens-btn {
     border: none;
     cursor: pointer;
-    font-weight: 700;
+    font-weight: var(--v-weight-semibold, 600);
     font-size: 0.9rem;
     padding: 0.55rem 1rem;
     border-radius: 999px;
@@ -333,8 +335,9 @@
 
 .viagens-tag__title {
     margin: 0;
-    font-size: 1.125rem;
-    font-weight: 800;
+    font-size: 1.0625rem;
+    font-weight: var(--v-weight-semibold, 600);
+    letter-spacing: var(--v-tracking-tight, -0.022em);
 }
 
 .viagens-tag__row {
@@ -505,7 +508,7 @@
 .viagens-ticket h4 {
     margin: 0 0 4px;
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .viagens-ticket p {
@@ -530,7 +533,7 @@
 
 .viagens-back__chev {
     color: var(--v-coral);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 /* —— Ficha —— */
@@ -552,8 +555,9 @@
 .viagens-ficha__title {
     flex: 1;
     min-width: 200px;
-    font-size: 2.125rem;
-    font-weight: 800;
+    font-size: 1.75rem;
+    font-weight: var(--v-weight-semibold, 600);
+    letter-spacing: var(--v-tracking-tight, -0.022em);
     margin: 0;
     border: none;
     background: transparent;

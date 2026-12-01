@@ -88,7 +88,7 @@
 #viagens-page .rote-board__head h2 {
     margin: 0;
     font-size: 1.02rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .rote-board__period {
@@ -225,7 +225,7 @@
 
 #viagens-page .rote-geocode-hit__badge {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 0.08rem 0.35rem;
@@ -342,14 +342,14 @@
 
 #viagens-page .rote-days-rail__chip-dow {
     font-size: 0.55rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     color: var(--v-legenda);
 }
 
 #viagens-page .rote-days-rail__chip-day {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
     white-space: nowrap;
 }
@@ -402,7 +402,7 @@
     background: transparent;
     font: inherit;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
     text-align: left;
     overflow: hidden;
@@ -499,7 +499,7 @@
 
 #viagens-page .rote-map-stop__meta {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     white-space: nowrap;
 }
@@ -636,7 +636,7 @@
 }
 
 #viagens-page .rote-map-pin-suggest__q strong {
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .rote-map-pin-suggest__actions {
@@ -777,7 +777,7 @@
     padding: 0.3rem 0.55rem;
     border-radius: 0.5rem;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: none;
     color: var(--v-tinta);
@@ -879,7 +879,7 @@
 
 #viagens-page .rote-places-modal__text strong {
     font-size: 0.78rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -977,7 +977,7 @@
     background: transparent;
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     cursor: pointer;
 }
@@ -1055,7 +1055,7 @@
 
 #viagens-page .rote-pin-pop__kind {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--v-legenda);
@@ -1104,7 +1104,7 @@
     gap: 0.25rem;
     margin: 0 0 0.4rem;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--rote-accent);
 }
 
@@ -1136,7 +1136,7 @@
     background: color-mix(in srgb, var(--v-campo) 35%, var(--v-janela));
     font: inherit;
     font-size: 0.64rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
     cursor: pointer;
 }
@@ -1182,7 +1182,7 @@
     background: color-mix(in srgb, var(--v-janela) 94%, transparent);
     color: #1a8a7e;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     white-space: nowrap;
 }
@@ -1357,7 +1357,7 @@
     align-items: center;
     gap: 0.28rem;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
     white-space: nowrap;
 }
@@ -1420,7 +1420,7 @@
 #viagens-page .rote-plan__city-current {
     margin: 0 0 0.2rem;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
 }
 
@@ -1452,7 +1452,7 @@
 
 #viagens-page .rote-planner__tab-pill {
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.22rem 0.55rem;
     border-radius: 999px;
     color: var(--v-tinta);
@@ -1546,7 +1546,7 @@
     justify-content: center;
     border-radius: 999px;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: #fff;
     background: rgba(0, 0, 0, 0.35);
 }
@@ -1556,7 +1556,7 @@
     top: 0.5rem;
     left: 2.15rem;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     padding: 0.2rem 0.4rem;
@@ -1573,7 +1573,7 @@
     align-items: center;
     gap: 0.2rem;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.2rem 0.42rem;
     border-radius: 999px;
     color: var(--v-tinta);
@@ -1612,7 +1612,7 @@
 #viagens-page .rote-dest-card__name {
     display: block;
     font-size: 0.95rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.2;
 }
 
@@ -1723,7 +1723,7 @@
     border: none;
     color: var(--v-noite, #111);
     background: var(--v-turquesa);
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .rote-dest-card__delete {
@@ -1768,7 +1768,7 @@
 
 #viagens-page .rote-guide__week {
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     padding: 0.18rem 0.38rem;
     border-radius: 0.3rem;
@@ -1778,7 +1778,7 @@
 
 #viagens-page .rote-guide__day-when strong {
     font-size: 0.88rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .rote-guide__day-dest {
@@ -1959,7 +1959,7 @@
 #viagens-page .rote-modal__head h2 {
     margin: 0;
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 #viagens-page .rote-modal__close {
@@ -2233,7 +2233,7 @@
 
 #viagens-page .rote-tl__pin-kind {
     font-size: 0.56rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--v-legenda);
@@ -2242,7 +2242,7 @@
 #viagens-page .rote-tl__pin-days {
     margin-left: auto;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.15rem 0.38rem;
     border-radius: 999px;
     color: var(--v-legenda);
@@ -2251,7 +2251,7 @@
 
 #viagens-page .rote-tl__pin-name {
     font-size: 0.82rem;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.15;
 }
@@ -2324,7 +2324,7 @@
     background: transparent;
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-turquesa);
     cursor: pointer;
 }
@@ -2342,7 +2342,7 @@
     flex-direction: column;
     gap: 0.15rem;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     color: var(--v-legenda);
 }
@@ -2396,7 +2396,7 @@
 
 #viagens-page .rote-tl__extras summary {
     cursor: pointer;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     margin-bottom: 0.35rem;
 }
@@ -2430,7 +2430,7 @@
 #viagens-page .rote-tl__day-slot-when em {
     font-size: 0.58rem;
     font-style: normal;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     color: var(--v-legenda);
     margin-right: 0.25rem;
@@ -2555,7 +2555,7 @@
 #viagens-page .rote-day-cal__meta em {
     font-size: 0.58rem;
     font-style: normal;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--v-legenda);
@@ -2570,7 +2570,7 @@
 #viagens-page .rote-journal__where {
     flex-shrink: 0;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.18rem 0.42rem;
     border-radius: 999px;
     color: var(--rote-accent);
@@ -2743,7 +2743,7 @@
     background: color-mix(in srgb, var(--v-campo) 35%, transparent);
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     cursor: pointer;
 }
@@ -3634,7 +3634,7 @@
     background: color-mix(in srgb, var(--v-campo) 35%, var(--v-janela));
     font: inherit;
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     cursor: pointer;
 }
@@ -3670,7 +3670,7 @@
 
 #viagens-page .rote-plan__ground-caption {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     color: #b85a1a;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -3749,7 +3749,7 @@
     background: color-mix(in srgb, var(--rote-accent) 14%, transparent);
     font: inherit;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--rote-accent);
     cursor: pointer;
 }
@@ -3815,7 +3815,7 @@
     border: 1px solid color-mix(in srgb, var(--v-borda) 80%, transparent) !important;
     background: color-mix(in srgb, var(--v-janela) 96%, transparent) !important;
     font-size: 0.82rem !important;
-    font-weight: 800 !important;
+    font-weight: 600 !important;
     color: var(--v-tinta) !important;
     cursor: pointer;
 }
@@ -3827,7 +3827,7 @@
 
 #viagens-page .rote-plan__notes summary {
     cursor: pointer;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-legenda);
     margin-bottom: 0.2rem;
 }
@@ -3849,7 +3849,7 @@
     border-radius: 999px;
     font: inherit;
     font-size: 0.62rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--rote-accent);
     background: transparent;
     cursor: pointer;
@@ -3888,14 +3888,14 @@
 
 #viagens-page .rote-tl__day-sum-when {
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     white-space: nowrap;
 }
 
 #viagens-page .rote-tl__day-sum-when em {
     font-size: 0.58rem;
     font-style: normal;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     color: var(--v-legenda);
     margin-right: 0.2rem;
@@ -3913,7 +3913,7 @@
 
 #viagens-page .rote-tl__day-sum-n {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 600;
     padding: 0.12rem 0.35rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--v-turquesa) 22%, transparent);
@@ -3942,7 +3942,7 @@
     align-items: flex-start;
     gap: 0.28rem;
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-coral);
     padding: 0.28rem 0.38rem;
     border-radius: 0.35rem;
@@ -3992,7 +3992,7 @@
 
 #viagens-page .rote-tl__day-week {
     font-size: 0.6rem;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: uppercase;
     padding: 0.12rem 0.32rem;
     border: 1px solid var(--v-borda);
@@ -4089,7 +4089,7 @@
     background: transparent;
     font: inherit;
     font-size: 0.65rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-turquesa);
     cursor: pointer;
     text-decoration: underline;
@@ -4201,7 +4201,7 @@
 
 #viagens-page .rote-china-route__name {
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
     color: var(--v-tinta);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4254,7 +4254,7 @@
     color: var(--v-tinta);
     font: inherit;
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 600;
     text-align: left;
     cursor: pointer;
 }

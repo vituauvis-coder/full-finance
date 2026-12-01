@@ -1380,13 +1380,20 @@
         minmax(7.5rem, 1.05fr) minmax(6.75rem, 0.95fr) minmax(7rem, 1fr) minmax(7rem, 0.95fr)
         minmax(6.75rem, 0.9fr) minmax(6.5rem, 0.82fr) 8.5rem;
     --cofrinhos-bucket-col-pad: 1rem;
-    --cofrinhos-bucket-divider: color-mix(in srgb, var(--dash-surface-border) 48%, transparent);
+    --cofrinhos-bucket-divider: color-mix(in srgb, var(--dash-border, var(--dash-surface-border)) 55%, transparent);
     width: 100%;
-    border: 1px solid var(--dash-surface-border);
-    border-radius: var(--dash-surface-radius);
+    border: 1px solid color-mix(in srgb, var(--dash-border, var(--dash-surface-border)) 55%, transparent);
+    border-radius: 12px;
     background: var(--dash-surface-bg);
     box-shadow: var(--dash-surface-shadow);
     overflow: hidden;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table {
+    --cofrinhos-bucket-divider: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    background: transparent;
+    border-color: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    box-shadow: none;
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__header,
@@ -1436,6 +1443,11 @@
     background: color-mix(in srgb, var(--dash-layer-inset, var(--bg-color)) 38%, var(--dash-surface-bg));
 }
 
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__header {
+    background: color-mix(in srgb, var(--dash-text-primary) 2.5%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--dash-border) 55%, transparent);
+}
+
 #cofrinhos-page .cofrinhos-buckets-table__header [role='columnheader'] {
     display: flex;
     align-items: center;
@@ -1477,8 +1489,19 @@
     background: color-mix(in srgb, var(--dash-layer-inset, var(--bg-color)) 55%, var(--dash-surface-bg));
 }
 
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__category {
+    background: color-mix(in srgb, var(--dash-text-primary) 2%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--dash-border) 70%, transparent);
+}
+
 #cofrinhos-page .cofrinhos-buckets-table__body > .cofrinhos-buckets-table__category:not(:first-child) {
     border-top: 1px solid color-mix(in srgb, var(--dash-surface-border) 70%, transparent);
+}
+
+#cofrinhos-page.cofrinhos-page--modern
+    .cofrinhos-buckets-table__body
+    > .cofrinhos-buckets-table__category:not(:first-child) {
+    border-top-color: color-mix(in srgb, var(--dash-border) 65%, transparent);
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__category-inner {
@@ -1513,6 +1536,10 @@
     color: var(--dash-text-primary);
     border-bottom: 1px solid color-mix(in srgb, var(--dash-surface-border) 42%, transparent);
     transition: background 0.12s ease;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinho-bucket-table__row {
+    border-bottom-color: color-mix(in srgb, var(--dash-border) 40%, transparent);
 }
 
 #cofrinhos-page .cofrinho-bucket-table__row:last-child {

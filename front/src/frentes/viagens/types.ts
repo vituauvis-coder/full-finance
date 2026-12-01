@@ -327,8 +327,11 @@ export interface TripPayload {
     flightSegments?: TripFlightSegment[];
     documents?: TripDocItem[];
     checks?: TripCheckItem[];
-    budget_custom_categories?: { id: string; label: string; icon?: string }[];
-    budgetCustomCategories?: { id: string; label: string; icon?: string }[];
+    budget_custom_categories?: { id: string; label: string; icon?: string; color?: string }[];
+    budgetCustomCategories?: { id: string; label: string; icon?: string; color?: string }[];
+    /** Ícone e cor por categoria (builtin ou custom). */
+    budget_category_appearance?: Record<string, { icon?: string; color?: string }>;
+    budgetCategoryAppearance?: Record<string, { icon?: string; color?: string }>;
     /** Rótulos personalizados das categorias fixas do orçamento (id → nome). */
     budget_category_labels?: Record<string, string>;
     budgetCategoryLabels?: Record<string, string>;
