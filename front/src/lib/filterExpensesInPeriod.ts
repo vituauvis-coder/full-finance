@@ -1,6 +1,6 @@
 import { getExpensePerInstallmentDisplayAmount } from '@motor/dinheiro/credit-installments.js';
 import {
-    expenseListDisplayDueDate,
+    expenseListDisplayLabelDate,
     filterExpenseRowsForListPeriod
 } from '@motor/dinheiro/expense-list-period.js';
 import { getPeriodDateBounds, isAllYearsPeriod, movementDate } from './period';
@@ -58,8 +58,8 @@ export function expenseRowDisplayDate(
     const { startDate, endDate } = isAllYearsPeriod(period)
         ? { startDate: ALL_YEARS_LIST_START, endDate: ALL_YEARS_LIST_END }
         : getPeriodDateBounds(period, civilYear);
-    const due = expenseListDisplayDueDate(m, account, startDate, endDate);
-    if (due) return due;
+    const label = expenseListDisplayLabelDate(m, account, startDate, endDate);
+    if (label && !Number.isNaN(label.getTime())) return label;
     return movementDate(m);
 }
 

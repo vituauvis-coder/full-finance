@@ -29,9 +29,9 @@ export function gainsSummaryTitles() {
 export function expensesSummaryTitles() {
     return {
         month: 'Saídas',
-        projection: 'Despesas essenciais',
+        projection: 'Despesas fixas',
         creditCard: 'Cartão de crédito',
-        other: 'Outras despesas'
+        other: 'Despesas extras'
     };
 }
 

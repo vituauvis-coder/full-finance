@@ -2,7 +2,7 @@ import type { Account, Movement } from '../../../lib/types/finance';
 import { isGainEstornoRow } from '../../dinheiro/domain/gainEstorno';
 import {
     expenseIsMarkedCofrinho,
-    expenseIsMarkedEssential,
+    expenseCountsAsFixedEssential,
     isExpenseFaturaLine
 } from '../../dinheiro/domain/expenseLedgerBuckets';
 import type { DayDetailItem } from '../types/cashHeatmap';
@@ -77,6 +77,8 @@ export function resolveLedgerVisualBucket(
     gains: Movement[],
     accounts: Account[]
 ): LedgerVisualBucket {
+    /** Herdado: verde (entrada) ou vermelho de saída — nunca chip amarelo de extra. */
+    if (item.ledgerCarryMonth) return item.kind === 'gain' ? 'entrada' : 'fixa';
     if (item.kind === 'rateio' || item.rateioPendente) return 'rateio';
     if (item.kind === 'invoice') return 'fatura';
 
@@ -93,7 +95,7 @@ export function resolveLedgerVisualBucket(
 
     if (expenseIsMarkedCofrinho(exp)) return 'cofrinhos';
     if (isExpenseFaturaLine(exp, accountById)) return 'fatura';
-    if (expenseIsMarkedEssential(exp)) return 'fixa';
+    if (expenseCountsAsFixedEssential(exp, accountById)) return 'fixa';
     return 'extra';
 }
 

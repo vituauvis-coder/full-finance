@@ -1,5 +1,6 @@
 import { apiFetch } from '../../../lib/http';
 import type { Movement } from '../../../lib/types/finance';
+import { movementDate, toLocalDateInputValue } from '../../../lib/period';
 
 export function movementToApiDate(dateInput: string) {
     const d = new Date(`${dateInput}T12:00:00`);
@@ -7,13 +8,10 @@ export function movementToApiDate(dateInput: string) {
 }
 
 export function movementFromFormDate(m: Movement | null): string {
-    if (!m?.date) return new Date().toISOString().slice(0, 10);
-    if (typeof m.date === 'object' && m.date.seconds != null) {
-        return new Date(m.date.seconds * 1000).toISOString().slice(0, 10);
-    }
-    const d = new Date(m.date as string);
-    if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
-    return d.toISOString().slice(0, 10);
+    if (!m?.date) return toLocalDateInputValue(new Date());
+    const d = movementDate(m);
+    if (Number.isNaN(d.getTime())) return toLocalDateInputValue(new Date());
+    return toLocalDateInputValue(d);
 }
 
 export type GainFormPayload = {
@@ -25,6 +23,7 @@ export type GainFormPayload = {
     date: string;
     isPaid: boolean;
     isRecurring?: boolean;
+    recurrenceEditScope?: 'one' | 'future' | 'all';
 };
 
 export async function createGain(payload: GainFormPayload) {
@@ -69,6 +68,10 @@ export type ExpenseFormPayload = {
     tripId?: string | null;
     tripExpenseId?: string | null;
     paidFromCofrinho?: boolean;
+    /** `one` | `future` | `all` — só quando a saída pertence a `recurrenceGroupId`. */
+    recurrenceEditScope?: 'one' | 'future' | 'all';
+    /** Limita série «Recorrente mensal» na criação (YYYY-MM-DD). */
+    seriesEndDate?: string | null;
 };
 
 export async function createExpense(payload: ExpenseFormPayload) {

@@ -1,22 +1,79 @@
 /* Nova saída — formulário compacto */
 
 .ui-dialog__panel.expense-form-modal__panel {
-    width: min(100%, 32rem);
+    width: min(100%, 34rem);
 }
 
 .expense-form-modal {
-    gap: 0.75rem;
+    gap: 0.62rem;
+}
+
+.expense-form-modal__desc-date.ui-form-grid--2,
+.expense-form-modal__amount-pay.ui-form-grid--2 {
+    align-items: end;
+    gap: 0.65rem;
 }
 
 .expense-form-modal__desc-date.ui-form-grid--2 {
-    grid-template-columns: minmax(0, 1fr) 9.5rem;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 9.25rem);
+}
+
+.expense-form-modal__amount-pay.ui-form-grid--2 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.expense-form-modal__desc-date .ui-form-field,
+.expense-form-modal__amount-pay .ui-form-field,
+.expense-form-modal__date-field .ui-form-field {
+    margin: 0;
+}
+
+.expense-form-modal__date-field {
+    align-self: end;
+    min-width: 0;
+}
+
+.expense-form-modal__date-field--tip {
+    position: relative;
+}
+
+.expense-form-modal__date-field--tip:hover::after,
+.expense-form-modal__date-field--tip:focus-within::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    z-index: 40;
+    right: 0;
+    bottom: calc(100% + 0.3rem);
+    max-width: 13.5rem;
+    padding: 0.38rem 0.52rem;
+    border-radius: 8px;
+    border: 1px solid var(--dash-border, var(--border-color));
+    background: var(--dash-surface-bg, var(--card-color));
+    box-shadow: 0 6px 18px color-mix(in srgb, #000 28%, transparent);
+    font-size: 0.68rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--dash-text-secondary, var(--text-light));
+    pointer-events: none;
+}
+
+.expense-form-modal__options-row {
+    margin: 0.1rem 0 0.05rem;
+}
+
+.expense-form-modal__options-row .expense-form-modal__chips {
+    gap: 0.35rem;
+}
+
+.expense-form-modal__options-row .expense-form-modal__chip {
+    min-height: 2.05rem;
+    padding: 0.28rem 0.58rem;
+    font-size: 0.72rem;
 }
 
 @media (max-width: 520px) {
     .expense-form-modal__desc-date.ui-form-grid--2 {
         grid-template-columns: minmax(0, 1fr);
-        align-items: start;
     }
 }
 
@@ -78,4 +135,43 @@
     margin-top: 0;
     padding-top: 0.35rem;
     border-top: none;
+}
+
+.expense-form-modal__chip--static {
+    cursor: default;
+    pointer-events: none;
+    opacity: 0.92;
+}
+
+.expense-form-modal__recurrence-scope {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--dash-border, var(--border-color));
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--dash-layer-inset, #000) 40%, transparent);
+}
+
+.expense-form-modal__recurrence-legend {
+    padding: 0 0.2rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--dash-text-secondary, var(--text-light));
+}
+
+.expense-form-modal__recurrence-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+}
+
+.expense-form-modal__recurrence-opt {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8125rem;
+    color: var(--dash-text-primary, var(--text-color));
+    cursor: pointer;
 }

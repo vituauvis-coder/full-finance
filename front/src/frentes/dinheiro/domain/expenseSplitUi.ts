@@ -1,5 +1,77 @@
-import { expenseIdForSplitLookup, normalizeSplitScope } from '@motor/dinheiro/split-net.js';
+import {
+    expenseIdForSplitLookup,
+    fullSplitActsLikeMonthlyShare,
+    normalizeSplitScope,
+    sumAcceptedSettledFullSplitForExpense,
+    sumAcceptedSettledFullSplitForRelatedExpense
+} from '@motor/dinheiro/split-net.js';
+import { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
 import type { ExpenseSplitRequest, Movement } from '../../../lib/types/finance';
+import {
+    isExpenseInstallmentTableRow,
+    type ExpenseInstallmentTableRow
+} from './expenseInstallmentTableRows';
+
+export type ExpenseSplitOpenContext = {
+    scope: 'FULL_EXPENSE' | 'INSTALLMENT';
+    installmentIndex: number | null;
+    periodKey: string | null;
+};
+
+/** Paridade com `data-split-scope` / parcela do extrato legado. */
+export function expenseSplitOpenContextFromRow(row: Movement): ExpenseSplitOpenContext {
+    if (isExpenseInstallmentTableRow(row)) {
+        const inst = row as ExpenseInstallmentTableRow;
+        const idx = Number(inst.__instParcelIndex);
+        return {
+            scope: 'INSTALLMENT',
+            installmentIndex: Number.isFinite(idx) && idx > 0 ? idx : null,
+            periodKey: inst.__instPeriodKey ? String(inst.__instPeriodKey) : null
+        };
+    }
+    const baseId = expenseIdForSplitLookup(row);
+    if (baseId !== row.id && row.id.includes('::inst-')) {
+        const periodKey = row.id.split('::inst-')[1] ?? null;
+        return {
+            scope: 'INSTALLMENT',
+            installmentIndex: null,
+            periodKey: periodKey ? String(periodKey) : null
+        };
+    }
+    const n = Math.max(1, parseInt(String(row.installmentCount ?? '1'), 10) || 1);
+    if (n >= 2 && isLoanExpense(row)) {
+        return { scope: 'INSTALLMENT', installmentIndex: null, periodKey: null };
+    }
+    return { scope: 'FULL_EXPENSE', installmentIndex: null, periodKey: null };
+}
+
+/**
+ * Rateio FULL aceito com valor menor que uma parcela (ex.: metade de R$ 1.170 salvo como
+ * «total do lançamento») dispersa o desconto nas 12 mensalidades — não vira metade/mês.
+ */
+export function detectFullSplitSmallerThanInstallment(
+    expense: Movement,
+    splits: ExpenseSplitRequest[] | undefined
+): { monthlyGross: number; splitAmount: number; installmentCount: number } | null {
+    const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    if (n < 2) return null;
+    const total = Number(expense?.amount) || 0;
+    if (total <= 0) return null;
+    const per = total / n;
+    const full =
+        sumAcceptedSettledFullSplitForRelatedExpense(expense, splits) ||
+        sumAcceptedSettledFullSplitForExpense(expense.id, splits);
+    if (full <= 0 || !fullSplitActsLikeMonthlyShare(expense, full)) return null;
+    return { monthlyGross: per, splitAmount: full, installmentCount: n };
+}
+
+export function proportionalNetPerMonthAfterSmallFullSplit(info: {
+    monthlyGross: number;
+    splitAmount: number;
+    installmentCount: number;
+}): number {
+    return Math.max(0, info.monthlyGross - info.splitAmount);
+}
 
 export function splitStatusLabel(st: unknown) {
     const u = String(st ?? '').toUpperCase();

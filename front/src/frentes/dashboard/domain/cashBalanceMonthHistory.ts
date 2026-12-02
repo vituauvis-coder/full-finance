@@ -3,6 +3,7 @@ import type { FinanceData } from '../../../lib/types/finance';
 import type { DayDetailItem } from '../types/cashHeatmap';
 import { buildDayDetailItemsTyped } from './cashHeatmap';
 import { cashBalanceHistoryDayLabel } from './cashBalanceOutflowEvents';
+import { isSettledCashMovement } from './confirmedCashSaldo';
 import {
     computeWalletMonthFlowSaldoThroughCivilDay,
     computeWalletMonthIncomeAndOut,
@@ -34,8 +35,16 @@ function flowForDayItem(item: DayDetailItem): 'in' | 'out' {
     return 'out';
 }
 
-function dayRowsFromItems(items: DayDetailItem[]): CashBalanceHistoryRow[] {
-    const rows: CashBalanceHistoryRow[] = items.map((item) => ({
+function dayRowsFromItems(
+    items: DayDetailItem[],
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    day: number
+): CashBalanceHistoryRow[] {
+    const rows: CashBalanceHistoryRow[] = items
+        .filter((item) => isSettledCashMovement(item, data, year, monthIndex, day))
+        .map((item) => ({
         id: item.id,
         flow: flowForDayItem(item),
         title: item.title,
@@ -120,7 +129,7 @@ export function buildCashBalanceMonthDaySections(
 
     for (let day = daysInMonth; day >= 1; day--) {
         const items = buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day);
-        const rows = dayRowsFromItems(items);
+        const rows = dayRowsFromItems(items, data, year, monthIndex, day);
         if (rows.length === 0) continue;
 
         let totalIn = 0;
@@ -141,4 +150,27 @@ export function buildCashBalanceMonthDaySections(
     }
 
     return sections;
+}
+
+/** Totais efetivados no caixa e saldo acumulado ao fim do dia (regra «Saldo em conta»). */
+export function getCashBalanceDaySnapshot(
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    day: number
+): { balanceEnd: number; totalIn: number; totalOut: number } {
+    const sections = buildCashBalanceMonthDaySections(data, year, monthIndex);
+    const section = sections.find((s) => s.day === day);
+    if (section) {
+        return {
+            balanceEnd: section.balanceEnd,
+            totalIn: section.totalIn,
+            totalOut: section.totalOut
+        };
+    }
+    return {
+        balanceEnd: computeWalletMonthFlowSaldoThroughCivilDay(data, year, monthIndex, day),
+        totalIn: 0,
+        totalOut: 0
+    };
 }

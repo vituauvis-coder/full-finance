@@ -77,8 +77,11 @@ export function accountName(accounts: Account[], accountId?: string) {
     return accounts.find((a) => a.id === accountId)?.name ?? '—';
 }
 
-export function formatMovementDate(m: Movement) {
-    const d = movementDate(m);
+export function formatCivilDate(d: Date) {
     if (Number.isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('pt-BR');
+}
+
+export function formatMovementDate(m: Movement) {
+    return formatCivilDate(movementDate(m));
 }

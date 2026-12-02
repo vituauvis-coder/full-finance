@@ -1,7 +1,13 @@
+import {
+    getCreditInstallmentState,
+    isInstallmentDuePaidForCashOut
+} from '@motor/dinheiro/credit-installments.js';
+import { expenseIsFiniteFixedCommitment } from '@motor/dinheiro/expense-fixed-commitment.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { expenseListDisplayAmount } from '../../../lib/filterExpensesInPeriod';
 import type { Account, Movement } from '../../../lib/types/finance';
 import { EXPENSE_COFRINHO_CATEGORY } from './cofrinhoConstants';
+import { isExpenseInstallmentTableRow } from './expenseInstallmentTableRows';
 
 export const EXPENSE_INVOICE_ROW_PREFIX = 'invoice::';
 
@@ -31,6 +37,33 @@ export function expenseIsMarkedEssential(m: Movement): boolean {
     );
 }
 
+function movementAccount(m: Movement, accountById: Map<string, Account>): Account | undefined {
+    return m.accountId ? accountById.get(String(m.accountId)) : undefined;
+}
+
+/** Fixa no extrato/KPIs: chip Fixa ou compromisso com fim (empréstimo / N parcelas em conta). */
+export function expenseCountsAsFixedEssential(m: Movement, accountById: Map<string, Account>): boolean {
+    const acc = movementAccount(m, accountById);
+    if (expenseIsMarkedEssential(m)) return true;
+    if (isExpenseFaturaLine(m, accountById)) return false;
+    return expenseIsFiniteFixedCommitment(m, acc);
+}
+
+/**
+ * Aba «Despesas fixas» — débito em conta: aluguel (Fixa), empréstimo, mensalidade N× (ex. PUC).
+ * Cartão → só Faturas; linhas virtuais de parcela na tabela não duplicam o pai.
+ */
+export function expenseBelongsInFixedLedgerTab(
+    m: Movement,
+    accountById: Map<string, Account>
+): boolean {
+    if (isExpenseFaturaLine(m, accountById)) return false;
+    if (isExpenseInstallmentTableRow(m)) return false;
+    const acc = movementAccount(m, accountById);
+    if (expenseIsMarkedEssential(m)) return true;
+    return expenseIsFiniteFixedCommitment(m, acc);
+}
+
 export function expenseIsMarkedCofrinho(m: Movement): boolean {
     if (
         m.isCofrinho === true ||
@@ -45,7 +78,7 @@ export function expenseIsMarkedCofrinho(m: Movement): boolean {
 
 /**
  * Visões do extrato personalizado.
- * Essenciais: só fora do cartão (no cartão ficam só na fatura).
+ * Fixas: chip Fixa, empréstimo ou N parcelas em conta (com fim); cartão só em Faturas.
  * Faturas: todas as linhas de cartão no período.
  * Cofrinhos: lançamentos marcados como reserva/cofrinho.
  * Outras: demais despesas (não essencial, não cartão, não cofrinho).
@@ -64,10 +97,10 @@ export function splitExpenseLedgerRows(
             continue;
         }
         const onCard = isExpenseFaturaLine(m, accountById);
-        const isEssential = expenseIsMarkedEssential(m);
-        if (isEssential && !onCard) essential.push(m);
+        const inFixedTab = expenseBelongsInFixedLedgerTab(m, accountById);
+        if (inFixedTab) essential.push(m);
         if (onCard) faturaLines.push(m);
-        if (!isEssential && !onCard) other.push(m);
+        if (!inFixedTab && !onCard) other.push(m);
     }
     return { essential, faturaLines, other, cofrinhos };
 }
@@ -108,6 +141,16 @@ export function buildExpenseInvoiceBundles(
             if (!iso) continue;
             const ts = new Date(iso).getTime();
             if (!Number.isNaN(ts) && ts > latest) latest = ts;
+            if (acc && isCreditCardType(acc.type)) {
+                const st = getCreditInstallmentState(m, acc, new Date(), null);
+                const due = iso && !Number.isNaN(new Date(iso).getTime()) ? new Date(iso) : null;
+                if (st.applies && st.dueDates?.length && due) {
+                    if (!isInstallmentDuePaidForCashOut(m, acc, due, null, new Date())) {
+                        allPaid = false;
+                    }
+                    continue;
+                }
+            }
             if (m.isPaid === false) allPaid = false;
         }
         const id = expenseInvoiceRowId(accountId);

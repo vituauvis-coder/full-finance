@@ -31,21 +31,69 @@ html:has(#dashboard-page) {
     --finance-dialog-accent: var(--dash-chart-saldo, #0a84ff);
 }
 
+/* Portais no body não herdam tokens de #expenses-page etc. — espelha o canvas moderno */
+html:has(#expenses-page, #gains-page, #cofrinhos-page, #debts-page, #zero-budget-page, #wallet-page, #dashboard-page)
+    .ui-dialog--finance {
+    --dash-text-primary: #1d1d1f;
+    --dash-text-secondary: #6e6e73;
+    --dash-text-tertiary: #86868b;
+    --dash-border: rgba(0, 0, 0, 0.1);
+    --dash-border-strong: rgba(0, 0, 0, 0.16);
+    --dash-focus-ring: rgba(0, 0, 0, 0.12);
+    --dash-layer-canvas: #f2f2f7;
+    --dash-layer-raised: #ffffff;
+    --dash-layer-inset: #e8e8ed;
+    --dash-layer-control: #ffffff;
+    --dash-canvas-inset-fill: color-mix(in srgb, #1d1d1f 2.8%, var(--dash-layer-canvas));
+    --dash-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, #1d1d1f 6%, transparent);
+    --dash-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, #1d1d1f 7%, transparent),
+        0 12px 40px -12px rgba(0, 0, 0, 0.28);
+    --dash-panel-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.14);
+}
+
+[data-theme='dark']:has(#expenses-page, #gains-page, #cofrinhos-page, #debts-page, #zero-budget-page, #wallet-page, #dashboard-page)
+    .ui-dialog--finance {
+    --dash-text-primary: #f5f5f7;
+    --dash-text-secondary: #86868b;
+    --dash-text-tertiary: #6e6e73;
+    --dash-border: rgba(255, 255, 255, 0.12);
+    --dash-border-strong: rgba(255, 255, 255, 0.2);
+    --dash-focus-ring: rgba(255, 255, 255, 0.22);
+    --dash-layer-canvas: #0b0e11;
+    --dash-layer-raised: #1d1d1f;
+    --dash-layer-inset: color-mix(in srgb, #f4f4f6 5%, #0b0e11);
+    --dash-layer-control: #2c2c2e;
+    --dash-canvas-inset-fill: color-mix(in srgb, #f4f4f6 4%, #0b0e11);
+    --dash-canvas-inset-highlight: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
+    --dash-canvas-elev-soft:
+        0 1px 0 color-mix(in srgb, #fff 10%, transparent),
+        0 20px 56px -16px rgba(0, 0, 0, 0.72);
+    --dash-panel-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
 .ui-dialog--finance {
-    --finance-dialog-border: color-mix(in srgb, var(--dash-border-strong, var(--dash-border)) 88%, transparent);
-    --finance-dialog-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-layer-raised)));
-    --finance-dialog-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft, var(--dash-surface-shadow)));
-    --finance-dialog-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill, var(--dash-layer-inset)));
+    --finance-dialog-border: var(--dash-border-strong, rgba(255, 255, 255, 0.18));
+    --finance-dialog-panel: linear-gradient(
+        168deg,
+        color-mix(in srgb, var(--dash-layer-raised, #1d1d1f) 92%, #fff 8%) 0%,
+        var(--dash-layer-raised, #1d1d1f) 48%,
+        color-mix(in srgb, var(--dash-layer-raised, #1d1d1f) 88%, var(--dash-layer-canvas, #0b0e11) 12%) 100%
+    );
+    --finance-dialog-elev: var(--dash-panel-shadow, var(--dash-canvas-elev-soft));
+    --finance-dialog-inset: var(--dash-layer-inset, var(--dash-canvas-inset-fill));
 }
 
 .ui-dialog--finance .ui-dialog__backdrop {
-    background: color-mix(in srgb, #0b0e11 62%, transparent);
-    backdrop-filter: blur(10px) saturate(1.05);
-    -webkit-backdrop-filter: blur(10px) saturate(1.05);
+    background: color-mix(in srgb, #000 68%, transparent);
+    backdrop-filter: blur(12px) saturate(1.08);
+    -webkit-backdrop-filter: blur(12px) saturate(1.08);
 }
 
 .ui-dialog--finance .ui-dialog__panel {
-    border-radius: 14px;
+    border-radius: 16px;
     border: 1px solid var(--finance-dialog-border);
     background: var(--finance-dialog-panel);
     box-shadow: var(--finance-dialog-elev);
@@ -53,11 +101,11 @@ html:has(#dashboard-page) {
 
 .ui-dialog--finance .ui-dialog__header {
     padding: 0.85rem 1.1rem 0.55rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--dash-border) 90%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--dash-border) 92%, transparent);
     background: linear-gradient(
         180deg,
-        color-mix(in srgb, var(--finance-dialog-accent) 6%, transparent) 0%,
-        transparent 100%
+        color-mix(in srgb, var(--finance-dialog-accent) 10%, var(--dash-layer-raised, #1d1d1f)) 0%,
+        color-mix(in srgb, var(--dash-layer-raised, #1d1d1f) 94%, transparent) 100%
     );
 }
 
@@ -89,8 +137,8 @@ html:has(#dashboard-page) {
 
 .ui-dialog--finance .ui-dialog__footer {
     padding: 0.65rem 1.1rem 0.85rem;
-    border-top: 1px solid color-mix(in srgb, var(--dash-border) 90%, transparent);
-    background: transparent;
+    border-top: 1px solid color-mix(in srgb, var(--dash-border) 92%, transparent);
+    background: color-mix(in srgb, var(--finance-dialog-inset) 55%, var(--dash-layer-raised, #1d1d1f));
 }
 
 /* Formulários dentro do dialog */
@@ -111,9 +159,10 @@ html:has(#dashboard-page) {
     padding: 0.48rem 0.65rem;
     border-radius: 10px;
     border: 1px solid var(--finance-dialog-border);
-    background: transparent;
+    background: var(--finance-dialog-inset);
     font-size: 0.875rem;
-    box-shadow: none;
+    color: var(--dash-text-primary);
+    box-shadow: var(--dash-canvas-inset-highlight, inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent));
 }
 
 .ui-dialog--finance .ui-control:focus {
@@ -137,7 +186,8 @@ html:has(#dashboard-page) {
 
 .ui-dialog--finance .ui-form-btn--text {
     border: 1px solid var(--finance-dialog-border);
-    background: transparent;
+    background: color-mix(in srgb, var(--finance-dialog-inset) 70%, transparent);
+    color: var(--dash-text-primary);
 }
 
 .ui-dialog--finance .ui-form-btn--text:hover:not(:disabled) {
@@ -240,21 +290,27 @@ html:has(#zero-budget-page) .modal-container .modal-close-btn:hover {
     color: var(--dash-text-primary);
 }
 
-/* Blocos internos — paridade hairline (sem cartão opaco) */
-.ui-dialog--finance :is(
-        .expense-split-modal__summary,
-        .expense-split-modal-existing-wrap,
-        .expense-form-modal__rateio-hint,
-        .expense-form-modal__chip
-    ) {
+/* Blocos internos — contorno visível sobre o painel */
+.ui-dialog--finance :is(.expense-split-modal__summary, .expense-split-modal-existing-wrap) {
     border-color: var(--finance-dialog-border);
-    background: transparent;
-    box-shadow: none;
+    background: color-mix(in srgb, var(--finance-dialog-inset) 65%, transparent);
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+.ui-dialog--finance .expense-form-modal__chip {
+    border-color: var(--finance-dialog-border);
+    background: var(--finance-dialog-inset);
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+.ui-dialog--finance .expense-form-modal__rateio-hint {
+    border-color: color-mix(in srgb, var(--finance-dialog-accent, #0a84ff) 32%, var(--finance-dialog-border));
+    background: color-mix(in srgb, var(--finance-dialog-accent, #0a84ff) 10%, var(--finance-dialog-inset));
 }
 
 .ui-dialog--finance .expense-form-modal__chip.is-on {
     border-color: color-mix(in srgb, var(--finance-dialog-accent) 35%, var(--finance-dialog-border));
-    background: color-mix(in srgb, var(--finance-dialog-accent) 9%, transparent);
+    background: color-mix(in srgb, var(--finance-dialog-accent) 14%, var(--finance-dialog-inset));
 }
 
 .ui-dialog--finance #wallet-account-modal .wallet-account-form__id-badge {

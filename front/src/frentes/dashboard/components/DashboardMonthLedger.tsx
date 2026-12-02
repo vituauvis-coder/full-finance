@@ -1,20 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { MaterialIcon } from '../../../components/icons/MaterialIcon';
 import { useFinanceData } from '../../../app/FinanceDataProvider';
+import { ExpenseDetailModal } from '../../../components/finance/ExpenseDetailModal';
+import { ExpenseFormModal } from '../../../components/finance/ExpenseFormModal';
+import { GainFormModal } from '../../../components/finance/GainFormModal';
 import { confirmExpenseCashOut } from '../../dinheiro/api/movements';
 import { playPingSound } from '../../../app/uiSounds';
-import type { Account, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
+import type { Account, FinanceData, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
+import { expenseRowDisplayDate } from '../../../lib/filterExpensesInPeriod';
+import { accountName } from '../../../lib/movementList';
+import { expenseRowAppearsPaid } from '../../../lib/expenseRowCashOut';
+import { resolveExpenseMovementAccount } from '../../../lib/expenseMovementAccount';
+import { getPeriodDateBounds, periodFromMonthIndex } from '../../../lib/period';
+import { isCofrinhoApplicationExtratoRow } from '../../dinheiro/domain/cofrinhoSaidasExtrato';
+import {
+    isExpenseInstallmentTableRow,
+    type ExpenseInstallmentTableRow
+} from '../../dinheiro/domain/expenseInstallmentTableRows';
+import { acceptedOutgoingSplits } from '../domain/splitRequestsForBalance';
 import { buildMonthLedgerItems, buildYearLedgerItems } from '../domain/monthLedger';
 import {
     enrichLedgerExtratoItems,
     enrichLedgerExtratoItemsForYear,
+    ledgerListPeriod,
     type EnrichedLedgerItem
 } from '../domain/ledgerExtratoEnrichment';
 import { enrichLedgerItems, type LedgerVisualBucket } from '../domain/ledgerItemVisual';
 import { LedgerBucketFilter, useLedgerBucketFilter } from './LedgerBucketFilter';
+import { LedgerExtratoDayBalanceLine } from './LedgerExtratoDayBalanceLine';
 import { LedgerExtratoRow } from './LedgerExtratoRow';
+import {
+    ledgerItemIsEditable,
+    resolveMovementFromLedgerItem
+} from '../domain/ledgerOpenMovement';
 
 type Props = {
+    data: FinanceData;
     year: number;
     monthIndex: number;
     /** Dia ativo no calendário (só filtra o extrato com `scope === 'day'`). */
@@ -31,6 +52,8 @@ type Props = {
     embedded?: boolean;
     /** Extrato do ano civil inteiro (clique no ano na toolbar). */
     civilYearScope?: boolean;
+    period?: string;
+    civilYear?: number;
 };
 
 function countByBucket(items: Array<{ bucket: LedgerVisualBucket }>) {
@@ -42,6 +65,7 @@ function countByBucket(items: Array<{ bucket: LedgerVisualBucket }>) {
 }
 
 export function DashboardMonthLedger({
+    data,
     year,
     monthIndex,
     selectedDay,
@@ -54,75 +78,124 @@ export function DashboardMonthLedger({
     userProfile = null,
     splitBundle,
     embedded = false,
-    civilYearScope = false
+    civilYearScope = false,
+    period: periodProp,
+    civilYear: civilYearProp
 }: Props) {
     const { refresh } = useFinanceData();
     const [confirmBusy, setConfirmBusy] = useState<string | null>(null);
+    const [editingGain, setEditingGain] = useState<Movement | null>(null);
+    const [editingExpense, setEditingExpense] = useState<Movement | null>(null);
+    const [detailExpense, setDetailExpense] = useState<Movement | null>(null);
+    const [gainModalOpen, setGainModalOpen] = useState(false);
+    const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+    const ledgerPeriod = periodProp ?? periodFromMonthIndex(monthIndex);
+    const ledgerCivilYear = civilYearProp ?? year;
     const filterDay = scope === 'day' ? selectedDay : null;
     const { hidden, toggle, showAll } = useLedgerBucketFilter();
     const [pendingPayOnly, setPendingPayOnly] = useState(false);
+    const dayDetailOptions = useMemo(
+        () => ({
+            extrato: true as const,
+            splitRequests: acceptedOutgoingSplits(splitBundle)
+        }),
+        [splitBundle]
+    );
+
     const baseItems = useMemo(() => {
         try {
             const raw = civilYearScope
-                ? buildYearLedgerItems(expenses, gains, accounts, year)
-                : buildMonthLedgerItems(expenses, gains, accounts, year, monthIndex, filterDay);
+                ? buildYearLedgerItems(expenses, gains, accounts, year, undefined, dayDetailOptions)
+                : buildMonthLedgerItems(
+                      expenses,
+                      gains,
+                      accounts,
+                      year,
+                      monthIndex,
+                      filterDay,
+                      dayDetailOptions
+                  );
             return enrichLedgerItems(raw, expenses, gains, accounts);
         } catch (err) {
             console.error('DashboardMonthLedger baseItems', err);
             return [];
         }
-    }, [expenses, gains, accounts, year, monthIndex, filterDay, civilYearScope]);
+    }, [expenses, gains, accounts, year, monthIndex, filterDay, civilYearScope, dayDetailOptions]);
 
-    const [items, setItems] = useState<EnrichedLedgerItem[]>([]);
-
-    useEffect(() => {
-        let cancelled = false;
-        setItems(baseItems.map((it) => ({ ...it, cashOutPaySlot: 'none' as const })));
-
-        const run = () => {
-            if (cancelled) return;
-            try {
-                setItems(
-                    civilYearScope
-                        ? enrichLedgerExtratoItemsForYear({
-                              items: baseItems,
-                              expenses,
-                              gains,
-                              accounts,
-                              userProfile,
-                              splitBundle,
-                              year
-                          })
-                        : enrichLedgerExtratoItems({
-                              items: baseItems,
-                              expenses,
-                              gains,
-                              accounts,
-                              userProfile,
-                              splitBundle,
-                              year,
-                              monthIndex,
-                              filterDay
-                          })
-                );
-            } catch (err) {
-                console.error('DashboardMonthLedger items', err);
-            }
-        };
-
-        if (typeof requestIdleCallback !== 'undefined') {
-            const id = requestIdleCallback(run, { timeout: 1200 });
-            return () => {
-                cancelled = true;
-                cancelIdleCallback(id);
-            };
+    const items = useMemo((): EnrichedLedgerItem[] => {
+        try {
+            return civilYearScope
+                ? enrichLedgerExtratoItemsForYear({
+                      items: baseItems,
+                      expenses,
+                      gains,
+                      accounts,
+                      userProfile,
+                      splitBundle,
+                      year
+                  })
+                : enrichLedgerExtratoItems({
+                      items: baseItems,
+                      expenses,
+                      gains,
+                      accounts,
+                      userProfile,
+                      splitBundle,
+                      year,
+                      monthIndex,
+                      filterDay
+                  });
+        } catch (err) {
+            console.error('DashboardMonthLedger items', err);
+            return baseItems.map((it) => ({ ...it, cashOutPaySlot: 'none' as const }));
         }
-        const t = window.setTimeout(run, 0);
-        return () => {
-            cancelled = true;
-            window.clearTimeout(t);
-        };
     }, [baseItems, expenses, gains, accounts, userProfile, splitBundle, year, monthIndex, filterDay, civilYearScope]);
+
+    const accountById = useMemo(
+        () => new Map(accounts.map((a) => [String(a.id), a])),
+        [accounts]
+    );
+
+    const listPeriod = useMemo(() => {
+        if (civilYearScope) return getPeriodDateBounds(ledgerPeriod, ledgerCivilYear);
+        return ledgerListPeriod(year, monthIndex, filterDay);
+    }, [civilYearScope, ledgerPeriod, ledgerCivilYear, year, monthIndex, filterDay]);
+
+    const resolveExpenseBaseRow = useCallback(
+        (m: Movement) => {
+            const id = m.id.includes('::inst-') ? m.id.split('::inst-')[0] : m.id;
+            return expenses.find((e) => e.id === id) ?? m;
+        },
+        [expenses]
+    );
+
+    const expenseStatusLabel = useCallback(
+        (m: Movement) => {
+            if (isExpenseInstallmentTableRow(m)) {
+                return (m as ExpenseInstallmentTableRow).__instParcelPaid ? 'Pago' : 'Pendente';
+            }
+            const acc = resolveExpenseMovementAccount(m, accounts);
+            return expenseRowAppearsPaid(m, acc, userProfile, listPeriod) ? 'Pago' : 'Pendente';
+        },
+        [accounts, userProfile, listPeriod]
+    );
+
+    const onOpenLedgerItem = useCallback(
+        (it: EnrichedLedgerItem) => {
+            const movement = resolveMovementFromLedgerItem(it, expenses, gains);
+            if (!movement) return;
+            if (it.kind === 'gain') {
+                setEditingGain(movement);
+                setGainModalOpen(true);
+                return;
+            }
+            if (it.kind === 'expense') {
+                if (isCofrinhoApplicationExtratoRow(movement)) return;
+                setDetailExpense(resolveExpenseBaseRow(movement));
+            }
+        },
+        [expenses, gains, resolveExpenseBaseRow]
+    );
 
     const onConfirmCashOut = useCallback(
         async (expenseId: string, periodKey: string) => {
@@ -162,6 +235,9 @@ export function DashboardMonthLedger({
             return b.amount - a.amount;
         });
     }, [items, hidden, pendingPayOnly]);
+
+    const showDaySaldoInHeader =
+        scope === 'day' && selectedDay != null && !civilYearScope && visible.length > 0;
 
     useEffect(() => {
         showAll();
@@ -239,6 +315,16 @@ export function DashboardMonthLedger({
                     onShowAll={showAll}
                 />
             ) : null}
+            {showDaySaldoInHeader ? (
+                <LedgerExtratoDayBalanceLine
+                    data={data}
+                    year={year}
+                    monthIndex={monthIndex}
+                    day={selectedDay}
+                    currency={currency}
+                    variant="hint"
+                />
+            ) : null}
             <div className={scrollClass}>
                 {visible.length === 0 ? (
                     <p className="dashboard-month-ledger__empty">
@@ -250,29 +336,107 @@ export function DashboardMonthLedger({
                     </p>
                 ) : (
                     <ul className="cash-heatmap-day-panel__list dashboard-month-ledger__list">
-                        {visible.map((it) => (
-                            <LedgerExtratoRow
-                                key={it.id}
-                                item={it}
-                                currency={currency}
-                                day={it.day}
-                                variant="ledger"
-                                paySlot={it.cashOutPaySlot ?? 'none'}
-                                confirmBusyKey={confirmBusy}
-                                onConfirmCashOut={
-                                    it.cashOutPaySlot === 'todo' && it.cashOutConfirm
-                                        ? () =>
-                                              void onConfirmCashOut(
-                                                  it.cashOutConfirm!.expenseId,
-                                                  it.cashOutConfirm!.periodKey
-                                              )
-                                        : undefined
-                                }
-                            />
-                        ))}
+                        {visible.map((it, index) => {
+                            const mi = it.monthIndex ?? monthIndex;
+                            const prev = visible[index - 1];
+                            const prevMi = prev ? (prev.monthIndex ?? monthIndex) : null;
+                            const dayStarts =
+                                (scope === 'month' || civilYearScope) &&
+                                it.day > 0 &&
+                                !it.ledgerCarryMonth &&
+                                (index === 0 || prev.day !== it.day || prevMi !== mi);
+                            return (
+                                <Fragment key={it.id}>
+                                    {dayStarts ? (
+                                        <LedgerExtratoDayBalanceLine
+                                            data={data}
+                                            year={year}
+                                            monthIndex={mi}
+                                            day={it.day}
+                                            currency={currency}
+                                            withRule={index > 0}
+                                        />
+                                    ) : null}
+                                    <LedgerExtratoRow
+                                        item={it}
+                                        currency={currency}
+                                        day={it.day}
+                                        variant="ledger"
+                                        paySlot={it.cashOutPaySlot ?? 'none'}
+                                        confirmBusyKey={confirmBusy}
+                                        onOpenMovement={
+                                            ledgerItemIsEditable(it)
+                                                ? () => onOpenLedgerItem(it)
+                                                : undefined
+                                        }
+                                        onConfirmCashOut={
+                                            it.cashOutPaySlot === 'todo' && it.cashOutConfirm
+                                                ? () =>
+                                                      void onConfirmCashOut(
+                                                          it.cashOutConfirm!.expenseId,
+                                                          it.cashOutConfirm!.periodKey
+                                                      )
+                                                : undefined
+                                        }
+                                    />
+                                </Fragment>
+                            );
+                        })}
                     </ul>
                 )}
             </div>
+            <GainFormModal
+                open={gainModalOpen}
+                editing={editingGain}
+                accounts={accounts}
+                allGains={gains}
+                period={ledgerPeriod}
+                civilYear={ledgerCivilYear}
+                onClose={() => {
+                    setGainModalOpen(false);
+                    setEditingGain(null);
+                }}
+                onSaved={() => {
+                    void refresh();
+                }}
+            />
+            <ExpenseDetailModal
+                open={detailExpense != null}
+                expense={detailExpense}
+                currency={currency}
+                accountById={accountById}
+                expenseAccounts={accounts}
+                allExpenses={expenses}
+                acceptedSplits={acceptedOutgoingSplits(splitBundle)}
+                userProfile={userProfile}
+                listPeriod={listPeriod}
+                expenseDisplayDate={expenseRowDisplayDate}
+                accountLabel={(id) => accountName(accounts, id)}
+                statusLabel={expenseStatusLabel}
+                sortKey="due"
+                sortDir="asc"
+                onSort={() => {}}
+                onEdit={(m) => {
+                    if (isCofrinhoApplicationExtratoRow(m)) return;
+                    setEditingExpense(resolveExpenseBaseRow(m));
+                    setExpenseModalOpen(true);
+                }}
+                onClose={() => setDetailExpense(null)}
+            />
+            <ExpenseFormModal
+                open={expenseModalOpen}
+                editing={editingExpense}
+                accounts={accounts}
+                allExpenses={expenses}
+                ownerUserId={userProfile?.id}
+                onClose={() => {
+                    setExpenseModalOpen(false);
+                    setEditingExpense(null);
+                }}
+                onSaved={() => {
+                    void refresh();
+                }}
+            />
         </section>
     );
 }

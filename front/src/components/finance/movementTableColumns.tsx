@@ -5,7 +5,7 @@ import type { Account, ExpenseSplitRequest, Movement, UserProfile } from '../../
 import type { InstallmentListPeriod } from '../../frentes/dinheiro/domain/expenseInstallmentLabel';
 import { expenseRowAppearsPaid } from '../../lib/expenseRowCashOut';
 import { formatBRL } from '../../lib/format';
-import { formatMovementDate } from '../../lib/movementList';
+import { formatCivilDate, formatMovementDate } from '../../lib/movementList';
 import type { DataTableColumn } from '../ui/DataTable';
 import { DataTableActionsInner } from '../ui/DataTable';
 import { MovementStatusBadge } from '../ui/MovementStatusBadge';
@@ -50,6 +50,7 @@ type ExpensesOpts = BaseOpts & {
     onSplit?: (m: Movement) => void;
     onEdit?: (m: Movement) => void;
     onDelete?: (m: Movement) => void;
+    onView?: (m: Movement) => void;
     extraActions?: (m: Movement) => ReactNode;
 };
 
@@ -68,8 +69,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
             render: (m) => {
                 if (opts.kind === 'expense' && opts.expenseDisplayDate) {
                     const d = opts.expenseDisplayDate(m);
-                    if (Number.isNaN(d.getTime())) return '—';
-                    return formatMovementDate({ ...m, date: d.toISOString() });
+                    return formatCivilDate(d);
                 }
                 return formatMovementDate(m);
             }
@@ -116,6 +116,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                         userProfile={opts.userProfile}
                         listPeriod={opts.listPeriod}
                         currency={currency}
+                        onOpenDetail={opts.onView}
                     />
                 );
             }
@@ -149,7 +150,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                 const splits = opts.acceptedSplits ?? [];
                 const allEx = opts.allExpenses ?? null;
                 const display = getExpenseListRowDisplayAmount(m, acc, splits, allEx);
-                const inst = m as ExerciseInstallmentTableRow;
+                const inst = m as ExpenseInstallmentTableRow;
                 const nParc = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
                 const perGross = getExpensePerInstallmentDisplayAmount(m, acc);
                 const gross =

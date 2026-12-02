@@ -1,36 +1,75 @@
 import type { Account, Movement } from '../../../lib/types/finance';
 import type { DayDetailItem } from '../types/cashHeatmap';
-import { buildDayDetailItemsTyped } from './cashHeatmap';
+import { buildDayDetailItemsTyped, type BuildDayDetailOptions } from './cashHeatmap';
+import { resolveCashBalanceMonthAsOfDay } from './cashBalanceMonthHistory';
+import { compareExtratoLedgerItems } from './ledgerItemSort';
+import { walletMonthReceivesCarryFromPreviousMonth } from './walletMonthFlowSaldo';
+
+/** Dias exibidos no extrato (visão mês): até hoje no mês corrente; mês passado inteiro; mês futuro vazio. */
+export function ledgerMonthDayNumbers(year: number, monthIndex: number, now = new Date()): number[] {
+    if (year > now.getFullYear() || (year === now.getFullYear() && monthIndex > now.getMonth())) {
+        return [];
+    }
+    const through = resolveCashBalanceMonthAsOfDay(year, monthIndex, now);
+    return Array.from({ length: through }, (_, i) => i + 1);
+}
 
 export type LedgerItem = DayDetailItem & { day: number; monthIndex?: number };
+
+/** Uma linha no extrato para o saldo herdado (entrada se positivo, saída se negativo). */
+export function buildMonthCarryLedgerItem(
+    carryAmount: number,
+    year: number,
+    monthIndex: number
+): LedgerItem | null {
+    if (!Number.isFinite(carryAmount) || carryAmount === 0) return null;
+    if (!walletMonthReceivesCarryFromPreviousMonth(year, monthIndex)) return null;
+    const positive = carryAmount > 0;
+    return {
+        id: `carry-${year}-${monthIndex}`,
+        kind: positive ? 'gain' : 'expense',
+        title: positive ? 'Saldo do mês anterior' : 'Saldo negativo herdado',
+        amount: Math.abs(carryAmount),
+        bank: '',
+        tag: 'Herdado · caixa',
+        status: 'Confirmado',
+        pending: false,
+        ledgerCarryMonth: true,
+        day: 0,
+        monthIndex
+    };
+}
 
 export function buildYearLedgerItems(
     expenses: Movement[],
     gains: Movement[],
     accounts: Account[],
     year: number,
-    filterMonthIndex?: number | null
+    filterMonthIndex?: number | null,
+    dayDetailOptions?: BuildDayDetailOptions
 ): LedgerItem[] {
     const months =
         filterMonthIndex != null && filterMonthIndex >= 0 && filterMonthIndex <= 11
             ? [filterMonthIndex]
             : Array.from({ length: 12 }, (_, i) => i);
     const out: LedgerItem[] = [];
+    const now = new Date();
     for (const monthIndex of months) {
-        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-        for (let day = 1; day <= daysInMonth; day++) {
-            for (const it of buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day)) {
+        for (const day of ledgerMonthDayNumbers(year, monthIndex, now)) {
+            for (const it of buildDayDetailItemsTyped(
+                expenses,
+                gains,
+                accounts,
+                year,
+                monthIndex,
+                day,
+                dayDetailOptions
+            )) {
                 out.push({ ...it, id: `${monthIndex}:${day}:${it.id}`, day, monthIndex });
             }
         }
     }
-    out.sort((a, b) => {
-        const am = a.monthIndex ?? 0;
-        const bm = b.monthIndex ?? 0;
-        if (am !== bm) return bm - am;
-        if (a.day !== b.day) return b.day - a.day;
-        return b.amount - a.amount;
-    });
+    out.sort(compareExtratoLedgerItems);
     return out;
 }
 
@@ -40,20 +79,25 @@ export function buildMonthLedgerItems(
     accounts: Account[],
     year: number,
     monthIndex: number,
-    filterDay?: number | null
+    filterDay?: number | null,
+    dayDetailOptions?: BuildDayDetailOptions
 ): LedgerItem[] {
-    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-    const days = filterDay != null ? [filterDay] : Array.from({ length: daysInMonth }, (_, i) => i + 1);
+    const days =
+        filterDay != null ? [filterDay] : ledgerMonthDayNumbers(year, monthIndex, new Date());
     const out: LedgerItem[] = [];
     for (const day of days) {
-        for (const it of buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day)) {
+        for (const it of buildDayDetailItemsTyped(
+            expenses,
+            gains,
+            accounts,
+            year,
+            monthIndex,
+            day,
+            dayDetailOptions
+        )) {
             out.push({ ...it, id: `${day}:${it.id}`, day });
         }
     }
-    if (filterDay != null) {
-        out.sort((a, b) => b.amount - a.amount);
-    } else {
-        out.sort((a, b) => b.day - a.day || b.amount - a.amount);
-    }
+    out.sort(compareExtratoLedgerItems);
     return out;
 }

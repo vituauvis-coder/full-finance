@@ -15,7 +15,10 @@ import {
     walletPrimaryCashFocusAccount
 } from '../../dinheiro/domain/walletCashBalance';
 import { computeDashboardCashBalanceAsOf } from './dashboardCashBalance';
-import { walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
+import {
+    computeWalletMonthFlowSaldoEmConta,
+    walletMonthFlowCarryBeforeCivilMonth
+} from './walletMonthFlowSaldo';
 import { sumInPeriod } from './periodTotals';
 import { computeMomVariation, type MomVariationState } from './momVariation';
 import { gainsWithSyntheticExpectedSplits } from './syntheticSplitGains';
@@ -188,6 +191,23 @@ export async function computeDashboardMetrics(params: {
             if (row && typeof row.balance === 'number' && Number.isFinite(row.balance)) {
                 balanceNum = row.balance;
             }
+        }
+    } else if (params.financeData && /^month-\d+$/.test(params.period || '')) {
+        const monthIndex = monthIndexFromPeriod(params.period);
+        if (monthIndex >= 0) {
+            const carry = walletMonthFlowCarryBeforeCivilMonth(
+                params.financeData,
+                params.civilYear,
+                monthIndex,
+                params.facets
+            );
+            const monthSaldo = computeWalletMonthFlowSaldoEmConta(
+                params.financeData,
+                params.civilYear,
+                monthIndex,
+                params.facets
+            );
+            balanceNum = carry + monthSaldo;
         }
     } else if (flowCurrent && useSaidasExpenseTotal) {
         const monthSaldo = monthFlowSaldoEmConta(incomeReady ? incomeNum : 0, flowCurrent);

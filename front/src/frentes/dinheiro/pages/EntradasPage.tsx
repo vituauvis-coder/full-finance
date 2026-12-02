@@ -414,6 +414,7 @@ export function EntradasPage() {
                 open={modalOpen}
                 editing={editing}
                 accounts={data.userAccounts}
+                allGains={data.gains}
                 period={period}
                 civilYear={year}
                 onClose={() => setModalOpen(false)}

@@ -1200,6 +1200,10 @@
     padding-right: 0.35rem;
 }
 
+.expenses-installment-cell--clickable {
+    cursor: pointer;
+}
+
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-stack,
 .expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-stack {
     --exp-inst-pill-w: 6.35rem;
@@ -1271,6 +1275,17 @@
     text-align: center;
 }
 
+.expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) th.data-table__th--actions,
+.expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) th.data-table__th--actions,
+.expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) td.transaction-actions,
+.expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) td.transaction-actions {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--dash-surface-bg);
+    box-shadow: -6px 0 10px -8px color-mix(in srgb, var(--dash-text-primary) 22%, transparent);
+}
+
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) td.transaction-actions .transaction-actions__inner,
 .expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) td.transaction-actions .transaction-actions__inner {
     display: inline-flex;
@@ -1279,6 +1294,7 @@
     justify-content: center;
     gap: 0.2rem;
     flex-wrap: nowrap;
+    min-width: 5.5rem;
 }
 
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .table-action-btn,
@@ -1298,6 +1314,26 @@
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--dash-text-tertiary);
+}
+
+.expense-invoice-detail__split-hint {
+    margin: 0 0 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, #f59e0b 38%, var(--dash-border));
+    background: color-mix(in srgb, #f59e0b 9%, var(--dash-surface-bg));
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--dash-text-secondary);
+}
+
+#expense-split-modal .expense-split-modal__hint {
+    margin-top: 0;
+}
+
+#expense-split-modal .expense-split-modal__hint--warn {
+    border-color: color-mix(in srgb, #f59e0b 38%, var(--dash-border));
+    background: color-mix(in srgb, #f59e0b 9%, var(--dash-surface-bg));
 }
 
 .expense-lines-detail-modal :is(.expense-lines-detail, .expense-invoice-detail) .table-container.data-table-host,

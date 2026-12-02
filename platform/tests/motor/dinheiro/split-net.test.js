@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
     applySplitNetToContribution,
     expenseIdForSplitLookup,
+    fullSplitActsLikeMonthlyShare,
     getNetExpenseTotalAmount,
     installmentSplitPeriodKeyMatches,
     normalizeSplitScope,
@@ -49,6 +50,24 @@ test('splits com sourceExpenseId de linha de parcela contam na compra', () => {
     assert.equal(
         applySplitNetToContribution(expense, '2026-12-07', 400, splits, null),
         100
+    );
+});
+
+test('empréstimo: FULL com metade da parcela vira desconto mensal na exibição', () => {
+    const expense = { id: 'loan', amount: 14100, installmentCount: 12 };
+    const splits = [
+        {
+            status: 'ACCEPTED',
+            splitScope: 'FULL_EXPENSE',
+            sourceExpenseId: 'loan',
+            amount: 587.5
+        }
+    ];
+    assert.equal(fullSplitActsLikeMonthlyShare(expense, 587.5), true);
+    assert.equal(applySplitNetToContribution(expense, '2026-01-01', 1175, splits, null), 587.5);
+    assert.equal(
+        applySplitNetToContribution(expense, '2026-06-01', 1175, splits, null),
+        587.5
     );
 });
 

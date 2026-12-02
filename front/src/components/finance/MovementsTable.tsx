@@ -101,6 +101,7 @@ export function MovementsTable({
                   onSplit,
                   onEdit,
                   onDelete,
+                  onView: onRowClick,
                   extraActions: renderRowActions
               }
     );

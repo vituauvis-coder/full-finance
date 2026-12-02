@@ -7,7 +7,7 @@ import { monthIndexFromPeriod } from '../../../lib/period';
 import type { Account, ExpenseSplitRequest, Movement } from '../../../lib/types/finance';
 import {
     expenseIsMarkedCofrinho,
-    expenseIsMarkedEssential,
+    expenseCountsAsFixedEssential,
     isExpenseFaturaLine
 } from '../../dinheiro/domain/expenseLedgerBuckets';
 import { expenseListPaymentStatus } from '../../dinheiro/domain/expensePeriodListTotal';
@@ -34,7 +34,7 @@ type ExpenseBreakdownKind = 'fixa' | 'fatura' | 'extra' | 'cofrinho';
 function rowBreakdownKind(m: Movement, accountById: Map<string, Account>): ExpenseBreakdownKind {
     if (expenseIsMarkedCofrinho(m)) return 'cofrinho';
     if (isExpenseFaturaLine(m, accountById)) return 'fatura';
-    if (expenseIsMarkedEssential(m)) return 'fixa';
+    if (expenseCountsAsFixedEssential(m, accountById)) return 'fixa';
     return 'extra';
 }
 

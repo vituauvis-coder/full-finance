@@ -104,6 +104,10 @@ import { useConfirm } from '../../../components/ui/confirm';
 import { isCreditCardType } from '../../../lib/accounts';
 import { getExpenseListRowDisplayAmount } from '@motor/dinheiro/expense-list-display-amount.js';
 import { expenseIdForSplitLookup } from '@motor/dinheiro/split-net.js';
+import {
+    expenseSplitOpenContextFromRow,
+    type ExpenseSplitOpenContext
+} from '../domain/expenseSplitUi';
 
 function resolveExpenseForSplit(row: Movement, userExpenses: Movement[] | undefined): Movement {
     const baseId = expenseIdForSplitLookup(row);
@@ -125,6 +129,7 @@ export function SaidasPage() {
     const [splitSeed, setSplitSeed] = useState<ExpenseSplitSeed | null>(null);
     const [splitModalOpen, setSplitModalOpen] = useState(false);
     const [splitExpense, setSplitExpense] = useState<Movement | null>(null);
+    const [splitOpenContext, setSplitOpenContext] = useState<ExpenseSplitOpenContext | null>(null);
     const [selected, setSelected] = useState<Set<string>>(() => new Set());
     const [batchModalOpen, setBatchModalOpen] = useState(false);
     const [outgoingSplitsOpen, setOutgoingSplitsOpen] = useState(false);
@@ -483,11 +488,63 @@ export function SaidasPage() {
     const onToggleStatus = useCallback(
         async (m: Movement) => {
             if (statusBusy.has(m.id)) return;
-            const acc = accountById.get(String(m.accountId));
-            const appearsPaid = expenseRowAppearsPaid(m, acc, userProfile, listPeriod);
+            const acc = resolveExpenseMovementAccount(m, data?.userAccounts);
+            const instPaid = isExpenseInstallmentTableRow(m)
+                ? !!(m as ExpenseInstallmentTableRow).__instParcelPaid
+                : null;
+            const appearsPaid =
+                instPaid != null
+                    ? instPaid
+                    : expenseRowAppearsPaid(m, acc, userProfile, listPeriod);
 
             setStatusBusy((prev) => new Set(prev).add(m.id));
             try {
+                if (
+                    isExpenseInstallmentTableRow(m) &&
+                    m.id.includes('::inst-')
+                ) {
+                    const inst = m as ExpenseInstallmentTableRow;
+                    const baseId = m.id.split('::inst-')[0]!;
+                    const base = data?.userExpenses.find((e) => e.id === baseId) ?? m;
+                    const baseAcc = resolveExpenseMovementAccount(base, data?.userAccounts);
+                    const due = inst.__instDueDate;
+                    const periodKey = inst.__instPeriodKey;
+                    if (
+                        !appearsPaid &&
+                        due &&
+                        periodKey &&
+                        expenseRowCanConfirmCashOut(base, baseAcc, userProfile, {
+                            startDate: due,
+                            endDate: due
+                        })
+                    ) {
+                        const label = due.toLocaleDateString('pt-BR');
+                        const ok = await confirm({
+                            title: 'Confirmar débito no saldo?',
+                            message: `Marcar a parcela de ${label} como paga.`,
+                            confirmLabel: 'Confirmar',
+                            tone: 'default'
+                        });
+                        if (!ok) return;
+                        await confirmExpenseCashOut(baseId, periodKey);
+                        playPingSound();
+                        await refresh();
+                        return;
+                    }
+                    const nInst = Math.max(
+                        1,
+                        parseInt(String(base.installmentCount ?? '1'), 10) || 1
+                    );
+                    if (baseAcc && isCreditCardType(baseAcc.type) && nInst >= 2) {
+                        return;
+                    }
+                    const nextIsPaid = !appearsPaid;
+                    await patchExpensesBatch([baseId], { isPaid: nextIsPaid });
+                    if (nextIsPaid) playPingSound();
+                    await refresh();
+                    return;
+                }
+
                 if (!appearsPaid && expenseRowCanConfirmCashOut(m, acc, userProfile, listPeriod)) {
                     const key = expenseCashOutPeriodKey(m, acc, userProfile, listPeriod);
                     const due = expenseDueInListPeriod(m, acc, userProfile, listPeriod);
@@ -526,7 +583,7 @@ export function SaidasPage() {
                 });
             }
         },
-        [accountById, confirm, userProfile, listPeriod, refresh, statusBusy]
+        [accountById, confirm, data?.userAccounts, data?.userExpenses, userProfile, listPeriod, refresh, statusBusy]
     );
 
     const openAddModal = useCallback(() => {
@@ -549,6 +606,16 @@ export function SaidasPage() {
             setDetailExpense(resolveExpenseBaseRow(m));
         },
         [resolveExpenseBaseRow]
+    );
+
+    const openExpenseSplit = useCallback(
+        (m: Movement) => {
+            if (!data?.userExpenses) return;
+            setSplitOpenContext(expenseSplitOpenContextFromRow(m));
+            setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
+            setSplitModalOpen(true);
+        },
+        [data?.userExpenses]
     );
 
     const expenseStatusLabel = useCallback(
@@ -781,10 +848,7 @@ export function SaidasPage() {
                             return next;
                         })
                     }
-                    onSplit={(m) => {
-                        setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
-                        setSplitModalOpen(true);
-                    }}
+                    onSplit={openExpenseSplit}
                     onEdit={(m) => {
                         if (isCofrinhoApplicationExtratoRow(m)) return;
                         setSplitSeed(null);
@@ -853,10 +917,7 @@ export function SaidasPage() {
                                 return next;
                             })
                         }
-                        onSplit={(m) => {
-                            setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
-                            setSplitModalOpen(true);
-                        }}
+                        onSplit={openExpenseSplit}
                         onEdit={(m) => {
                             if (isCofrinhoApplicationExtratoRow(m)) return;
                             setSplitSeed(null);
@@ -899,10 +960,7 @@ export function SaidasPage() {
                 onSort={toggleSort}
                 onToggleStatus={(m) => void onToggleStatus(m)}
                 statusToggleBusy={statusToggleBusy}
-                onSplit={(m) => {
-                    setSplitExpense(resolveExpenseForSplit(m, data.userExpenses));
-                    setSplitModalOpen(true);
-                }}
+                onSplit={openExpenseSplit}
                 onEdit={(m) => {
                     if (isCofrinhoApplicationExtratoRow(m)) return;
                     setSplitSeed(null);
@@ -919,6 +977,7 @@ export function SaidasPage() {
                 open={modalOpen}
                 editing={editing}
                 accounts={data.userAccounts}
+                allExpenses={data.userExpenses}
                 ownerUserId={data.userProfile?.id}
                 splitSeed={splitSeed}
                 onClose={() => {
@@ -935,9 +994,13 @@ export function SaidasPage() {
                 ownerUserId={data.userProfile?.id}
                 outgoing={data.expenseSplitRequests?.outgoing ?? []}
                 currency={currency}
+                preferredScope={splitOpenContext?.scope}
+                preferredInstallmentIndex={splitOpenContext?.installmentIndex}
+                preferredPeriodKey={splitOpenContext?.periodKey}
                 onClose={() => {
                     setSplitModalOpen(false);
                     setSplitExpense(null);
+                    setSplitOpenContext(null);
                 }}
                 onSaved={refresh}
             />

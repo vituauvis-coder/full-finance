@@ -45,6 +45,19 @@ export function startOfDay(d) {
  * `recurringMonthly` (um lançamento) ou série «um por mês até dezembro» (`recurrenceGroupId`).
  * Empréstimos parcelados (≥2) seguem a regra de empréstimo, não esta.
  */
+/**
+ * Assinatura / série mensal no cartão (não o chip Fixa sozinho em compra avulsa).
+ * Compra avulsa — inclusive Grok, iPhone 1x — entra na fatura pelo vencimento.
+ */
+export function isCardFaturaLinkedSubscription(expense) {
+    if (!expense) return false;
+    const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    if (n >= 2) return false;
+    if (expense.recurringMonthly === true) return true;
+    const gid = expense.recurrenceGroupId ?? expense.recurrence_group_id;
+    return gid != null && String(gid).trim() !== '';
+}
+
 export function isMonthlyFixedCashAccountExpense(expense, account) {
     if (!expense || !account || isCreditCardType(account.type)) return false;
     const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
@@ -247,9 +260,10 @@ export function isInstallmentDuePaidForCashOut(expense, account, dueDate, userPr
         if (n >= 2) {
             return isPeriodConfirmedForDebit(confirmed, dueDate);
         }
+        const subscription = isCardFaturaLinkedSubscription(expense);
         const manual = shouldDeferCreditCardCashOut(prefs);
         const explicit = confirmed.size > 0;
-        if (manual || explicit) return isPeriodConfirmedForDebit(confirmed, dueDate);
+        if (subscription || manual || explicit) return isPeriodConfirmedForDebit(confirmed, dueDate);
         return startOfDay(dueDate).getTime() <= startOfDay(now).getTime();
     }
     if (isLoanExpense(expense) && (!account || !isCreditCardType(account.type))) {
@@ -283,7 +297,13 @@ export function canConfirmInstallmentPeriodForCashOut(expense, account, dueDate,
     const confirmed = parseCashOutConfirmedPeriods(expense);
     const nCard = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
     if (account && isCreditCardType(account.type)) {
-        if (shouldDeferCreditCardCashOut(prefs) || confirmed.size > 0) return true;
+        if (
+            shouldDeferCreditCardCashOut(prefs) ||
+            confirmed.size > 0 ||
+            isCardFaturaLinkedSubscription(expense)
+        ) {
+            return true;
+        }
         if (nCard >= 2 && dueOk) return true;
         return false;
     }

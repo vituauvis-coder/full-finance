@@ -35,16 +35,17 @@ export function expenseDueInListPeriod(
     if (!listPeriod) return null;
     const st = getInstallmentState(expense, account, now, userProfile);
     const nInst = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
-    const creditParcelado = !!(account && isCreditCardType(account.type) && nInst >= 2);
+    const creditCard = !!(account && isCreditCardType(account.type));
+    const creditParcelado = !!(creditCard && nInst >= 2);
 
-    if (st.applies && st.total >= 2 && Array.isArray(st.dueDates) && st.dueDates.length) {
+    if (st.applies && Array.isArray(st.dueDates) && st.dueDates.length) {
         const t0 = startOfDay(listPeriod.startDate).getTime();
         const t1 = listPeriod.endDate.getTime();
         for (const d of st.dueDates as Date[]) {
             const u = startOfDay(d).getTime();
             if (u >= t0 && u <= t1) return d;
         }
-        return null;
+        if (creditCard || st.total >= 2) return null;
     }
 
     if (creditParcelado) return null;
@@ -70,12 +71,18 @@ export function expenseRowAppearsPaid(
     now: Date = new Date()
 ) {
     const nInst = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
-    const creditParcelado = !!(account && isCreditCardType(account.type) && nInst >= 2);
+    const creditCard = !!(account && isCreditCardType(account.type));
+    const creditParcelado = !!(creditCard && nInst >= 2);
     const st = getInstallmentState(m, account, now, userProfile);
+
+    if (listPeriod && creditCard && st.applies && st.dueDates?.length) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (!due) return false;
+        return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+    }
 
     if (listPeriod && ((st.applies && st.total >= 2) || creditParcelado)) {
         if (!st.applies || st.total < 2) {
-            // Cartão parcelado sem cronograma resolvido → não assumir pago.
             return false;
         }
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
@@ -83,7 +90,50 @@ export function expenseRowAppearsPaid(
         return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
     }
 
+    if (creditCard && st.applies && st.dueDates?.length) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod ?? null, now);
+        if (due) {
+            return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+        }
+        return false;
+    }
+
     if (m.isPaid !== false) return true;
+    const d = movementDate(m);
+    if (Number.isNaN(d.getTime())) return false;
+    return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), d);
+}
+
+/**
+ * Saída já debitada no caixa (extrato / «Saldo em conta»).
+ * Não assume pago quando `isPaid` está indefinido — só `isPaid === true`, parcela confirmada ou período no ledger.
+ */
+export function expenseSettledInCashAccount(
+    m: Movement,
+    account?: Account,
+    userProfile?: UserProfile | null,
+    listPeriod?: ExpenseListPeriod | null,
+    now: Date = new Date()
+): boolean {
+    const nInst = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
+    const creditCard = !!(account && isCreditCardType(account.type));
+    const creditParcelado = !!(creditCard && nInst >= 2);
+    const st = getInstallmentState(m, account, now, userProfile);
+
+    if (listPeriod && creditCard && st.applies && st.dueDates?.length) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (!due) return false;
+        return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+    }
+
+    if (listPeriod && ((st.applies && st.total >= 2) || creditParcelado)) {
+        if (!st.applies || st.total < 2) return false;
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (!due) return false;
+        return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+    }
+
+    if (m.isPaid === true) return true;
     const d = movementDate(m);
     if (Number.isNaN(d.getTime())) return false;
     return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), d);
@@ -103,7 +153,7 @@ export function expenseRowCanConfirmCashOut(
     if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now)) return false;
 
     const st = getInstallmentState(m, account, now, userProfile);
-    if (st.applies && st.total >= 2 && listPeriod) {
+    if (listPeriod && st.applies && st.dueDates?.length) {
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
         if (!due) return false;
         return !!canConfirmInstallmentPeriodForCashOut(m, account, due, userProfile, now);

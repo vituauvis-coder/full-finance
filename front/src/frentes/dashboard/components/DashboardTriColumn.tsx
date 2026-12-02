@@ -53,9 +53,6 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 civilYear={civilYear}
                 currency={currency}
                 metrics={metrics}
-                heatmapYear={year}
-                heatmapMonthIndex={monthIndex}
-                selectedDay={selectedDay}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 <CashHeatmapCalendar
@@ -69,6 +66,7 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 />
             </section>
             <DashboardMonthLedger
+                data={data}
                 year={year}
                 monthIndex={monthIndex}
                 selectedDay={selectedDay}
@@ -80,6 +78,8 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 currency={currency}
                 userProfile={data.userProfile}
                 splitBundle={data.expenseSplitRequests}
+                period={period}
+                civilYear={civilYear}
             />
         </div>
     );

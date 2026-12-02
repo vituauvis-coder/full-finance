@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Account, Movement, UserProfile } from '../../lib/types/finance';
 import {
     getExpenseInstallmentLabelParts,
@@ -17,6 +17,7 @@ type Props = {
     listPeriod?: InstallmentListPeriod | null;
     currency?: string;
     now?: Date;
+    onOpenDetail?: (m: Movement) => void;
 };
 
 /**
@@ -29,7 +30,8 @@ export function ExpenseInstallmentCell({
     userProfile = null,
     listPeriod = null,
     currency = 'BRL',
-    now
+    now,
+    onOpenDetail
 }: Props) {
     const nowDate = useMemo(() => now ?? new Date(), [now]);
     const popRef = useRef<HTMLSpanElement>(null);
@@ -123,12 +125,32 @@ export function ExpenseInstallmentCell({
     const tone =
         view.tone === 'settled' ? 'expenses-installment-cell--settled' : 'expenses-installment-cell--open';
 
+    const openDetail = onOpenDetail
+        ? (e: MouseEvent) => {
+              e.stopPropagation();
+              onOpenDetail(expense);
+          }
+        : undefined;
+
     return (
         <span
             ref={popRef}
-            className={`installment-ring-popover expenses-installment-stack ${tone}`}
+            className={`installment-ring-popover expenses-installment-stack ${tone}${onOpenDetail ? ' expenses-installment-cell--clickable' : ''}`}
             tabIndex={0}
             aria-label={view.title}
+            role={onOpenDetail ? 'button' : undefined}
+            onClick={openDetail}
+            onKeyDown={
+                onOpenDetail
+                    ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              onOpenDetail(expense);
+                          }
+                      }
+                    : undefined
+            }
         >
             <span className="expenses-installment-cell__label">{view.label}</span>
             {panelHtml ? <span dangerouslySetInnerHTML={{ __html: panelHtml }} /> : null}

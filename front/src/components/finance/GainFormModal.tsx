@@ -8,11 +8,11 @@ import {
 } from './categories';
 import { sortedBankAccounts } from '../../lib/accounts';
 import { ambiguousAccountNameKeys, accountSelectDisplayName } from '../../lib/accountSelectOptions';
+import { MaterialIcon } from '../icons/MaterialIcon';
 import { DialogForm, DialogFrame } from '../ui/dialog';
 import {
     FormActions,
     FormAlert,
-    FormCheckbox,
     FormDatePicker,
     FormField,
     FormGrid,
@@ -26,11 +26,14 @@ import {
     type GainFormPayload
 } from '../../frentes/dinheiro/api/movements';
 import { defaultCivilYear, defaultMovementFormDate, defaultPeriod } from '../../lib/period';
+import { gainAllowsRecurrenceEditScope, gainHasRecurrenceGroup } from '@motor/dinheiro/gain-recurrence-siblings.js';
+import { MovementRecurrenceEditScope, type RecurrenceEditScope } from './MovementRecurrenceEditScope';
 
 type Props = {
     open: boolean;
     editing: Movement | null;
     accounts: Account[];
+    allGains?: Movement[];
     onClose: () => void | Promise<void>;
     onSaved: () => void | Promise<void>;
     period?: string;
@@ -41,6 +44,7 @@ export function GainFormModal({
     open,
     editing,
     accounts,
+    allGains = [],
     onClose,
     onSaved,
     period = defaultPeriod(),
@@ -55,12 +59,20 @@ export function GainFormModal({
     const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
     const [isPaid, setIsPaid] = useState(true);
     const [recurring, setRecurring] = useState(false);
+    const [recurrenceEditScope, setRecurrenceEditScope] = useState<RecurrenceEditScope>('one');
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+
+    const showRecurrenceEditScope = useMemo(
+        () => gainAllowsRecurrenceEditScope(editing, allGains),
+        [editing, allGains]
+    );
+    const formalRecurrenceSeries = gainHasRecurrenceGroup(editing);
 
     useEffect(() => {
         if (!open) return;
         setError(null);
+        setRecurrenceEditScope('one');
         if (editing) {
             setDescription(editing.description ?? '');
             setAmount(String(editing.amount ?? ''));
@@ -99,7 +111,8 @@ export function GainFormModal({
             subcategory: subcategory || null,
             date,
             isPaid,
-            isRecurring: !editing && recurring
+            isRecurring: !editing && recurring,
+            ...(editing && showRecurrenceEditScope ? { recurrenceEditScope } : {})
         };
         if (!payload.description || !payload.category || !payload.accountId) {
             setError('Preencha descrição, categoria e conta.');
@@ -130,9 +143,10 @@ export function GainFormModal({
             title={editing ? 'Editar entrada' : 'Nova entrada'}
             onClose={onClose}
             size="md"
+            panelClassName="expense-form-modal__panel"
         >
             <CategoriesCatalogScope kind="gain" onRefresh={refreshCategories}>
-            <DialogForm onSubmit={(e) => void onSubmit(e)}>
+            <DialogForm className="ui-form expense-form-modal" onSubmit={(e) => void onSubmit(e)}>
                 <FormAlert message={error} />
                 <FormGrid columns={2}>
                     <CategoryCatalogSelect
@@ -189,22 +203,49 @@ export function GainFormModal({
                 <FormField id="gain-date" label="Data">
                     <FormDatePicker id="gain-date" value={date} onChange={setDate} required placeholder="Data da entrada" />
                 </FormField>
-                <div className="ui-form-checkboxes">
-                    {!editing ? (
-                        <FormCheckbox
-                            id="gain-recurring"
-                            label="Repetir até dezembro"
-                            checked={recurring}
-                            onChange={setRecurring}
-                        />
-                    ) : null}
-                    <FormCheckbox
-                        id="gain-is-received"
-                        label="Já recebi na conta"
-                        checked={isPaid}
-                        onChange={setIsPaid}
+                <FormField id="gain-flags" label="Opções">
+                    <div className="expense-form-modal__chips">
+                        <button
+                            type="button"
+                            className={`expense-form-modal__chip${isPaid ? ' is-on' : ''}`}
+                            aria-pressed={isPaid}
+                            onClick={() => setIsPaid((v) => !v)}
+                            title="Entrada já caiu na conta"
+                        >
+                            <MaterialIcon name="account_balance_wallet" variant="app" opticalSize={17} aria-hidden />
+                            Já recebi
+                        </button>
+                        {!editing ? (
+                            <button
+                                type="button"
+                                className={`expense-form-modal__chip${recurring ? ' is-on' : ''}`}
+                                aria-pressed={recurring}
+                                onClick={() => setRecurring((v) => !v)}
+                                title="Um lançamento por mês até dezembro"
+                            >
+                                <MaterialIcon name="event_repeat" variant="app" opticalSize={17} aria-hidden />
+                                Recorrente mensal
+                            </button>
+                        ) : showRecurrenceEditScope ? (
+                            <span
+                                className="expense-form-modal__chip is-on expense-form-modal__chip--static"
+                                title="Parte de uma série mensal"
+                            >
+                                <MaterialIcon name="event_repeat" variant="app" opticalSize={17} aria-hidden />
+                                Série mensal
+                            </span>
+                        ) : null}
+                    </div>
+                </FormField>
+
+                {editing && showRecurrenceEditScope ? (
+                    <MovementRecurrenceEditScope
+                        movementKind="gain"
+                        value={recurrenceEditScope}
+                        onChange={setRecurrenceEditScope}
                     />
-                </div>
+                ) : null}
+
                 <FormActions onCancel={onClose} busy={saving} />
             </DialogForm>
             </CategoriesCatalogScope>

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getInstallmentDueDates } from '../../../../motor/dinheiro/credit-installments.js';
+import { movementDateToJsDate } from '../../../../motor/dinheiro/movement-date.js';
 import {
+    expenseListDisplayLabelDate,
     expenseMatchesListPeriod,
     filterExpenseRowsForListPeriod,
     resolveCreditBillingDays
@@ -65,6 +68,65 @@ test('regressão Saídas: dateFrom/dateTo sincronizados do drawer ainda usam ven
     assert.equal(matched.length, 1);
     assert.equal(matched[0].id, 'e1');
 });
+test('cartão: série mensal (recurrenceGroupId) aparece no mês da cobrança', () => {
+    const card = { id: 'c1', type: 'cartao_credito', closeDay: 1, dueDay: 5 };
+    const cloud = {
+        id: 'e-cloud',
+        amount: 19.9,
+        installmentCount: 1,
+        recurrenceGroupId: 'serie-cloud',
+        description: 'Cloud',
+        date: '2026-12-07T12:00:00',
+        accountId: 'c1'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(cloud, card, dezStart, dezEnd), true);
+    assert.equal(expenseMatchesListPeriod(cloud, card, janStart, janEnd), false);
+});
+
+test('coluna Data: compra avulsa no cartão mostra dia da compra (fatura lista pelo vencimento)', () => {
+    const card = { id: 'c1', type: 'cartao_credito', closeDay: 1, dueDay: 5 };
+    const grok = {
+        id: 'e-grok',
+        amount: 175,
+        installmentCount: 1,
+        isFixed: true,
+        description: 'Grok',
+        date: '2026-11-25T12:00:00',
+        accountId: 'c1'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const label = expenseListDisplayLabelDate(grok, card, dezStart, dezEnd);
+    assert.equal(label.getMonth(), 10);
+    assert.equal(label.getDate(), 25);
+    assert.equal(expenseMatchesListPeriod(grok, card, dezStart, dezEnd), true);
+});
+
+test('cartão: compra avulsa só com Fixa usa vencimento da fatura (não mês da compra)', () => {
+    const card = { id: 'c1', type: 'cartao_credito', closeDay: 1, dueDay: 5 };
+    const grok = {
+        id: 'e-grok',
+        amount: 175,
+        installmentCount: 1,
+        isFixed: true,
+        description: 'Grok',
+        date: '2026-11-25T12:00:00',
+        accountId: 'c1'
+    };
+    const novStart = new Date(2026, 10, 1);
+    const novEnd = new Date(2026, 10, 30, 23, 59, 59, 999);
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(grok, card, novStart, novEnd), false);
+    assert.equal(expenseMatchesListPeriod(grok, card, dezStart, dezEnd), true);
+});
+
 test('Saídas: referenceOnly (pré-âncora) ainda aparece no mês da competência — alinhado ao legacy', () => {
     const bank = { id: 'b1', type: 'conta_corrente' };
     const expense = {
@@ -79,6 +141,30 @@ test('Saídas: referenceOnly (pré-âncora) ainda aparece no mês da competênci
     const matched = filterExpenseRowsForListPeriod([expense], [bank], janStart, janEnd, {});
     assert.equal(matched.length, 1);
     assert.equal(matched[0].id, 'e-ref');
+});
+
+test('conta: recurringMonthly (aluguel) aparece em todo mês a partir da 1ª cobrança', () => {
+    const bank = { id: 'b1', type: 'conta_corrente' };
+    const rent = {
+        id: 'e-rent',
+        amount: 200,
+        installmentCount: 1,
+        recurringMonthly: true,
+        isFixed: true,
+        description: 'Bruna',
+        date: '2025-01-02T12:00:00',
+        accountId: 'b1'
+    };
+    const jan25 = new Date(2025, 0, 1);
+    const jan25End = new Date(2025, 0, 31, 23, 59, 59, 999);
+    const mar26 = new Date(2026, 2, 1);
+    const mar26End = new Date(2026, 2, 31, 23, 59, 59, 999);
+    const dec24 = new Date(2024, 11, 1);
+    const dec24End = new Date(2024, 11, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(rent, bank, jan25, jan25End), true);
+    assert.equal(expenseMatchesListPeriod(rent, bank, mar26, mar26End), true);
+    assert.equal(expenseMatchesListPeriod(rent, bank, dec24, dec24End), false);
 });
 
 test('Saídas: cartão referenceOnly (compra pré-âncora) entra no mês do vencimento da parcela', () => {

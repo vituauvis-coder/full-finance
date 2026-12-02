@@ -6,6 +6,7 @@ import { filterExpensesInPeriod } from '../../../lib/filterExpensesInPeriod';
 import type { ListFilter } from '../../../lib/movementList';
 import { isSingleMonthPeriod, listFilterForMomCompare, previousCivilMonth } from './movementPeriodMom';
 import { movementSkipsAccountCashOut } from './cofrinhoMovementLedger';
+import { expenseBelongsInFixedLedgerTab } from './expenseLedgerBuckets';
 
 export type ExpenseSummarySplitOpts = {
     splitRequests?: ExpenseSplitRequest[];
@@ -76,9 +77,9 @@ export function aggregateExpenseTotals(
         const amt = getExpenseSummaryContributionAmount(t, acc, splits, allEx, monthKey);
         total += amt;
         count += 1;
-        // Alinhado ao legacy: essencial e cartão são eixos independentes (cartão essencial
-        // entra nos dois cards). «Outras» = nem essencial nem cartão.
-        if (expenseIsMarkedFixed(t)) {
+        // Fixas (aba + card) e cartão são eixos independentes; parcelas de fatura só contam no cartão.
+        const inFixed = expenseBelongsInFixedLedgerTab(t, byId);
+        if (inFixed) {
             essential += amt;
             essentialCount += 1;
         }
@@ -86,7 +87,7 @@ export function aggregateExpenseTotals(
             creditCard += amt;
             creditCardCount += 1;
         }
-        if (!expenseIsMarkedFixed(t) && !(acc && isCreditCardType(acc.type))) {
+        if (!inFixed && !(acc && isCreditCardType(acc.type))) {
             other += amt;
             otherCount += 1;
         }

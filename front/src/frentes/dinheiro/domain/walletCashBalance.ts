@@ -86,7 +86,7 @@ function isPrimaryCashDisplayAccount(inst: Account, focus: Account | null): bool
 
 /**
  * Saldo exibido na carteira:
- * — conta principal: balanço − outras despesas no mês (não o extrato acumulado da conta);
+ * — conta principal: saldo do mês só com entradas/saídas confirmadas no caixa;
  * — demais contas: 0, salvo PIX/entrada na própria conta no mês.
  */
 export function walletDisplayCashBalance(

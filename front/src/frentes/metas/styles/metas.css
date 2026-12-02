@@ -1,0 +1,13 @@
+@import './metas-canvas.css';
+@import './metas-page-spacing.css';
+@import './metas-dashboard.css';
+@import './metas-ficha.css';
+@import './meta-form-modal.css';
+
+#metas-page.metas-page {
+    --metas-accent: #6b7fd7;
+    --metas-accent-muted: color-mix(in srgb, var(--metas-accent) 82%, var(--dash-text-primary, #111));
+    --metas-card-bg: var(--dash-layer-raised, #fff);
+    --metas-text: var(--dash-text-primary, #1d1d1f);
+    --metas-muted: var(--dash-text-secondary, #6e6e73);
+}

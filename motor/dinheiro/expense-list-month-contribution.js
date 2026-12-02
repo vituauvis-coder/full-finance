@@ -9,6 +9,7 @@ import { isCreditCardType } from './account-type.js';
 import { movementDateToJsDate } from './movement-date.js';
 import { applySplitNetToContribution } from './split-net.js';
 import { monthKeyFromDate } from './finance-preferences.js';
+import { recurringMonthlyOccurrenceInPeriod } from './expense-list-period.js';
 
 function endOfDay(d) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
@@ -86,6 +87,18 @@ export function expenseContributionPaidThroughListMonthKey(
             sum += per;
         }
         return applySplitNetToContribution(expense, monthKey, sum, splitRequests, forSplit);
+    }
+
+    if (expense?.recurringMonthly === true && (!account || !isCreditCardType(account.type)) && nInst < 2) {
+        const y = Number(monthKey.slice(0, 4));
+        const m = Number(monthKey.slice(5, 7)) - 1;
+        const moStart = new Date(y, m, 1, 0, 0, 0, 0);
+        const moEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
+        const occ = recurringMonthlyOccurrenceInPeriod(expense, moStart, moEnd);
+        if (!occ) return 0;
+        if (occ.getTime() > cutoffT) return 0;
+        if (!expenseCountsAsCashOut(expense, account)) return 0;
+        return applySplitNetToContribution(expense, monthKey, amt, splitRequests, forSplit);
     }
 
     if (account && shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile)) {

@@ -64,6 +64,7 @@ export function computeCashAccountRawBalance(
     (userGains || [])
         .filter((g) => g.accountId === account.id && onOrBeforeCutoff(g.date))
         .filter((g) => !isSplitReimbursementGain(g))
+        .filter((g) => g.isPaid !== false)
         .forEach((g) => {
             currentBalance += Number(g.amount) || 0;
         });

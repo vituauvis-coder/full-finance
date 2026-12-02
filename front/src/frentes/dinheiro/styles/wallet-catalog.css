@@ -278,6 +278,7 @@
 }
 
 #wallet-page.wallet-page--modern .wallet-embedded-ledger .dashboard-month-ledger__list {
+    contain: layout style;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -353,6 +354,7 @@
 }
 
 #wallet-page.wallet-page--modern .wallet-tri-column .dashboard-month-ledger__list {
+    contain: layout style;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -546,6 +548,44 @@
     letter-spacing: -0.03em;
     color: var(--dash-text-primary);
     line-height: 1.15;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__saldo-by-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.55rem;
+    margin-top: 0.45rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid color-mix(in srgb, var(--dash-border-subtle, var(--color-border)) 55%, transparent);
+    font-size: 0.68rem;
+    line-height: 1.35;
+    color: color-mix(in srgb, var(--dash-text-secondary) 88%, transparent);
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__saldo-by-account-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    max-width: 100%;
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__saldo-by-account-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--dash-chart-gain, var(--gains-accent)) 72%, var(--dash-text-secondary));
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__saldo-by-account-value--out {
+    color: color-mix(in srgb, var(--expenses-accent, var(--dash-v-coral)) 75%, var(--dash-text-secondary));
+}
+
+#wallet-page.wallet-page--modern .dashboard-wallet__saldo-by-account-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 7.5rem;
+    opacity: 0.9;
 }
 
 #wallet-page.wallet-page--modern .dashboard-wallet__kpis {

@@ -1,4 +1,8 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+    expenseEditHasFormalRecurrenceGroup,
+    expenseShowsRecurrenceEditScope
+} from '../../frentes/dinheiro/domain/expenseRecurrenceEdit';
 import type { Account, ExpenseSplitSeed, Movement } from '../../lib/types/finance';
 import { fetchTripsList } from '../../frentes/viagens/api/trips';
 import {
@@ -38,6 +42,11 @@ import {
     updateExpense,
     type ExpenseFormPayload
 } from '../../frentes/dinheiro/api/movements';
+import {
+    MovementRecurrenceEditScope,
+    type RecurrenceEditScope
+} from './MovementRecurrenceEditScope';
+import { expenseRecurrenceSeriesPeers } from '@motor/dinheiro/expense-recurrence-siblings.js';
 import { normalizeSplitScope } from '@motor/dinheiro/split-net.js';
 import {
     normalizePaidPeriodKeysToDues,
@@ -52,6 +61,8 @@ type Props = {
     open: boolean;
     editing: Movement | null;
     accounts: Account[];
+    /** Para detectar séries sem `recurrenceGroupId` (ex. divisões mensais antigas). */
+    allExpenses?: Movement[];
     /** Lista de pagamento = só contas do titular (casa compartilhada). */
     ownerUserId?: string | null;
     splitSeed?: ExpenseSplitSeed | null;
@@ -64,10 +75,49 @@ function paidKeysFromExpense(expense: Movement | null | undefined): string[] {
     return [...parseCashOutConfirmedPeriods(expense)];
 }
 
+function inferSeriesStartFromPeers(
+    editing: Movement | null,
+    allExpenses: Movement[],
+    fallbackDate: string
+): string {
+    const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
+    if (peers.length >= 1) return movementFromFormDate(peers[0]!);
+    return fallbackDate;
+}
+
+function inferInstallmentFieldCount(editing: Movement | null, allExpenses: Movement[]): number {
+    if (!editing) return 1;
+    if (editing.recurringMonthly === true) return 1;
+    const n = parseInt(String(editing.installmentCount ?? '1'), 10);
+    if (Number.isFinite(n) && n >= 2) return n;
+    const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
+    if (peers.length >= 2) return peers.length;
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+}
+
+/** Última cobrança = 1ª data + (N − 1) meses. */
+/** Conta: contrato parcelado guarda o total; o formulário mostra valor por mensalidade. */
+function expenseFormUsesPerMonthAmount(
+    installmentCount: number,
+    onCreditCard: boolean,
+    loanCategory: boolean
+): boolean {
+    return installmentCount >= 2 && !onCreditCard && !loanCategory;
+}
+
+function seriesEndDateFromInstallmentCount(firstDateIso: string, installmentCount: number): string | null {
+    if (installmentCount < 2 || !firstDateIso.trim()) return null;
+    const d = new Date(`${firstDateIso.trim().slice(0, 10)}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return null;
+    const end = new Date(d.getFullYear(), d.getMonth() + installmentCount - 1, d.getDate());
+    return end.toISOString().slice(0, 10);
+}
+
 export function ExpenseFormModal({
     open,
     editing,
     accounts,
+    allExpenses = [],
     ownerUserId = null,
     splitSeed = null,
     onClose,
@@ -106,6 +156,7 @@ export function ExpenseFormModal({
     const [isFixed, setIsFixed] = useState(false);
     const [isCofrinho, setIsCofrinho] = useState(false);
     const [recurringMonthly, setRecurringMonthly] = useState(false);
+    const [recurrenceEditScope, setRecurrenceEditScope] = useState<RecurrenceEditScope>('one');
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -118,13 +169,56 @@ export function ExpenseFormModal({
 
     const nInst = Math.min(99, Math.max(1, parseInt(installments, 10) || 1));
     const paymentIsCredit = !!(selectedAcc && isCreditCardType(selectedAcc.type));
-    const showInstallmentsField =
-        paymentIsCredit ||
-        loanCategory ||
-        (fromRateio && nInst >= 2) ||
-        (editing && nInst >= 2);
+    const showRecurrenceEditScope = useMemo(
+        () => expenseShowsRecurrenceEditScope(editing, allExpenses),
+        [editing, allExpenses]
+    );
+    const formalRecurrenceSeries = expenseEditHasFormalRecurrenceGroup(editing);
+    const recurrenceSeries = showRecurrenceEditScope;
+    const showInstallmentsField = !fromRateio;
+    /** Assinatura / aluguel contínuo: só recorrente com 1 parcela (sem fim pelo contador). */
+    const isSeriesCreate = !editing && !fromRateio && recurringMonthly && nInst < 2;
+    const isSeriesEdit = Boolean(editing && showRecurrenceEditScope);
+    /** Série mensal antiga → um lançamento com N parcelas (vencimentos automáticos). */
+    const seriesEditMigrateContract = Boolean(isSeriesEdit && nInst >= 2);
+    /** Conta / PUC / empréstimo: um lançamento, N mensalidades (aparecem mês a mês no filtro). */
+    const singleRowInstallments =
+        showInstallmentsField && nInst >= 2 && !isSeriesCreate && !seriesEditMigrateContract;
     const showInstallmentPreview =
-        nInst >= 2 && (paymentIsCredit || loanCategory || (fromRateio && nInst >= 2));
+        singleRowInstallments && Boolean(installmentAccount);
+    /** Assinatura no cartão / série contínua: 1 cobrança por mês, sem grade de parcelas. */
+    const cardRecurringSubscription =
+        paymentIsCredit && (recurringMonthly || isSeriesCreate) && nInst < 2 && !loanCategory;
+    const showInstallmentsEmbedded = showInstallmentsField && !cardRecurringSubscription;
+    const showRecurringChip =
+        !fromRateio && !loanCategory && (nInst < 2 || paymentIsCredit || recurrenceSeries);
+
+    function toggleRecurringMonthly() {
+        setRecurringMonthly((was) => {
+            const next = !was;
+            if (next) {
+                setInstallments('1');
+                if (showRecurrenceEditScope) setRecurrenceEditScope('all');
+            }
+            return next;
+        });
+    }
+
+    const dateFieldLabel = useMemo(() => {
+        if (fromRateio) return 'Data';
+        if (paymentIsCredit) return 'Data da compra';
+        if (loanCategory) return nInst >= 2 ? 'Data (1ª mensalidade)' : 'Data';
+        if (nInst >= 2 && !recurringMonthly) return 'Data (1ª cobrança)';
+        if (recurringMonthly || isSeriesCreate) return 'Data (1º mês)';
+        return 'Data';
+    }, [fromRateio, paymentIsCredit, loanCategory, nInst, recurringMonthly, isSeriesCreate]);
+
+    const installmentsFieldLabel = useMemo(() => {
+        if (paymentIsCredit) return 'Parcelas (cartão)';
+        if (isSeriesCreate || isSeriesEdit) return 'Meses';
+        if (loanCategory) return 'Mensalidades';
+        return 'Parcelas';
+    }, [paymentIsCredit, isSeriesCreate, isSeriesEdit, loanCategory]);
 
     useEffect(() => {
         if (!open) return;
@@ -132,7 +226,16 @@ export function ExpenseFormModal({
         if (editing) {
             const loanEdit = isLoanExpense(editing);
             setDescription(editing.description ?? '');
-            setAmount(String(editing.amount ?? ''));
+            const instRows = Math.max(
+                1,
+                parseInt(String(editing.installmentCount ?? inferInstallmentFieldCount(editing, allExpenses)), 10) ||
+                    1
+            );
+            const editAcc = accounts.find((a) => a.id === editing.accountId);
+            const editOnCredit = !!(editAcc && isCreditCardType(editAcc.type));
+            const rawAmt = Number(editing.amount) || 0;
+            const showPerMonth = expenseFormUsesPerMonthAmount(instRows, editOnCredit, loanEdit);
+            setAmount(String(showPerMonth && instRows >= 2 ? rawAmt / instRows : rawAmt));
             if (loanEdit) {
                 setPaymentMethodId(EXPENSE_LOAN_PAYMENT_VALUE);
                 setLoanAccountId(editing.accountId ?? '');
@@ -144,7 +247,13 @@ export function ExpenseFormModal({
             setSubcategory(editing.subcategory ?? '');
             setDate(movementFromFormDate(editing));
             setIsPaid(editing.isPaid !== false);
-            setInstallments(String(editing.installmentCount ?? 1));
+            const isRecurringRow = editing.recurringMonthly === true;
+            setInstallments(
+                String(
+                    isRecurringRow ? 1 : inferInstallmentFieldCount(editing, allExpenses)
+                )
+            );
+            setRecurringMonthly(isRecurringRow || (formalRecurrenceSeries && !isRecurringRow && parseInt(String(editing.installmentCount ?? '1'), 10) < 2));
             setPaidPeriodKeys(paidKeysFromExpense(editing));
             setIsFixed(
                 editing.isFixed === true ||
@@ -159,7 +268,7 @@ export function ExpenseFormModal({
                     editing.paid_from_cofrinho === true ||
                     editing.paidFromCofrinho === 'true'
             );
-            setRecurringMonthly(false);
+            setRecurrenceEditScope('one');
             return;
         }
 
@@ -202,6 +311,7 @@ export function ExpenseFormModal({
         setTripId('');
         setPaidFromCofrinho(false);
         setRecurringMonthly(false);
+        setRecurrenceEditScope('one');
         setLoanAccountId('');
     }, [open, editing, splitSeed, accounts, paymentOptions]);
 
@@ -260,6 +370,11 @@ export function ExpenseFormModal({
         if (resolved) setIsPaid(resolved.isPaid);
     }, [paymentMethodId, accounts, open, editing, loanAccountId, loanCategory, fromRateio]);
 
+    useEffect(() => {
+        if (!open || fromRateio) return;
+        if (nInst >= 2 && recurringMonthly) setRecurringMonthly(false);
+    }, [nInst, open, fromRateio, recurringMonthly]);
+
     // Normaliza chaves (YYYY-MM ou dia) para o vencimento canónico de cada parcela.
     useEffect(() => {
         if (!open || !showInstallmentPreview) return;
@@ -278,6 +393,20 @@ export function ExpenseFormModal({
     }, [open, showInstallmentPreview, date, nInst, installmentAccount, loanCategory]);
 
     const title = editing ? 'Editar saída' : fromRateio ? 'Confirmar sua parte do rateio' : 'Nova saída';
+
+    function onPaymentMethodChange(nextId: string) {
+        setPaymentMethodId(nextId);
+        const resolved = resolvePaymentMethod(
+            nextId,
+            accounts,
+            loanCategory ? loanAccountId : undefined
+        );
+        const accId = resolved?.accountId ?? nextId;
+        const acc = accounts.find((a) => a.id === accId);
+        if (acc && isCreditCardType(acc.type)) {
+            setIsFixed(false);
+        }
+    }
 
     function togglePaidPeriod(periodKey: string) {
         setPaidPeriodKeys((prev) => {
@@ -303,35 +432,63 @@ export function ExpenseFormModal({
             loanCategory ? loanAccountId : undefined
         );
         const accountId = resolved?.accountId ?? paymentMethodId;
+        const payAccount = accounts.find((a) => a.id === accountId);
+        const onCreditCard = !!(payAccount && isCreditCardType(payAccount.type));
         if (loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE && !loanAccountId) {
             setError('Selecione a conta de débito do empréstimo.');
             return;
         }
-        const n = parseInt(installments, 10);
-        const useInstallments =
-            fromRateio && Number.isFinite(n) && n >= 2
+        const n = Math.min(99, Math.max(1, parseInt(installments, 10) || 1));
+        const useInstallments = seriesEditMigrateContract
+            ? n
+            : isSeriesCreate || isSeriesEdit
+              ? 1
+              : fromRateio && n >= 2
                 ? n
-                : showInstallmentsField && Number.isFinite(n) && n >= 1
+                : showInstallmentsField
                   ? n
                   : 1;
+        const contractFirstDate =
+            seriesEditMigrateContract && editing
+                ? inferSeriesStartFromPeers(editing, allExpenses, date)
+                : date;
+        const seriesEndIso = seriesEndDateFromInstallmentCount(contractFirstDate, n);
+        const effectiveRecurrenceScope: RecurrenceEditScope = seriesEditMigrateContract
+            ? 'all'
+            : recurrenceEditScope;
         const cofrinhoFlag =
             category === EXPENSE_COFRINHO_CATEGORY
                 ? true
                 : fromRateio
                   ? !!splitSeed?.sourceExpense?.isCofrinho || isCofrinho
                   : isCofrinho;
+        const perMonth = parseFloat(amount);
+        const storedAmount = expenseFormUsesPerMonthAmount(useInstallments, onCreditCard, loanCategory)
+            ? perMonth * useInstallments
+            : perMonth;
         const payload: ExpenseFormPayload = {
             description: description.trim(),
-            amount: parseFloat(amount),
+            amount: storedAmount,
             accountId,
             category,
             subcategory: subcategory || null,
-            date,
+            date: seriesEditMigrateContract ? contractFirstDate : date,
             isPaid: editing || fromRateio ? isPaid : (resolved?.isPaid ?? isPaid),
             installmentCount: useInstallments,
-            isFixed,
+            isFixed: onCreditCard ? false : isFixed,
             isCofrinho: cofrinhoFlag,
-            recurringMonthly: !editing && !fromRateio && recurringMonthly ? true : undefined,
+            recurringMonthly: !fromRateio && recurringMonthly && n < 2 ? true : undefined,
+            ...(editing && showRecurrenceEditScope && !seriesEditMigrateContract
+                ? { recurrenceEditScope: effectiveRecurrenceScope }
+                : {}),
+            ...(seriesEditMigrateContract ? { recurrenceEditScope: 'all' as const } : {}),
+            ...(isSeriesCreate && seriesEndIso ? { seriesEndDate: seriesEndIso } : {}),
+            ...(isSeriesEdit &&
+            !seriesEditMigrateContract &&
+            effectiveRecurrenceScope !== 'one' &&
+            seriesEndIso
+                ? { seriesEndDate: seriesEndIso }
+                : {}),
             ...(tripId ? { tripId } : {}),
             ...(category === VIAGENS_EXPENSE_CATEGORY && paidFromCofrinho ? { paidFromCofrinho: true } : {}),
             ...(fromRateio && splitSeed?.splitRequestId
@@ -466,98 +623,31 @@ export function ExpenseFormModal({
                             placeholder="Ex.: Mercado, aluguel…"
                         />
                     </FormField>
-                    <FormField id="expense-date" label="Data">
-                        <FormDatePicker
-                            id="expense-date"
-                            value={date}
-                            onChange={setDate}
-                            required
-                            placeholder="Data"
-                            disabled={fromRateio}
-                        />
-                    </FormField>
-                </FormGrid>
-
-                <FormGrid columns={2}>
-                    <FormField id="expense-amount" label="Valor (R$)">
-                        <FormInput
-                            id="expense-amount"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            inputMode="decimal"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            required
-                            readOnly={fromRateio}
-                            className={fromRateio ? 'input-readonly-locked' : undefined}
-                            placeholder="0,00"
-                        />
-                    </FormField>
-                    <FormField id="expense-payment-wrap" label="Forma de pagamento">
-                        <ExpenseFormPaymentPicker
-                            paymentMethodId={paymentMethodId}
-                            onChange={setPaymentMethodId}
-                            paymentOptions={paymentOptions}
-                            loanMode={loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE}
-                        />
-                    </FormField>
-                </FormGrid>
-
-                {loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE ? (
-                    <FormField id="expense-loan-account" label="Conta de débito (empréstimo)">
-                        <FormSelect
-                            id="expense-loan-account"
-                            value={loanAccountId}
-                            onChange={(e) => setLoanAccountId(e.target.value)}
-                            required
-                        >
-                            <option value="">Selecione…</option>
-                            {sortedBankAccounts(accounts).map((a) => (
-                                <option key={a.id} value={a.id}>
-                                    {a.name}
-                                </option>
-                            ))}
-                        </FormSelect>
-                    </FormField>
-                ) : null}
-
-                {showInstallmentsField ? (
-                    <FormField
-                        id="expense-installments"
-                        label={
-                            paymentIsCredit
-                                ? 'Parcelas no cartão'
-                                : loanCategory
-                                  ? 'Parcelas do empréstimo'
-                                  : 'Parcelas'
-                        }
+                    <div
+                        className={`expense-form-modal__date-field${
+                            paymentIsCredit && nInst >= 2 ? ' expense-form-modal__date-field--tip' : ''
+                        }`}
+                        {...(paymentIsCredit && nInst >= 2
+                            ? {
+                                  'data-tooltip':
+                                      'A 1ª parcela na fatura depende do fechamento e vencimento do cartão.'
+                              }
+                            : {})}
                     >
-                        <FormInput
-                            id="expense-installments"
-                            type="number"
-                            min={1}
-                            max={99}
-                            value={installments}
-                            onChange={(e) => setInstallments(e.target.value)}
-                            readOnly={fromRateio}
-                            className={fromRateio ? 'input-readonly-locked' : undefined}
-                        />
-                    </FormField>
-                ) : null}
-                {showInstallmentPreview ? (
-                    <ExpenseInstallmentPreview
-                        date={date}
-                        installmentCount={nInst}
-                        amount={parseFloat(amount) || 0}
-                        account={installmentAccount}
-                        loan={loanCategory}
-                        paidKeys={paidPeriodKeys}
-                        onTogglePeriod={togglePaidPeriod}
-                    />
-                ) : null}
+                        <FormField id="expense-date" label={dateFieldLabel}>
+                            <FormDatePicker
+                                id="expense-date"
+                                value={date}
+                                onChange={setDate}
+                                required
+                                placeholder="Data"
+                                disabled={fromRateio}
+                            />
+                        </FormField>
+                    </div>
+                </FormGrid>
 
-                <FormField id="expense-options" label="Opções">
+                <div className="expense-form-modal__options-row" role="group" aria-label="Opções">
                     <div className="expense-form-modal__chips">
                         <button
                             type="button"
@@ -566,7 +656,7 @@ export function ExpenseFormModal({
                             onClick={() => setIsFixed((v) => !v)}
                         >
                             <MaterialIcon name="push_pin" variant="app" opticalSize={17} aria-hidden />
-                            Essencial
+                            Fixa
                         </button>
                         {!fromRateio && category !== EXPENSE_COFRINHO_CATEGORY ? (
                             <button
@@ -600,19 +690,121 @@ export function ExpenseFormModal({
                                 <MaterialIcon name="check_circle" variant="app" opticalSize={17} aria-hidden />
                                 Pago
                             </button>
-                        ) : (
+                        ) : null}
+                        {showRecurringChip ? (
                             <button
                                 type="button"
                                 className={`expense-form-modal__chip${recurringMonthly ? ' is-on' : ''}`}
                                 aria-pressed={recurringMonthly}
-                                onClick={() => setRecurringMonthly((v) => !v)}
+                                onClick={toggleRecurringMonthly}
+                                title={
+                                    paymentIsCredit
+                                        ? 'Assinatura na fatura do cartão — 1× por mês, sem parcelas'
+                                        : 'Conta fixa contínua (aluguel): um lançamento, aparece todo mês. Ao editar série antiga, salve em «Todas» para virar um só.'
+                                }
                             >
                                 <MaterialIcon name="event_repeat" variant="app" opticalSize={17} aria-hidden />
-                                Repetir ano
+                                Recorrente mensal
                             </button>
-                        )}
+                        ) : seriesEditMigrateContract ? (
+                            <span
+                                className="expense-form-modal__chip is-on expense-form-modal__chip--static"
+                                title="Ao salvar, vira um único lançamento com N mensalidades (não precisa de série mensal)"
+                            >
+                                <MaterialIcon name="calendar_month" variant="app" opticalSize={17} aria-hidden />
+                                Contrato {nInst}×
+                            </span>
+                        ) : showRecurrenceEditScope ? (
+                            <span
+                                className="expense-form-modal__chip is-on expense-form-modal__chip--static"
+                                title="Vários lançamentos (um por mês). Para PUC/empréstimo, use 2+ parcelas e salve — vira contrato automático."
+                            >
+                                <MaterialIcon name="event_repeat" variant="app" opticalSize={17} aria-hidden />
+                                Série mensal
+                            </span>
+                        ) : null}
                     </div>
-                </FormField>
+                </div>
+
+                <FormGrid columns={2} className="expense-form-modal__amount-pay">
+                    <FormField
+                        id="expense-amount"
+                        label={
+                            expenseFormUsesPerMonthAmount(nInst, paymentIsCredit, loanCategory)
+                                ? 'Valor por mensalidade (R$)'
+                                : 'Valor (R$)'
+                        }
+                    >
+                        <FormInput
+                            id="expense-amount"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            inputMode="decimal"
+                            value={amount}
+                            onChange={(e) => setAmount(e.target.value)}
+                            required
+                            readOnly={fromRateio}
+                            className={fromRateio ? 'input-readonly-locked' : undefined}
+                            placeholder="0,00"
+                        />
+                    </FormField>
+                    <FormField id="expense-payment-wrap" label="Forma de pagamento">
+                        <ExpenseFormPaymentPicker
+                            paymentMethodId={paymentMethodId}
+                            onChange={onPaymentMethodChange}
+                            paymentOptions={paymentOptions}
+                            loanMode={loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE}
+                        />
+                    </FormField>
+                </FormGrid>
+
+                {loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE ? (
+                    <FormField id="expense-loan-account" label="Conta de débito (empréstimo)">
+                        <FormSelect
+                            id="expense-loan-account"
+                            value={loanAccountId}
+                            onChange={(e) => setLoanAccountId(e.target.value)}
+                            required
+                        >
+                            <option value="">Selecione…</option>
+                            {sortedBankAccounts(accounts).map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.name}
+                                </option>
+                            ))}
+                        </FormSelect>
+                    </FormField>
+                ) : null}
+
+                {showInstallmentsEmbedded ? (
+                    <ExpenseInstallmentPreview
+                        embedded
+                        installmentsLabel={installmentsFieldLabel}
+                        installmentsValue={installments}
+                        onInstallmentsChange={setInstallments}
+                        installmentsReadOnly={fromRateio}
+                        date={date}
+                        installmentCount={nInst}
+                        amount={
+                            expenseFormUsesPerMonthAmount(nInst, paymentIsCredit, loanCategory)
+                                ? (parseFloat(amount) || 0) * nInst
+                                : parseFloat(amount) || 0
+                        }
+                        account={installmentAccount}
+                        loan={loanCategory}
+                        paidKeys={paidPeriodKeys}
+                        onTogglePeriod={togglePaidPeriod}
+                    />
+                ) : null}
+
+                {editing && showRecurrenceEditScope && !seriesEditMigrateContract ? (
+                    <MovementRecurrenceEditScope
+                        movementKind="expense"
+                        value={recurrenceEditScope}
+                        onChange={setRecurrenceEditScope}
+                    />
+                ) : null}
 
                 <FormActions
                     onCancel={onClose}

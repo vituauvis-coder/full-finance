@@ -254,6 +254,59 @@
     background: color-mix(in srgb, var(--dash-bucket-cofrinhos, #a855f7) 12%, var(--dash-layer-raised));
 }
 
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.35rem 0.45rem 0.3rem;
+    border: none;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance--rule,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance--rule {
+    margin-top: 0.2rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid color-mix(in srgb, var(--dash-border) 55%, transparent);
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance__day,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance__day {
+    flex: 0 0 auto;
+    font-size: 0.62rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--dash-text-secondary);
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance__rule,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance__rule {
+    flex: 1 1 auto;
+    min-width: 0.5rem;
+    height: 1px;
+    background: color-mix(in srgb, var(--dash-border) 35%, transparent);
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance__saldo,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance__saldo {
+    flex: 0 0 auto;
+    font-size: 0.62rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    color: var(--dash-text-tertiary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-day-balance--hint,
+#wallet-page.wallet-page--modern .dashboard-ledger-day-balance--hint {
+    padding: 0 0.5rem 0.35rem;
+    flex-shrink: 0;
+}
+
 #dashboard-page.dashboard-page--modern .dashboard-month-ledger__list .dashboard-ledger-row--ledger,
 #wallet-page.wallet-page--modern .dashboard-month-ledger__list .dashboard-ledger-row--ledger {
     display: flex;
@@ -274,6 +327,18 @@
 #dashboard-page.dashboard-page--modern .dashboard-ledger-row--settled,
 #wallet-page.wallet-page--modern .dashboard-ledger-row--settled {
     opacity: 1;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-row--clickable,
+#wallet-page.wallet-page--modern .dashboard-ledger-row--clickable {
+    cursor: pointer;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-ledger-row--clickable:hover,
+#wallet-page.wallet-page--modern .dashboard-ledger-row--clickable:hover,
+#dashboard-page.dashboard-page--modern .dashboard-ledger-row--clickable:focus-visible,
+#wallet-page.wallet-page--modern .dashboard-ledger-row--clickable:focus-visible {
+    background: color-mix(in srgb, var(--dash-surface-elevated) 72%, transparent);
 }
 
 #dashboard-page.dashboard-page--modern .dashboard-ledger-row--awaiting-pay,

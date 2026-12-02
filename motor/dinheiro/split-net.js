@@ -123,6 +123,21 @@ export function sumAcceptedSettledInstallmentSplitThroughMonth(expenseId, monthK
         .reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
 }
 
+/**
+ * Pedido FULL aceito com ~metade de uma parcela (comum em empréstimo) foi salvo como total
+ * do contrato; na prática a intenção é descontar essa parte em cada mensalidade.
+ */
+export function fullSplitActsLikeMonthlyShare(expense, fullSplit) {
+    const grossTotal = Number(expense?.amount) || 0;
+    const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    const amount = Number(fullSplit) || 0;
+    if (n < 2 || amount <= 0 || grossTotal <= 0) return false;
+    const per = grossTotal / n;
+    if (amount > per * 1.02) return false;
+    const ratio = amount / per;
+    return ratio >= 0.45 && ratio <= 0.55;
+}
+
 export function getNetExpenseTotalAmount(expense, splitRequests, allUserExpenses = null) {
     const total = Number(expense?.amount) || 0;
     const fullSplit = sumAcceptedSettledFullSplitForRelatedExpense(
@@ -144,12 +159,22 @@ export function applySplitNetToContribution(
     let value = Number(baseContribution) || 0;
     if (value <= 0) return 0;
     const grossTotal = Number(expense?.amount) || 0;
-    if (grossTotal > 0) {
-        const fullSplit = sumAcceptedSettledFullSplitForRelatedExpense(
-            expense,
-            splitRequests,
-            allUserExpenses
+    const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    const fullSplit = sumAcceptedSettledFullSplitForRelatedExpense(
+        expense,
+        splitRequests,
+        allUserExpenses
+    );
+    if (grossTotal > 0 && n >= 2 && fullSplit > 0 && fullSplitActsLikeMonthlyShare(expense, fullSplit)) {
+        value = Math.max(0, value - fullSplit);
+        value -= sumAcceptedSettledInstallmentSplitForExpenseMonth(
+            expense?.id,
+            monthKey,
+            splitRequests
         );
+        return Math.max(0, value);
+    }
+    if (grossTotal > 0) {
         const fullNet = Math.max(0, grossTotal - fullSplit);
         value *= fullNet / grossTotal;
     }

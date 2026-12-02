@@ -1,11 +1,15 @@
 import {
     getDueDatesForExpenseListPeriod,
+    getLoanInstallmentDueDates,
     getParcelNumberInFullSchedule,
     isInstallmentDuePaidForCashOut
 } from '@motor/dinheiro/credit-installments.js';
+import { expenseRecurrenceSeriesPeers } from '@motor/dinheiro/expense-recurrence-siblings.js';
 import { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
 import { calendarDayKeyFromDate } from '@motor/dinheiro/cash-out-periods.js';
+import { reconcileRecurrenceSeriesPeersForDisplay as reconcilePeersMotor } from '@motor/dinheiro/recurrence-series-reconcile.js';
 import { movementDate } from '../../../lib/period';
+import { expenseRowAppearsPaid } from '../../../lib/expenseRowCashOut';
 import { isCreditCardType } from '../../../lib/accounts';
 import { resolveExpenseMovementAccount } from '../../../lib/expenseMovementAccount';
 import type { InstallmentListPeriod } from './expenseInstallmentLabel';
@@ -123,23 +127,98 @@ export function expandInstallmentRowsForExpenseList(
     return out;
 }
 
+/** Série com mês fantasma ou buraco — delega ao motor. */
+export function reconcileRecurrenceSeriesPeersForDisplay(peers: Movement[]): Movement[] {
+    const baseId = String(peers[0]?.id ?? '').split('::')[0];
+    return reconcilePeersMotor(peers).map((row) => {
+        const e = row.expense as Movement;
+        if (!row.synthetic) return e;
+        const mk = String(e.date ?? '').slice(0, 7);
+        return {
+            ...e,
+            id: `${baseId}::syn-${mk}`,
+            isPaid: false
+        };
+    });
+}
+
+function buildRecurrenceSeriesInstallmentRows(
+    peers: Movement[],
+    account: Account | undefined,
+    userProfile: UserProfile | null | undefined,
+    now: Date
+): ExpenseInstallmentTableRow[] {
+    const total = peers.length;
+    return peers.map((e, i) => {
+        const d = movementDate(e);
+        const periodKey = Number.isNaN(d.getTime()) ? String(e.date ?? '').slice(0, 10) : calendarDayKeyFromDate(d);
+        const movementAcc = account ?? resolveExpenseMovementAccount(e, []);
+        const paid = expenseRowAppearsPaid(e, movementAcc, userProfile, null, now);
+        const per = Number(e.amount) || 0;
+        return {
+            ...e,
+            date: periodKey,
+            __instRow: true,
+            __instDueDate: Number.isNaN(d.getTime()) ? undefined : d,
+            __instParcelIndex: i + 1,
+            __instParcelTotal: total,
+            __instParcelPaid: paid,
+            __instPeriodKey: periodKey,
+            __instParcelAmount: per
+        };
+    });
+}
+
+/** Abre detalhe com tabela de parcelas (N× em um lançamento ou série mensal). */
+export function expenseShowsInstallmentDetail(
+    expense: Movement,
+    account: Account | undefined,
+    allExpenses?: Movement[] | null
+): boolean {
+    if (isMultiInstallmentExpense(expense, account)) return true;
+    return expenseRecurrenceSeriesPeers(expense, allExpenses ?? []).length >= 2;
+}
+
 /** No modal de detalhe: uma linha por parcela (como o extrato legado fora do «este mês»). */
 export function expandExpenseDetailTableRows(
     expense: Movement,
     account: Account | undefined,
     userProfile: UserProfile | null | undefined,
-    now: Date = new Date()
+    now: Date = new Date(),
+    allExpenses?: Movement[] | null
 ): Movement[] {
-    if (!isMultiInstallmentExpense(expense, account)) return [expense];
+    if (isMultiInstallmentExpense(expense, account)) {
+        let dueDates = getDueDatesForExpenseListPeriod(
+            expense,
+            account,
+            now,
+            userProfile,
+            null
+        ) as Date[];
 
-    const dueDates = getDueDatesForExpenseListPeriod(
-        expense,
-        account,
-        now,
-        userProfile,
-        null
-    ) as Date[];
+        if (dueDates.length === 0) {
+            const nParc = parseInt(String(expense.installmentCount ?? ''), 10);
+            const bankFinite =
+                Number.isFinite(nParc) &&
+                nParc >= 2 &&
+                (!account || !isCreditCardType(account.type));
+            if (bankFinite) {
+                const purchase = movementDate(expense);
+                if (!Number.isNaN(purchase.getTime())) {
+                    dueDates = getLoanInstallmentDueDates(purchase, nParc) as Date[];
+                }
+            }
+        }
 
-    if (dueDates.length === 0) return [expense];
-    return buildInstallmentTableRows(expense, account, userProfile, dueDates, now);
+        if (dueDates.length === 0) return [expense];
+        return buildInstallmentTableRows(expense, account, userProfile, dueDates, now);
+    }
+
+    const seriesPeers = expenseRecurrenceSeriesPeers(expense, allExpenses ?? []);
+    if (seriesPeers.length >= 2) {
+        const reconciled = reconcileRecurrenceSeriesPeersForDisplay(seriesPeers);
+        return buildRecurrenceSeriesInstallmentRows(reconciled, account, userProfile ?? null, now);
+    }
+
+    return [expense];
 }

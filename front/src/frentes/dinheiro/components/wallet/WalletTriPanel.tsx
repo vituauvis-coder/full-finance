@@ -111,9 +111,6 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 currency={currency}
                 metrics={metrics}
                 showCta={false}
-                heatmapYear={year}
-                heatmapMonthIndex={monthIndex}
-                selectedDay={selectedDay}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 {yearScope ? (
@@ -137,6 +134,7 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 )}
             </section>
             <DashboardMonthLedger
+                data={data}
                 year={year}
                 monthIndex={monthIndex}
                 selectedDay={selectedDay}
@@ -150,6 +148,8 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 splitBundle={data.expenseSplitRequests}
                 civilYearScope={yearScope}
                 embedded
+                period={period}
+                civilYear={civilYear}
             />
         </div>
     );

@@ -195,8 +195,8 @@ export function ExpensesTabbedLedger({
             rows: essentialRows,
             pagination: essentialPagination,
             tabId: 'expenses-tab-essential',
-            label: 'Fixas / essenciais',
-            empty: 'Nenhuma despesa fixa ou essencial no período.'
+            label: 'Despesas fixas',
+            empty: 'Nenhuma despesa fixa no período.'
         },
         invoices: {
             rows: invoiceRows,
@@ -209,7 +209,7 @@ export function ExpensesTabbedLedger({
             rows: otherRows,
             pagination: otherPagination,
             tabId: 'expenses-tab-other',
-            label: 'Outras despesas',
+            label: 'Despesas extras',
             empty: 'Nenhuma outra despesa no período.'
         },
         cofrinhos: {

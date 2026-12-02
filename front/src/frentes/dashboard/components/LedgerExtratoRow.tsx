@@ -12,6 +12,7 @@ type Props = {
     paySlot?: LedgerCashOutPaySlot;
     onConfirmCashOut?: () => void;
     confirmBusyKey?: string | null;
+    onOpenMovement?: () => void;
     variant?: 'ledger' | 'panel';
 };
 
@@ -22,8 +23,10 @@ export function LedgerExtratoRow({
     paySlot = 'none',
     onConfirmCashOut,
     confirmBusyKey,
+    onOpenMovement,
     variant = 'ledger'
 }: Props) {
+    const editable = Boolean(onOpenMovement);
     const sign =
         item.kind === 'gain'
             ? '+'
@@ -43,7 +46,8 @@ export function LedgerExtratoRow({
     const rowClass = [
         'cash-heatmap-day-item',
         variant === 'ledger' ? 'dashboard-ledger-row dashboard-ledger-row--ledger' : 'cash-heatmap-day-item--compact',
-        awaitingPay ? 'dashboard-ledger-row--awaiting-pay' : 'dashboard-ledger-row--settled'
+        awaitingPay ? 'dashboard-ledger-row--awaiting-pay' : 'dashboard-ledger-row--settled',
+        editable ? 'dashboard-ledger-row--clickable' : ''
     ]
         .filter(Boolean)
         .join(' ');
@@ -88,7 +92,10 @@ export function LedgerExtratoRow({
                 title="Confirmar pagamento no saldo"
                 aria-label={`Confirmar pagamento: ${item.title}`}
                 disabled={!onConfirmCashOut}
-                onClick={onConfirmCashOut}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onConfirmCashOut?.();
+                }}
             >
                 <span className="dashboard-ledger-row__pay-todo-ring" aria-hidden />
             </BusyButton>
@@ -113,10 +120,43 @@ export function LedgerExtratoRow({
         );
     }
 
+    const openRow = () => {
+        if (!editable) return;
+        onOpenMovement?.();
+    };
+
     return (
-        <li className={rowClass} data-ledger-bucket={bucket}>
-            <span className="dashboard-ledger-row__day-num" aria-label={day != null ? `Dia ${day}` : undefined}>
-                {day ?? '·'}
+        <li
+            className={rowClass}
+            data-ledger-bucket={bucket}
+            role={editable ? 'button' : undefined}
+            tabIndex={editable ? 0 : undefined}
+            title={editable ? 'Abrir lançamento' : undefined}
+            onClick={(e) => {
+                if (!editable) return;
+                const t = e.target as HTMLElement;
+                if (t.closest('button, a')) return;
+                openRow();
+            }}
+            onKeyDown={(e) => {
+                if (!editable) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openRow();
+                }
+            }}
+        >
+            <span
+                className="dashboard-ledger-row__day-num"
+                aria-label={
+                    item.ledgerCarryMonth
+                        ? 'Saldo herdado ao abrir o mês'
+                        : day != null && day > 0
+                          ? `Dia ${day}`
+                          : undefined
+                }
+            >
+                {item.ledgerCarryMonth ? '↳' : day != null && day > 0 ? day : '·'}
             </span>
             <span
                 className={`dashboard-ledger-row__check-slot${

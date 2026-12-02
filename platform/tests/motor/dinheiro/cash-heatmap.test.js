@@ -50,6 +50,69 @@ test('buildDayDetailItems inclui fatura no vencimento', () => {
     assert.equal(onPurchase.filter((i) => i.kind === 'expense').length, 0);
 });
 
+test('buildDayDetailItems marca entrada e saída pendente', () => {
+    const accounts = [{ id: 'a1', name: 'Itaú', type: 'conta_corrente' }];
+    const expenses = [
+        { id: 'e1', amount: 200, date: '2026-12-01T12:00:00', accountId: 'a1', isPaid: false, description: 'Bruna' }
+    ];
+    const gains = [
+        { id: 'g1', amount: 704, date: '2026-12-01T12:00:00', accountId: 'a1', isPaid: false, description: 'Caju' },
+        { id: 'g2', amount: 100, date: '2026-12-01T12:00:00', accountId: 'a1', isPaid: true, description: 'OK' }
+    ];
+    const items = buildDayDetailItems(expenses, gains, accounts, 2026, 11, 1);
+    const pendingOut = items.find((i) => i.id === 'exp-e1');
+    const pendingIn = items.find((i) => i.id === 'gain-g1');
+    const settledIn = items.find((i) => i.id === 'gain-g2');
+    assert.equal(pendingOut?.pending, true);
+    assert.equal(pendingOut?.status, 'Pendente');
+    assert.equal(pendingIn?.pending, true);
+    assert.equal(pendingIn?.status, 'Pendente');
+    assert.equal(settledIn?.pending, false);
+    assert.equal(settledIn?.status, 'Recebido');
+});
+
+test('buildDayDetailItems coloca empréstimo parcelado no vencimento do mês', () => {
+    const accounts = [{ id: 'a1', name: 'Conta', type: 'conta_corrente' }];
+    const expenses = [
+        {
+            id: 'e1',
+            amount: 1200,
+            date: '2026-10-05',
+            accountId: 'a1',
+            installmentCount: 3,
+            description: 'Empréstimo'
+        }
+    ];
+    const nov = buildDayDetailItems(expenses, [], accounts, 2026, 10, 5);
+    assert.ok(nov.some((i) => i.id === 'exp-e1'), 'parcela de novembro no dia do vencimento');
+    assert.equal(nov[0].amount, 400);
+    const wrongDay = buildDayDetailItems(expenses, [], accounts, 2026, 10, 4);
+    assert.equal(wrongDay.filter((i) => i.id === 'exp-e1').length, 0);
+});
+
+test('buildDayDetailItems extrato inclui viagem paga do cofrinho', () => {
+    const accounts = [{ id: 'a1', name: 'Itaú', type: 'conta_corrente' }];
+    const expenses = [
+        {
+            id: 'e1',
+            amount: 350,
+            date: '2026-11-12T12:00:00',
+            accountId: 'a1',
+            category: 'Viagens',
+            description: 'Passaporte',
+            paidFromCofrinho: true
+        }
+    ];
+    const plain = buildDayDetailItems(expenses, [], accounts, 2026, 10, 12);
+    assert.equal(plain.length, 0);
+    const extrato = buildDayDetailItems(expenses, [], accounts, 2026, 10, 12, {
+        includeCofrinhoOutflows: true
+    });
+    assert.equal(extrato.length, 1);
+    assert.equal(extrato[0].paidFromCofrinho, true);
+    assert.match(extrato[0].tag, /Cofrinho/);
+});
+
 test('buildInvoicesByDueDay omite fatura zerada', () => {
     const accounts = [
         { id: 'c1', name: 'Vazio', type: 'cartao_credito', dueDay: 10, closeDay: 1 },

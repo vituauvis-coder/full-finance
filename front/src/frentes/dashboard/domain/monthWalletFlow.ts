@@ -16,7 +16,7 @@ export type MonthWalletFlowTotals = {
  * Regras da carteira visual:
  * - Balanço = entradas − obrigatório (fixas + cartão)
  * - Saídas = total de saídas
- * - Saldo em conta = balanço − outras despesas (extras/cofrinhos) = entradas − saídas
+ * - Saídas / balanço na carteira usam a lista de Saídas; «Saldo em conta» usa só confirmados (ver confirmedCashSaldo).
  */
 export function computeMonthWalletFlowTotals(
     expenses: Movement[],

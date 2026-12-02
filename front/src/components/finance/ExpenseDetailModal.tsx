@@ -15,6 +15,10 @@ import {
     expenseInstallmentRowDisplayDate,
     isExpenseInstallmentTableRow
 } from '../../frentes/dinheiro/domain/expenseInstallmentTableRows';
+import {
+    detectFullSplitSmallerThanInstallment,
+    proportionalNetPerMonthAfterSmallFullSplit
+} from '../../frentes/dinheiro/domain/expenseSplitUi';
 
 type Props = {
     open: boolean;
@@ -82,29 +86,52 @@ export function ExpenseDetailModal({
         return expenseListDisplayAmount(expense, movementAccount);
     }, [expense, movementAccount]);
 
+    const splitMisconfigHint = useMemo(() => {
+        if (!expense) return null;
+        return detectFullSplitSmallerThanInstallment(expense, acceptedSplits);
+    }, [expense, acceptedSplits]);
+
     const rows = useMemo(() => {
         if (!expense) return [];
-        return expandExpenseDetailTableRows(expense, movementAccount, userProfile ?? null);
-    }, [expense, movementAccount, userProfile]);
+        return expandExpenseDetailTableRows(
+            expense,
+            movementAccount,
+            userProfile ?? null,
+            new Date(),
+            allExpenses
+        );
+    }, [expense, movementAccount, userProfile, allExpenses]);
 
     const subtitleMeta = useMemo(() => {
         if (!expense) return '';
-        const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
-        if (n < 2) return ' · 1 lançamento';
-        const st = getInstallmentState(expense, movementAccount, new Date(), userProfile ?? null);
-        const paidCount = st.paidCount ?? 0;
-        const remaining = st.remaining ?? 0;
+        const nField = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+        const rowCount = rows.length;
+        if (nField < 2 && rowCount < 2) return ' · 1 lançamento';
+
+        let paidCount = 0;
+        let total = nField >= 2 ? nField : rowCount;
+        if (rowCount >= 2 && rows.every((r) => isExpenseInstallmentTableRow(r))) {
+            total = rowCount;
+            for (const r of rows) {
+                if ((r as { __instParcelPaid?: boolean }).__instParcelPaid) paidCount += 1;
+            }
+        } else if (nField >= 2) {
+            const st = getInstallmentState(expense, movementAccount, new Date(), userProfile ?? null);
+            paidCount = st.paidCount ?? 0;
+            total = st.total ?? nField;
+        }
+        const remaining = Math.max(0, total - paidCount);
         const loan = isLoanExpense(expense);
         const kind =
-            loan && (!movementAccount || !isCreditCardType(movementAccount.type))
-                ? 'empréstimo'
-                : movementAccount && isCreditCardType(movementAccount.type)
-                  ? 'cartão'
-                  : 'parcelado';
-        const rowCount = rows.length;
-        const rowsHint = rowCount > 1 ? ` · ${rowCount} parcelas na tabela` : '';
-        return ` · ${kind} · ${n} parcelas · ${paidCount} pagas · ${remaining} restantes${rowsHint}`;
-    }, [expense, movementAccount, userProfile, rows.length]);
+            rowCount >= 2 && nField < 2
+                ? 'série mensal'
+                : loan && (!movementAccount || !isCreditCardType(movementAccount.type))
+                  ? 'empréstimo'
+                  : movementAccount && isCreditCardType(movementAccount.type)
+                    ? 'cartão'
+                    : 'parcelado';
+        return ` · ${kind} · ${total} mensalidades · ${paidCount} pagas · ${remaining} restantes`;
+    }, [expense, movementAccount, userProfile, rows]);
 
     const detailDisplayDate = useMemo(
         () => (m: Movement) => {
@@ -133,6 +160,14 @@ export function ExpenseDetailModal({
             onClose();
         };
 
+    const wrapSplit =
+        (fn?: (m: Movement) => void) =>
+        (m: Movement) => {
+            if (!expense) return;
+            fn?.(m);
+            onClose();
+        };
+
     return (
         <DialogFrame
             open={open}
@@ -148,6 +183,21 @@ export function ExpenseDetailModal({
                         Valor: <strong>{formatBRL(lineTotal, currency)}</strong>
                         <span className="expense-invoice-detail__count">{subtitleMeta}</span>
                     </p>
+                    {splitMisconfigHint ? (
+                        <p className="expense-invoice-detail__split-hint" role="note">
+                            Rateio com o Vitú de{' '}
+                            <strong>{formatBRL(splitMisconfigHint.splitAmount, currency)}</strong> por
+                            mês (aceito; não altera a conta dele). Sua parte na tabela:{' '}
+                            <strong>
+                                {formatBRL(
+                                    proportionalNetPerMonthAfterSmallFullSplit(splitMisconfigHint),
+                                    currency
+                                )}
+                            </strong>
+                            . Para outras pessoas ou meses extras, use Dividir →{' '}
+                            <strong>Parcela específica</strong>.
+                        </p>
+                    ) : null}
                     <div className="page-content--dashboard-modern expense-invoice-detail__table-shell">
                         <MovementsTable
                             idPrefix="expenses"
@@ -164,7 +214,7 @@ export function ExpenseDetailModal({
                             statusLabel={detailStatusLabel}
                             onToggleStatus={onToggleStatus}
                             statusToggleBusy={statusToggleBusy}
-                            onSplit={wrapAction(onSplit)}
+                            onSplit={wrapSplit(onSplit)}
                             onEdit={wrapAction(onEdit)}
                             onDelete={wrapAction(onDelete)}
                             sortKey={sortKey}

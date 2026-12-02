@@ -77,6 +77,12 @@ import { AppBrand, AppBrandKey } from '../legacy-web/js/core/app-brand.js';
 import { getInstallmentDueDates } from '../legacy-web/js/core/credit-installments.js';
 import { isLoanExpense } from '../motor/dinheiro/loan-expense.js';
 import { mergeFinancePreferences } from '../motor/dinheiro/finance-preferences.js';
+import { calendarDayKeyFromDate, monthKeyFromDate } from '../motor/dinheiro/cash-out-periods.js';
+import { movementCivilDate } from '../motor/dinheiro/movement-date.js';
+import {
+    recurrenceSeriesNeedsRepair,
+    reconcileRecurrenceSeriesPeersForDisplay
+} from '../motor/dinheiro/recurrence-series-reconcile.js';
 import { buildPendingCashOutItems } from '../legacy-web/js/features/finance/pending-cash-outs.js';
 import { isCashBalanceAccountType } from '../legacy-web/js/core/utils.js';
 
@@ -186,14 +192,7 @@ function toFirestoreLikeDate(isoOrObj) {
         const d = new Date(0);
         return { seconds: 0, nanoseconds: 0, toDate: () => d };
     }
-    let d;
-    if (typeof isoOrObj === 'object' && isoOrObj.seconds != null) {
-        d = new Date(isoOrObj.seconds * 1000);
-    } else if (typeof isoOrObj === 'string') {
-        d = new Date(isoOrObj);
-    } else {
-        d = new Date(isoOrObj);
-    }
+    let d = movementCivilDate(isoOrObj);
     if (Number.isNaN(d.getTime())) d = new Date();
     const seconds = Math.floor(d.getTime() / 1000);
     return { seconds, nanoseconds: 0, toDate: () => d };
@@ -454,7 +453,50 @@ app.get('/api/data', requireAuth, async (req, res) => {
         ]);
     const userDoc = userDocRes.rows[0] || null;
     const userAccounts = Array.isArray(accRes) ? accRes : accRes.rows || [];
-    const userExpensesRaw = expRes.rows;
+    let userExpensesRaw = expRes.rows;
+    const seenRepairGid = new Set();
+    let anySeriesRepaired = false;
+    for (const row of userExpensesRaw) {
+        const gid = row.recurrenceGroupId != null ? String(row.recurrenceGroupId).trim() : '';
+        if (!gid || seenRepairGid.has(gid)) continue;
+        seenRepairGid.add(gid);
+        try {
+            if (await repairRecurrenceGroupSchedule(uid, gid)) anySeriesRepaired = true;
+        } catch (e) {
+            console.error('repairRecurrenceGroupSchedule', gid, e);
+        }
+    }
+    if (anySeriesRepaired) {
+        const refreshed = await query(
+            `SELECT
+                e.id,
+                e.user_id AS "userId",
+                e.account_id AS "accountId",
+                e.category,
+                e.subcategory,
+                e.amount,
+                e.description,
+                e.date,
+                e.created_at AS "createdAt",
+                e.is_paid AS "isPaid",
+                e.is_cofrinho AS "isCofrinho",
+                e.installment_count AS "installmentCount",
+                e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                e.recurring_monthly AS "recurringMonthly",
+                e.recurrence_group_id AS "recurrenceGroupId",
+                e.split_request_id AS "splitRequestId",
+                e.reference_only AS "referenceOnly",
+                e.is_fixed AS "isFixed",
+                e.trip_id AS "tripId",
+                e.trip_expense_id AS "tripExpenseId",
+                e.paid_from_cofrinho AS "paidFromCofrinho"
+             FROM expenses e
+             WHERE ${expensesOnHouseholdAccountsSql(1)}`,
+            [uid]
+        );
+        userExpensesRaw = refreshed.rows;
+        await safeUpsertBalanceSnapshot(uid);
+    }
     const userGainsRaw = gainRes.rows;
     const userDebts = debtRes.rows;
     const userDebtUpdatesRaw = debtUpdRes.rows;
@@ -727,6 +769,475 @@ function monthDatesThroughDecemberSameYear(baseDate) {
     return out;
 }
 
+function parseOptionalSeriesEndDate(body) {
+    const raw = body?.seriesEndDate ?? body?.series_end_date;
+    if (raw == null || raw === '') return null;
+    const d = new Date(typeof raw === 'string' && !raw.includes('T') ? `${String(raw).trim()}T12:00:00` : raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function monthDatesFromStartThroughEnd(startDate, endDate) {
+    const d0 = startDate instanceof Date ? startDate : new Date(startDate);
+    const dEnd = endDate instanceof Date ? endDate : new Date(endDate);
+    if (Number.isNaN(d0.getTime()) || Number.isNaN(dEnd.getTime())) return [];
+    if (dEnd.getTime() < d0.getTime()) return [];
+    const dayWanted = d0.getDate();
+    const out = [];
+    let y = d0.getFullYear();
+    let m = d0.getMonth();
+    const endT = dEnd.getTime();
+    for (let guard = 0; guard < 120; guard += 1) {
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        const day = Math.min(dayWanted, lastDay);
+        const d = new Date(y, m, day, 12, 0, 0, 0);
+        if (d.getTime() > endT) break;
+        out.push(d);
+        m += 1;
+        if (m > 11) {
+            m = 0;
+            y += 1;
+        }
+    }
+    return out;
+}
+
+function monthDatesForExpenseSeries(baseDate, seriesEndDate) {
+    if (!seriesEndDate) {
+        return monthDatesThroughDecemberSameYear(baseDate);
+    }
+    return monthDatesFromStartThroughEnd(baseDate, seriesEndDate);
+}
+
+function calendarDayKeyFromDbDate(raw) {
+    if (!raw) return '';
+    const s = raw instanceof Date ? raw.toISOString() : String(raw);
+    return s.slice(0, 10);
+}
+
+function mergeCashOutConfirmedPeriodsFromRows(rows) {
+    const keys = new Set();
+    for (const r of rows || []) {
+        const raw = r.cashOutConfirmedPeriods ?? r.cash_out_confirmed_periods;
+        if (raw == null || raw === '') continue;
+        let arr = raw;
+        if (typeof raw === 'string') {
+            try {
+                arr = JSON.parse(raw);
+            } catch {
+                continue;
+            }
+        }
+        if (!Array.isArray(arr)) continue;
+        for (const k of arr) {
+            const s = String(k ?? '').trim();
+            if (s) keys.add(s);
+        }
+    }
+    return keys.size ? JSON.stringify([...keys]) : null;
+}
+
+/** Série mensal (N linhas) → um lançamento com `installment_count` (vencimentos automáticos). */
+async function consolidateRecurrenceGroupToInstallmentContract(uid, groupId, keepExpenseId, data) {
+    const nInst = Math.min(99, Math.max(2, parseInt(String(data.installmentCount ?? '2'), 10) || 2));
+    const { rows: peers } = await query(
+        `SELECT id, date, amount, cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
+         FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2
+         ORDER BY date ASC`,
+        [uid, groupId]
+    );
+    if (!peers.length) return;
+    const startDate = peers[0].date;
+    const keepId = peers.some((p) => p.id === keepExpenseId) ? keepExpenseId : peers[0].id;
+    const mergedCash = mergeCashOutConfirmedPeriodsFromRows(peers);
+    const peerMonthly = Number(peers[0].amount) || 0;
+    let totalAmount = Number(data.amount) || 0;
+    if (nInst >= 2 && peerMonthly > 0) {
+        if (totalAmount <= peerMonthly * 1.001) {
+            totalAmount = peerMonthly * nInst;
+        } else if (totalAmount > 0 && totalAmount < peerMonthly * nInst * 0.75) {
+            totalAmount = totalAmount * nInst;
+        }
+    }
+    if (peers.length > 1) {
+        await query(
+            `DELETE FROM expenses
+             WHERE user_id = $1 AND recurrence_group_id = $2 AND id <> $3`,
+            [uid, groupId, keepId]
+        );
+    }
+    await query(
+        `UPDATE expenses
+         SET installment_count = $1,
+             date = $2,
+             recurrence_group_id = NULL,
+             recurring_monthly = false,
+             cash_out_confirmed_periods = COALESCE($3, cash_out_confirmed_periods),
+             account_id = $4,
+             category = $5,
+             subcategory = $6,
+             amount = $7,
+             description = $8,
+             is_cofrinho = $9,
+             is_fixed = $10
+         WHERE user_id = $11 AND id = $12`,
+        [
+            nInst,
+            startDate,
+            mergedCash,
+            data.accountId,
+            data.category,
+            data.subcategory ?? null,
+            totalAmount,
+            data.description,
+            data.isCofrinho ?? false,
+            data.isFixed ?? false,
+            uid,
+            keepId
+        ]
+    );
+}
+
+async function consolidateLegacySeriesToInstallmentContract(uid, existing, keepExpenseId, data) {
+    const nInst = Math.min(99, Math.max(2, parseInt(String(data.installmentCount ?? '2'), 10) || 2));
+    const existingFixed =
+        existing.isFixed === true ||
+        existing.isFixed === 'true' ||
+        existing.isFixed === 1 ||
+        existing.isFixed === '1';
+    const { rows: peers } = await query(
+        `SELECT id, date, amount, cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
+         FROM expenses
+         WHERE user_id = $1
+           AND description = $2
+           AND category = $3
+           AND COALESCE(subcategory, '') = $4
+           AND account_id = $5
+           AND is_fixed = $6
+           AND COALESCE(installment_count, 1) = 1
+           AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+         ORDER BY date ASC`,
+        [
+            uid,
+            existing.description,
+            existing.category,
+            existing.subcategory ?? '',
+            existing.accountId,
+            existingFixed
+        ]
+    );
+    if (peers.length <= 1) {
+        if (peers.length === 1) {
+            await query(
+                `UPDATE expenses
+                 SET installment_count = $1, recurrence_group_id = NULL, recurring_monthly = false
+                 WHERE user_id = $2 AND id = $3`,
+                [nInst, uid, peers[0].id]
+            );
+        }
+        return;
+    }
+    const startDate = peers[0].date;
+    const keepId = peers.some((p) => p.id === keepExpenseId) ? keepExpenseId : peers[0].id;
+    const mergedCash = mergeCashOutConfirmedPeriodsFromRows(peers);
+    const peerMonthly = Number(peers[0].amount) || 0;
+    let totalAmount = Number(data.amount) || 0;
+    if (nInst >= 2 && peerMonthly > 0) {
+        if (totalAmount <= peerMonthly * 1.001) {
+            totalAmount = peerMonthly * nInst;
+        } else if (totalAmount > 0 && totalAmount < peerMonthly * nInst * 0.75) {
+            totalAmount = totalAmount * nInst;
+        }
+    }
+    await query(
+        `DELETE FROM expenses
+         WHERE user_id = $1
+           AND description = $2
+           AND category = $3
+           AND COALESCE(subcategory, '') = $4
+           AND account_id = $5
+           AND is_fixed = $6
+           AND COALESCE(installment_count, 1) = 1
+           AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+           AND id <> $7`,
+        [
+            uid,
+            existing.description,
+            existing.category,
+            existing.subcategory ?? '',
+            existing.accountId,
+            existingFixed,
+            keepId
+        ]
+    );
+    await query(
+        `UPDATE expenses
+         SET installment_count = $1,
+             date = $2,
+             recurrence_group_id = NULL,
+             recurring_monthly = false,
+             cash_out_confirmed_periods = COALESCE($3, cash_out_confirmed_periods),
+             account_id = $4,
+             category = $5,
+             subcategory = $6,
+             amount = $7,
+             description = $8,
+             is_cofrinho = $9,
+             is_fixed = $10
+         WHERE user_id = $11 AND id = $12`,
+        [
+            nInst,
+            startDate,
+            mergedCash,
+            data.accountId,
+            data.category,
+            data.subcategory ?? null,
+            totalAmount,
+            data.description,
+            data.isCofrinho ?? false,
+            data.isFixed ?? false,
+            uid,
+            keepId
+        ]
+    );
+}
+
+/** Corrige mês fantasma / falta no fim da série formal (ex. Bruna: remove 2025, cria dez/2026). */
+async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId) {
+    const gid = String(recurrenceGroupId ?? '').trim();
+    if (!gid) return false;
+    const { rows: siblings } = await query(
+        `SELECT
+            id,
+            user_id AS "userId",
+            account_id AS "accountId",
+            category,
+            subcategory,
+            amount,
+            description,
+            date,
+            is_paid AS "isPaid",
+            is_cofrinho AS "isCofrinho",
+            is_fixed AS "isFixed",
+            recurrence_group_id AS "recurrenceGroupId"
+         FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2
+         ORDER BY date`,
+        [uid, gid]
+    );
+    if (!recurrenceSeriesNeedsRepair(siblings)) return false;
+
+    const plan = reconcileRecurrenceSeriesPeersForDisplay(siblings);
+    const keepIds = new Set();
+    for (const row of plan) {
+        if (!row.synthetic && row.expense?.id) keepIds.add(String(row.expense.id));
+    }
+    for (const row of siblings) {
+        if (!keepIds.has(String(row.id))) {
+            await query(`DELETE FROM expenses WHERE user_id = $1 AND id = $2`, [uid, row.id]);
+        }
+    }
+
+    const template = siblings.find((s) => keepIds.has(String(s.id))) ?? siblings[0];
+    for (const row of plan) {
+        if (!row.synthetic) continue;
+        const exp = row.expense;
+        const refOnly = await referenceOnlyForUserMovement(uid, exp.date);
+        const expenseId = crypto.randomUUID();
+        await query(
+            `INSERT INTO expenses (
+                id, user_id, account_id, category, subcategory, amount, description,
+                date, created_at, is_paid, is_cofrinho, installment_count,
+                recurring_monthly, recurrence_group_id, is_fixed, reference_only
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,1,$11,$12,$13,$14)`,
+            [
+                expenseId,
+                uid,
+                template.accountId,
+                template.category,
+                template.subcategory,
+                template.amount,
+                template.description,
+                exp.date,
+                false,
+                template.isCofrinho ?? false,
+                false,
+                gid,
+                template.isFixed ?? false,
+                refOnly
+            ]
+        );
+    }
+    return true;
+}
+
+/** Série «um mês por linha» → um template `recurring_monthly` (aluguel / conta fixa). */
+async function consolidateRecurrenceGroupToRecurringMonthly(uid, recurrenceGroupId, keepId, anchorDate) {
+    const gid = String(recurrenceGroupId ?? '').trim();
+    const keep = String(keepId ?? '').trim();
+    if (!gid || !keep) return;
+    const { rows: siblings } = await query(
+        `SELECT
+            id,
+            date,
+            is_paid AS "isPaid",
+            cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
+         FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2
+         ORDER BY date`,
+        [uid, gid]
+    );
+    if (siblings.length < 2) return;
+
+    const confirmed = new Set();
+    let anchor = movementCivilDate(anchorDate);
+    const civilPeers = siblings
+        .map((row) => movementCivilDate(row.date))
+        .filter((d) => !Number.isNaN(d.getTime()));
+    if (Number.isNaN(anchor.getTime()) && civilPeers.length > 0) {
+        const byYear = new Map();
+        for (const d of civilPeers) {
+            const y = d.getFullYear();
+            byYear.set(y, (byYear.get(y) || 0) + 1);
+        }
+        let bestYear = civilPeers[0].getFullYear();
+        let bestCount = 0;
+        for (const [y, c] of byYear) {
+            if (c > bestCount) {
+                bestCount = c;
+                bestYear = y;
+            }
+        }
+        const inBestYear = civilPeers.filter((d) => d.getFullYear() === bestYear).sort((a, b) => a - b);
+        anchor = inBestYear[0] ?? civilPeers.sort((a, b) => a - b)[0];
+    }
+    if (Number.isNaN(anchor.getTime())) anchor = new Date();
+
+    for (const row of siblings) {
+        if (row.isPaid === true) {
+            const d = movementCivilDate(row.date);
+            if (!Number.isNaN(d.getTime())) {
+                confirmed.add(calendarDayKeyFromDate(d));
+                confirmed.add(monthKeyFromDate(d));
+            }
+        }
+        const raw = row.cashOutConfirmedPeriods;
+        if (raw == null || raw === '') continue;
+        try {
+            const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (!Array.isArray(arr)) continue;
+            for (const k of arr) {
+                const s = String(k ?? '').trim();
+                if (s) confirmed.add(s);
+            }
+        } catch {
+            /* ignore */
+        }
+    }
+    const cashJson = confirmed.size > 0 ? JSON.stringify([...confirmed].sort()) : null;
+
+    await query(
+        `DELETE FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2 AND id <> $3`,
+        [uid, gid, keep]
+    );
+    await query(
+        `UPDATE expenses
+         SET recurrence_group_id = NULL,
+             recurring_monthly = true,
+             installment_count = 1,
+             cash_out_confirmed_periods = COALESCE($1, cash_out_confirmed_periods),
+             date = $2
+         WHERE user_id = $3 AND id = $4`,
+        [cashJson, anchor, uid, keep]
+    );
+}
+
+/**
+ * Encurta (DELETE) ou estende (INSERT) meses da série formal até `seriesEnd`.
+ */
+async function syncRecurrenceGroupToSeriesEnd(
+    uid,
+    recurrenceGroupId,
+    seriesEnd,
+    template,
+    recurrenceScope,
+    anchorDate
+) {
+    if (!seriesEnd || !recurrenceGroupId || !template) return;
+
+    const { rows: peersBefore } = await query(
+        `SELECT id, date FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2
+         ORDER BY date ASC`,
+        [uid, recurrenceGroupId]
+    );
+    if (!peersBefore.length) return;
+
+    const startRaw = peersBefore[0].date;
+    const startD = new Date(
+        typeof startRaw === 'string' && !String(startRaw).includes('T')
+            ? `${String(startRaw).trim().slice(0, 10)}T12:00:00`
+            : startRaw
+    );
+    if (Number.isNaN(startD.getTime())) return;
+
+    await query(
+        `DELETE FROM expenses
+         WHERE user_id = $1
+           AND recurrence_group_id = $2
+           AND date > $3`,
+        [uid, recurrenceGroupId, seriesEnd]
+    );
+
+    const { rows: peers } = await query(
+        `SELECT date FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2`,
+        [uid, recurrenceGroupId]
+    );
+    const existing = new Set(peers.map((p) => calendarDayKeyFromDbDate(p.date)));
+
+    const monthDates = monthDatesFromStartThroughEnd(startD, seriesEnd);
+    const anchorT = anchorDate instanceof Date && !Number.isNaN(anchorDate.getTime()) ? anchorDate.getTime() : null;
+
+    for (const d of monthDates) {
+        const key = d.toISOString().slice(0, 10);
+        if (existing.has(key)) continue;
+        if (recurrenceScope === 'future' && anchorT != null && d.getTime() < anchorT) continue;
+
+        const refOnly = await referenceOnlyForUserMovement(uid, d);
+        await query(
+            `INSERT INTO expenses (
+                id, user_id, account_id, category, subcategory, amount, description,
+                date, is_paid, is_cofrinho, installment_count, recurring_monthly,
+                cash_out_confirmed_periods, recurrence_group_id, is_fixed, reference_only
+             ) VALUES (
+                $1,$2,$3,$4,$5,$6,$7,
+                $8,$9,$10,$11,$12,
+                $13,$14,$15,$16
+             )`,
+            [
+                crypto.randomUUID(),
+                uid,
+                template.accountId,
+                template.category,
+                template.subcategory ?? null,
+                template.amount,
+                template.description,
+                d,
+                false,
+                template.isCofrinho ?? false,
+                null,
+                false,
+                null,
+                recurrenceGroupId,
+                template.isFixed ?? false,
+                refOnly
+            ]
+        );
+    }
+}
+
 function bodyWantsRecurring(body) {
     const v = body?.isRecurring;
     if (v === true || v === 1) return true;
@@ -748,6 +1259,20 @@ function queryWantsRecurring(req) {
 function bodyWantsExpenseRecurring(body) {
     const v = body?.recurringMonthly;
     return v === true || v === 'true';
+}
+
+/** Série «um lançamento por mês» (até fim) — não é aluguel contínuo (1 template recorrente). */
+function wantsExpandedExpenseMonthlySeries(req, body) {
+    if (parseOptionalSeriesEndDate(body)) return true;
+    if (queryWantsRecurring(req)) return true;
+    return false;
+}
+
+function parseRecurrenceEditScope(body) {
+    const s = String(body?.recurrenceEditScope ?? 'one').trim().toLowerCase();
+    if (s === 'all') return 'all';
+    if (s === 'future' || s === 'following' || s === 'this_and_future') return 'future';
+    return 'one';
 }
 
 function gainPayloadFromBody(body, uid) {
@@ -1184,14 +1709,16 @@ app.post('/api/expenses', requireAuth, async (req, res) => {
 
         const wantRecurring =
             !splitRequestBind &&
-            (bodyWantsExpenseRecurring(req.body) || queryWantsRecurring(req)) &&
-            (base.installmentCount == null || base.installmentCount === 1);
+            bodyWantsExpenseRecurring(req.body) &&
+            (base.installmentCount == null || base.installmentCount === 1) &&
+            wantsExpandedExpenseMonthlySeries(req, req.body);
 
         if (wantRecurring) {
             if (trace.externalRef) {
                 return res.status(400).json({ error: 'externalRef não suportado em série recorrente de saídas' });
             }
-            const dates = monthDatesThroughDecemberSameYear(base.date);
+            const seriesEnd = parseOptionalSeriesEndDate(req.body);
+            const dates = monthDatesForExpenseSeries(base.date, seriesEnd);
             if (dates.length === 0) {
                 return res.status(400).json({ error: 'Data inválida para série recorrente' });
             }
@@ -1681,7 +2208,14 @@ const putExpenseHandler = async (req, res) => {
                 id,
                 is_paid AS "isPaid",
                 split_request_id AS "splitRequestId",
-                recurrence_group_id AS "recurrenceGroupId"
+                recurrence_group_id AS "recurrenceGroupId",
+                description,
+                category,
+                subcategory,
+                account_id AS "accountId",
+                is_fixed AS "isFixed",
+                installment_count AS "installmentCount",
+                date
              FROM expenses
              WHERE id = $1 AND ${expenseAccessibleToUserSql(2, '')}`,
             [req.params.id, uid]
@@ -1764,6 +2298,218 @@ const putExpenseHandler = async (req, res) => {
             await addLedgerEntryForMovement(uid, updated, 'expense');
         }
 
+        const recurrenceScope = parseRecurrenceEditScope(req.body);
+        const gidBeforeRepair =
+            existing.recurrenceGroupId != null ? String(existing.recurrenceGroupId).trim() : '';
+        if (gidBeforeRepair && updated) {
+            const repaired = await repairRecurrenceGroupSchedule(uid, gidBeforeRepair);
+            if (repaired) await safeUpsertBalanceSnapshot(uid);
+        }
+        const recurrenceGroupId =
+            existing.recurrenceGroupId != null ? String(existing.recurrenceGroupId).trim() : '';
+        let recurrenceGroupConsolidated = false;
+        if (
+            updated &&
+            data.recurringMonthly === true &&
+            recurrenceGroupId &&
+            recurrenceScope === 'all'
+        ) {
+            const anchorDate = data.date instanceof Date ? data.date : new Date(data.date);
+            await consolidateRecurrenceGroupToRecurringMonthly(
+                uid,
+                recurrenceGroupId,
+                req.params.id,
+                Number.isNaN(anchorDate.getTime()) ? new Date(existing.date) : anchorDate
+            );
+            recurrenceGroupConsolidated = true;
+            const { rows: refetchRows } = await query(
+                `SELECT
+                    id,
+                    user_id AS "userId",
+                    account_id AS "accountId",
+                    category,
+                    subcategory,
+                    amount,
+                    description,
+                    date,
+                    created_at AS "createdAt",
+                    is_paid AS "isPaid",
+                    is_cofrinho AS "isCofrinho",
+                    installment_count AS "installmentCount",
+                    cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                    recurring_monthly AS "recurringMonthly",
+                    recurrence_group_id AS "recurrenceGroupId",
+                    split_request_id AS "splitRequestId",
+                    reference_only AS "referenceOnly",
+                    is_fixed AS "isFixed",
+                    trip_id AS "tripId",
+                    trip_expense_id AS "tripExpenseId",
+                    paid_from_cofrinho AS "paidFromCofrinho"
+                 FROM expenses
+                 WHERE id = $1 AND user_id = $2`,
+                [req.params.id, uid]
+            );
+            if (refetchRows[0]) updated = refetchRows[0];
+        }
+        const contractInst = Math.max(
+            0,
+            parseInt(String(data.installmentCount ?? existing.installmentCount ?? '1'), 10) || 0
+        );
+        let installmentContractApplied = false;
+        if (updated && contractInst >= 2) {
+            if (recurrenceGroupId) {
+                await consolidateRecurrenceGroupToInstallmentContract(
+                    uid,
+                    recurrenceGroupId,
+                    req.params.id,
+                    data
+                );
+                installmentContractApplied = true;
+            } else if (recurrenceScope !== 'one') {
+                const existingInst = Math.max(
+                    1,
+                    parseInt(String(existing.installmentCount ?? '1'), 10) || 1
+                );
+                if (existingInst < 2) {
+                    await consolidateLegacySeriesToInstallmentContract(uid, existing, req.params.id, data);
+                    installmentContractApplied = true;
+                }
+            }
+        }
+        if (
+            !recurrenceGroupConsolidated &&
+            !installmentContractApplied &&
+            updated &&
+            recurrenceScope !== 'one' &&
+            recurrenceGroupId
+        ) {
+            const anchorDate = data.date instanceof Date ? data.date : new Date(data.date);
+            const siblingSets = [];
+            const siblingParams = [];
+            let si = 1;
+            function addSiblingSet(sqlKey, value) {
+                siblingSets.push(`${sqlKey} = $${si++}`);
+                siblingParams.push(value);
+            }
+            addSiblingSet('account_id', data.accountId);
+            addSiblingSet('category', data.category);
+            addSiblingSet('subcategory', data.subcategory);
+            addSiblingSet('amount', data.amount);
+            addSiblingSet('description', data.description);
+            addSiblingSet('is_cofrinho', data.isCofrinho);
+            addSiblingSet('installment_count', data.installmentCount);
+            if ('isFixed' in data) addSiblingSet('is_fixed', data.isFixed);
+            if ('cashOutConfirmedPeriods' in data) {
+                addSiblingSet('cash_out_confirmed_periods', data.cashOutConfirmedPeriods);
+            }
+            if ('tripId' in req.body) addSiblingSet('trip_id', data.tripId ?? null);
+            if ('tripExpenseId' in req.body) addSiblingSet('trip_expense_id', data.tripExpenseId ?? null);
+            if ('paidFromCofrinho' in req.body || 'paid_from_cofrinho' in req.body) {
+                addSiblingSet('paid_from_cofrinho', data.paidFromCofrinho === true);
+            }
+
+            const uidIdx = si++;
+            const gidIdx = si++;
+            const anchorIdIdx = si++;
+            siblingParams.push(uid, recurrenceGroupId, req.params.id);
+            let dateClause = '';
+            if (recurrenceScope === 'future' && !Number.isNaN(anchorDate.getTime())) {
+                dateClause = ` AND date >= $${si++}`;
+                siblingParams.push(anchorDate);
+            }
+            await query(
+                `UPDATE expenses
+                 SET ${siblingSets.join(', ')}
+                 WHERE user_id = $${uidIdx}
+                   AND recurrence_group_id = $${gidIdx}
+                   AND id <> $${anchorIdIdx}${dateClause}`,
+                siblingParams
+            );
+            const seriesEnd = parseOptionalSeriesEndDate(req.body);
+            if (seriesEnd) {
+                await syncRecurrenceGroupToSeriesEnd(
+                    uid,
+                    recurrenceGroupId,
+                    seriesEnd,
+                    updated,
+                    recurrenceScope,
+                    anchorDate
+                );
+            }
+        } else if (!installmentContractApplied && updated && recurrenceScope !== 'one') {
+            const nInst = Math.max(
+                1,
+                parseInt(String(existing.installmentCount ?? '1'), 10) || 1
+            );
+            if (nInst < 2) {
+                const anchorDate = data.date instanceof Date ? data.date : new Date(data.date);
+                const siblingSets = [];
+                const siblingParams = [];
+                let si = 1;
+                function addLegacySiblingSet(sqlKey, value) {
+                    siblingSets.push(`${sqlKey} = $${si++}`);
+                    siblingParams.push(value);
+                }
+                addLegacySiblingSet('account_id', data.accountId);
+                addLegacySiblingSet('category', data.category);
+                addLegacySiblingSet('subcategory', data.subcategory);
+                addLegacySiblingSet('amount', data.amount);
+                addLegacySiblingSet('description', data.description);
+                addLegacySiblingSet('is_cofrinho', data.isCofrinho);
+                addLegacySiblingSet('installment_count', data.installmentCount);
+                if ('isFixed' in data) addLegacySiblingSet('is_fixed', data.isFixed);
+                if ('cashOutConfirmedPeriods' in data) {
+                    addLegacySiblingSet('cash_out_confirmed_periods', data.cashOutConfirmedPeriods);
+                }
+                if ('tripId' in req.body) addLegacySiblingSet('trip_id', data.tripId ?? null);
+                if ('tripExpenseId' in req.body) addLegacySiblingSet('trip_expense_id', data.tripExpenseId ?? null);
+                if ('paidFromCofrinho' in req.body || 'paid_from_cofrinho' in req.body) {
+                    addLegacySiblingSet('paid_from_cofrinho', data.paidFromCofrinho === true);
+                }
+
+                const uidIdx = si++;
+                const descIdx = si++;
+                const catIdx = si++;
+                const subIdx = si++;
+                const accIdx = si++;
+                const fixedIdx = si++;
+                const anchorIdIdx = si++;
+                const existingFixed =
+                    existing.isFixed === true ||
+                    existing.isFixed === 'true' ||
+                    existing.isFixed === 1 ||
+                    existing.isFixed === '1';
+                siblingParams.push(
+                    uid,
+                    existing.description,
+                    existing.category,
+                    existing.subcategory ?? '',
+                    existing.accountId,
+                    existingFixed,
+                    req.params.id
+                );
+                let dateClause = '';
+                if (recurrenceScope === 'future' && !Number.isNaN(anchorDate.getTime())) {
+                    dateClause = ` AND date >= $${si++}`;
+                    siblingParams.push(anchorDate);
+                }
+                await query(
+                    `UPDATE expenses
+                     SET ${siblingSets.join(', ')}
+                     WHERE user_id = $${uidIdx}
+                       AND description = $${descIdx}
+                       AND category = $${catIdx}
+                       AND COALESCE(subcategory, '') = $${subIdx}
+                       AND account_id = $${accIdx}
+                       AND is_fixed = $${fixedIdx}
+                       AND COALESCE(installment_count, 1) = 1
+                       AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+                       AND id <> $${anchorIdIdx}${dateClause}`,
+                    siblingParams
+                );
+            }
+        }
+
         const becamePaid = existing.isPaid !== true && data.isPaid === true;
         let splitReqId = updated?.splitRequestId ? String(updated.splitRequestId) : '';
         if (!splitReqId && updated?.recurrenceGroupId) {
@@ -1803,12 +2549,10 @@ const putExpenseHandler = async (req, res) => {
     }
 };
 
-app.put('/api/expenses/:id', requireAuth, putExpenseHandler);
-app.patch('/api/expenses/:id', requireAuth, putExpenseHandler);
-
 /**
  * Edição em lote: apenas campos listados em `patch` são alterados nas saídas cujos `ids`
  * pertencem ao utilizador ({ accountId?, isFixed?, isPaid?, isCofrinho?, category?, subcategory? }).
+ * Antes de `/api/expenses/:id` — evita tratar `batch` como id.
  */
 app.patch('/api/expenses/batch', requireAuth, async (req, res) => {
     try {
@@ -1983,6 +2727,9 @@ app.patch('/api/expenses/batch', requireAuth, async (req, res) => {
         res.status(code).json({ error: e.message || 'Erro ao atualizar saídas em lote' });
     }
 });
+
+app.put('/api/expenses/:id', requireAuth, putExpenseHandler);
+app.patch('/api/expenses/:id', requireAuth, putExpenseHandler);
 
 /** Marca um período (YYYY-MM-DD ou YYYY-MM) como pago para efeito de débito no saldo (modo confirmação manual). */
 app.post('/api/expenses/:id/confirm-cash-out', requireAuth, async (req, res) => {
@@ -2630,7 +3377,14 @@ const putGainHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
         const { rows: existingRows } = await query(
-            `SELECT recurrence_group_id AS "recurrenceGroupId", related_expense_id AS "relatedExpenseId"
+            `SELECT
+                recurrence_group_id AS "recurrenceGroupId",
+                related_expense_id AS "relatedExpenseId",
+                description,
+                category,
+                subcategory,
+                account_id AS "accountId",
+                date
              FROM gains
              WHERE id = $1 AND user_id = $2`,
             [req.params.id, uid]
@@ -2688,6 +3442,92 @@ const putGainHandler = async (req, res) => {
         );
         const updated = updatedRows[0];
         if (updated) await addLedgerEntryForMovement(uid, updated, 'gain');
+
+        const recurrenceScope = parseRecurrenceEditScope(req.body);
+        const recurrenceGroupId =
+            existing.recurrenceGroupId != null ? String(existing.recurrenceGroupId).trim() : '';
+        if (updated && recurrenceScope !== 'one' && recurrenceGroupId) {
+            const anchorDate = data.date instanceof Date ? data.date : new Date(data.date);
+            const siblingSets = [];
+            const siblingParams = [];
+            let si = 1;
+            function addSiblingSet(sqlKey, value) {
+                siblingSets.push(`${sqlKey} = $${si++}`);
+                siblingParams.push(value);
+            }
+            addSiblingSet('account_id', data.accountId);
+            addSiblingSet('category', data.category);
+            addSiblingSet('subcategory', data.subcategory);
+            addSiblingSet('amount', data.amount);
+            addSiblingSet('description', data.description);
+            addSiblingSet('is_paid', data.isPaid);
+
+            const uidIdx = si++;
+            const gidIdx = si++;
+            const anchorIdIdx = si++;
+            siblingParams.push(uid, recurrenceGroupId, req.params.id);
+            let dateClause = '';
+            if (recurrenceScope === 'future' && !Number.isNaN(anchorDate.getTime())) {
+                dateClause = ` AND date >= $${si++}`;
+                siblingParams.push(anchorDate);
+            }
+            await query(
+                `UPDATE gains
+                 SET ${siblingSets.join(', ')}
+                 WHERE user_id = $${uidIdx}
+                   AND recurrence_group_id = $${gidIdx}
+                   AND id <> $${anchorIdIdx}${dateClause}`,
+                siblingParams
+            );
+        } else if (updated && recurrenceScope !== 'one') {
+            const anchorDate = data.date instanceof Date ? data.date : new Date(data.date);
+            const siblingSets = [];
+            const siblingParams = [];
+            let si = 1;
+            function addGainLegacySet(sqlKey, value) {
+                siblingSets.push(`${sqlKey} = $${si++}`);
+                siblingParams.push(value);
+            }
+            addGainLegacySet('account_id', data.accountId);
+            addGainLegacySet('category', data.category);
+            addGainLegacySet('subcategory', data.subcategory);
+            addGainLegacySet('amount', data.amount);
+            addGainLegacySet('description', data.description);
+            addGainLegacySet('is_paid', data.isPaid);
+
+            const uidIdx = si++;
+            const descIdx = si++;
+            const catIdx = si++;
+            const subIdx = si++;
+            const accIdx = si++;
+            const anchorIdIdx = si++;
+            siblingParams.push(
+                uid,
+                existing.description,
+                existing.category,
+                existing.subcategory ?? '',
+                existing.accountId,
+                req.params.id
+            );
+            let dateClause = '';
+            if (recurrenceScope === 'future' && !Number.isNaN(anchorDate.getTime())) {
+                dateClause = ` AND date >= $${si++}`;
+                siblingParams.push(anchorDate);
+            }
+            await query(
+                `UPDATE gains
+                 SET ${siblingSets.join(', ')}
+                 WHERE user_id = $${uidIdx}
+                   AND description = $${descIdx}
+                   AND category = $${catIdx}
+                   AND COALESCE(subcategory, '') = $${subIdx}
+                   AND account_id = $${accIdx}
+                   AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+                   AND id <> $${anchorIdIdx}${dateClause}`,
+                siblingParams
+            );
+        }
+
         await safeUpsertBalanceSnapshot(uid);
         res.json(normalizeMovement(updated));
     } catch (e) {
@@ -2697,12 +3537,10 @@ const putGainHandler = async (req, res) => {
     }
 };
 
-app.put('/api/gains/:id', requireAuth, putGainHandler);
-app.patch('/api/gains/:id', requireAuth, putGainHandler);
-
 /**
  * Edição em lote: apenas campos em `patch` são alterados nas entradas cujos `ids`
  * pertencem ao utilizador ({ accountId?, category?, subcategory?, isPaid? }).
+ * Registrada antes de `/api/gains/:id` — senão `id === "batch"` captura o PATCH.
  */
 app.patch('/api/gains/batch', requireAuth, async (req, res) => {
     try {
@@ -2837,6 +3675,9 @@ app.patch('/api/gains/batch', requireAuth, async (req, res) => {
         res.status(code).json({ error: e.message || 'Erro ao atualizar entradas em lote' });
     }
 });
+
+app.put('/api/gains/:id', requireAuth, putGainHandler);
+app.patch('/api/gains/:id', requireAuth, putGainHandler);
 
 app.delete('/api/gains/:id', requireAuth, async (req, res) => {
     try {

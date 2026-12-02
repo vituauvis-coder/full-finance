@@ -12,8 +12,7 @@ import {
     type DashboardWalletBucketKey
 } from '../domain/dashboardWalletBuckets';
 import type { DashboardMetricsDisplay } from '../domain/dashboardMetrics';
-import { CashBalanceOutflowHistoryModal } from './CashBalanceOutflowHistoryModal';
-
+import { WalletSaldoByAccountStrip } from './WalletSaldoByAccountStrip';
 type Props = {
     data: FinanceData;
     period: string;
@@ -23,10 +22,6 @@ type Props = {
     /** Oculta “Ver carteira” (página Carteira). */
     showCta?: boolean;
     className?: string;
-    /** Calendário ao lado — dia usado no histórico do saldo. */
-    heatmapYear: number;
-    heatmapMonthIndex: number;
-    selectedDay?: number | null;
 };
 
 const BUCKET_META: Record<
@@ -46,16 +41,12 @@ export function DashboardVisualWallet({
     currency,
     metrics,
     showCta = true,
-    className = '',
-    heatmapYear,
-    heatmapMonthIndex,
-    selectedDay = null
+    className = ''
 }: Props) {
     const { refresh } = useFinanceData();
     const [expenseModalOpen, setExpenseModalOpen] = useState(false);
     const [gainModalOpen, setGainModalOpen] = useState(false);
     const [balanceModalOpen, setBalanceModalOpen] = useState(false);
-    const [balanceHistoryOpen, setBalanceHistoryOpen] = useState(false);
     const splits = useMemo(() => acceptedOutgoingSplits(data.expenseSplitRequests), [data.expenseSplitRequests]);
     const buckets = useMemo(
         () => computeDashboardWalletBuckets(data.userExpenses, data.userAccounts, period, civilYear, splits),
@@ -100,15 +91,6 @@ export function DashboardVisualWallet({
                     <button
                         type="button"
                         className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--utility"
-                        title="Saldo e movimentações do dia"
-                        aria-label="Saldo e movimentações do dia"
-                        onClick={() => setBalanceHistoryOpen(true)}
-                    >
-                        <MaterialIcon name="history" variant="app" opticalSize={18} aria-hidden />
-                    </button>
-                    <button
-                        type="button"
-                        className="dashboard-wallet__icon-btn dashboard-wallet__icon-btn--utility"
                         title="Editar saldo"
                         aria-label="Editar saldo"
                         onClick={() => setBalanceModalOpen(true)}
@@ -122,11 +104,7 @@ export function DashboardVisualWallet({
                 <div className="dashboard-wallet__balance-top">
                     <span
                         className="dashboard-wallet__balance-label"
-                        title={
-                            metrics.balanceAccountLabel
-                                ? 'Saldo calculado da conta principal'
-                                : 'Depois do obrigatório, menos extras do mês'
-                        }
+                        title="Entradas recebidas menos saídas confirmadas no caixa (inclui herdado do mês anterior, se houver)"
                     >
                         Saldo em conta
                     </span>
@@ -143,6 +121,12 @@ export function DashboardVisualWallet({
                 <div className="dashboard-wallet__balance-row">
                     <span className="dashboard-wallet__balance-value">{metrics.balance}</span>
                 </div>
+                <WalletSaldoByAccountStrip
+                    data={data}
+                    period={period}
+                    civilYear={civilYear}
+                    currency={currency}
+                />
             </div>
 
             <div className="dashboard-wallet__kpis">
@@ -150,7 +134,7 @@ export function DashboardVisualWallet({
                 <CompactKpi label="Saídas" value={metrics.expensesReady ? metrics.expenses : '—'} tone="expense" />
                 <CompactKpi
                     label="Balanço"
-                    hint="Entradas − essenciais e cartão"
+                    hint="Entradas − fixas e cartão"
                     value={metrics.projectionReady ? metrics.projection : '—'}
                     tone="neutral"
                 />
@@ -214,16 +198,6 @@ export function DashboardVisualWallet({
                 displayBalance={metrics.balance}
                 onClose={() => setBalanceModalOpen(false)}
                 onSaved={refresh}
-            />
-            <CashBalanceOutflowHistoryModal
-                open={balanceHistoryOpen}
-                onClose={() => setBalanceHistoryOpen(false)}
-                data={data}
-                currency={currency}
-                accountLabel={metrics.balanceAccountLabel}
-                heatmapYear={heatmapYear}
-                heatmapMonthIndex={heatmapMonthIndex}
-                selectedDay={selectedDay}
             />
         </section>
     );

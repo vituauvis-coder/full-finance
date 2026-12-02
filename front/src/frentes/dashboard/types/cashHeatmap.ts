@@ -25,4 +25,8 @@ export type DayDetailItem = {
     /** Pedido de compartilhamento (rateio) ainda não aceito/recusado. */
     rateioPendente?: boolean;
     rateioDirection?: 'incoming' | 'outgoing';
+    /** Linha sintética: fechamento confirmado do mês anterior no caixa. */
+    ledgerCarryMonth?: boolean;
+    /** Gasto pago da caixinha da viagem — aparece no extrato, não debita saldo em conta. */
+    paidFromCofrinho?: boolean;
 };

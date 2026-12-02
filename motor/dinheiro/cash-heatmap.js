@@ -1,11 +1,12 @@
 import { isCreditCardType } from './account-type.js';
 import { getExpensePerInstallmentDisplayAmount } from './credit-installments.js';
 import { movementSkipsAccountCashOut } from './cofrinho-movement-ledger.js';
-import { filterExpenseRowsForListPeriod } from './expense-list-period.js';
-import { movementDateToJsDate } from './movement-date.js';
+import { expenseLedgerDisplayDate, filterExpenseRowsForListPeriod } from './expense-list-period.js';
+import { applySplitNetToContribution } from './split-net.js';
+import { movementCivilDate } from './movement-date.js';
 
 function movementDate(movement) {
-    return movementDateToJsDate(movement?.date);
+    return movementCivilDate(movement?.date);
 }
 
 function sameCalendarDay(a, b) {
@@ -148,10 +149,11 @@ function expenseStatusLabel(t) {
     return 'Saída';
 }
 
-export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day) {
+export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day, opts = {}) {
     const target = new Date(year, monthIndex, day);
     const accountById = new Map((accounts || []).map((a) => [String(a.id), a]));
     const items = [];
+    const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 
     const invoicesByDay = buildInvoicesByDueDay(accounts, expenses, year, monthIndex);
     for (const inv of invoicesByDay.get(day) || []) {
@@ -172,21 +174,35 @@ export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex,
     const inPeriod = filterExpenseRowsForListPeriod(expenses, accounts, periodStart, periodEnd);
 
     for (const t of inPeriod) {
-        if (movementSkipsAccountCashOut(t)) continue;
-        const d = movementDate(t);
-        if (!sameCalendarDay(d, target)) continue;
+        const paidFromCofrinho = movementSkipsAccountCashOut(t);
+        if (paidFromCofrinho && !opts.includeCofrinhoOutflows) continue;
         const acc = accountById.get(String(t.accountId));
         if (acc && isCreditCardType(acc.type)) continue;
-        const displayAmt = getExpensePerInstallmentDisplayAmount(t, acc) || Number(t.amount) || 0;
+        const ledgerDate = expenseLedgerDisplayDate(t, acc, periodStart, periodEnd);
+        if (!ledgerDate || !sameCalendarDay(ledgerDate, target)) continue;
+        let displayAmt = getExpensePerInstallmentDisplayAmount(t, acc) || Number(t.amount) || 0;
+        if (opts.splitRequests?.length) {
+            displayAmt = applySplitNetToContribution(
+                t,
+                monthKey,
+                displayAmt,
+                opts.splitRequests,
+                opts.allExpenses ?? expenses
+            );
+        }
+        if (displayAmt <= 0) continue;
+        const tagParts = [t.category || t.subcategory || ''].filter(Boolean);
+        if (paidFromCofrinho) tagParts.push('Cofrinho · viagem');
         items.push({
             id: `exp-${t.id}`,
             kind: 'expense',
             title: t.description || 'Saída',
             amount: displayAmt,
             bank: acc?.name || '—',
-            tag: t.category || t.subcategory || '',
+            tag: tagParts.filter(Boolean).join(' · '),
             status: expenseStatusLabel(t),
-            pending: t.isPaid === false
+            pending: t.isPaid === false,
+            paidFromCofrinho: paidFromCofrinho ? true : undefined
         });
     }
     for (const t of gains || []) {
@@ -200,8 +216,8 @@ export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex,
             amount: Number(t.amount) || 0,
             bank: acc?.name || '—',
             tag: t.category || '',
-            status: 'Recebido',
-            pending: false
+            status: t.isPaid === false ? 'Pendente' : 'Recebido',
+            pending: t.isPaid === false
         });
     }
 

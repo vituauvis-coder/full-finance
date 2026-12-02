@@ -1,0 +1,43 @@
+/**
+ * Metas — header e painéis no canvas minimalista (paridade estudos / dívidas).
+ */
+
+#metas-page.metas-page--modern {
+    --metas-canvas-shell: transparent;
+    --metas-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --metas-canvas-panel: var(--finance-canvas-panel, var(--dash-canvas-lift-grad));
+    --metas-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
+    --metas-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--metas .header-page-emoji .app-icon {
+    color: var(--metas-accent-muted, var(--metas-accent));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--metas .header-page-title {
+    color: var(--metas-accent-muted, var(--metas-accent));
+}
+
+#metas-page.metas-page--modern .movement-summary-card {
+    background: var(--metas-canvas-panel);
+    border-color: var(--metas-canvas-border);
+    box-shadow: var(--metas-canvas-elev);
+}
+
+.page-content--dashboard-modern
+    #metas-page.metas-page--modern
+    .movement-summary-card
+    .card-icon.balance {
+    background: color-mix(in srgb, var(--metas-accent) 14%, var(--metas-canvas-panel));
+}
+
+.app-header--metas .header-page-actions .btn-primary.header-action-btn {
+    background-color: var(--metas-accent);
+    border-color: var(--metas-accent);
+    color: #fff;
+}
+
+.app-header--metas .header-page-actions .btn-primary.header-action-btn:hover {
+    background-color: color-mix(in srgb, var(--metas-accent) 88%, #000);
+    border-color: color-mix(in srgb, var(--metas-accent) 88%, #000);
+}

@@ -20,12 +20,14 @@ import {
 } from '../api/expenseSplits';
 import {
     computeSplitMoneyContext,
+    detectFullSplitSmallerThanInstallment,
     monthKeyFromExpenseDate,
     outgoingForExpense,
     splitScopeLabel,
     splitStatusClass,
     splitStatusLabel
 } from '../domain/expenseSplitUi';
+import { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
 import { buildSplitCreditAccountOptions } from '../../../lib/accountSelectOptions';
 
 type Props = {
@@ -104,11 +106,11 @@ export function ExpenseSplitModal({
             preferredScope === 'INSTALLMENT' && nParc >= 2 ? 'INSTALLMENT' : 'FULL_EXPENSE';
         setScope(wantScope);
         setInstallmentIndex(
-            wantScope === 'INSTALLMENT' && preferredInstallmentIndex
+            wantScope === 'INSTALLMENT' && preferredInstallmentIndex != null
                 ? String(preferredInstallmentIndex)
                 : ''
         );
-        setAmountMode(wantScope === 'FULL_EXPENSE' ? 'total' : 'per_installment');
+        setAmountMode(nParc >= 2 ? 'per_installment' : 'total');
         setCreditAccountId(creditAccountOptions[0]?.id ?? '');
         setUsersError(null);
         void fetchUsersForSplit()
@@ -132,6 +134,11 @@ export function ExpenseSplitModal({
     }, [open, money?.remaining, money?.n, money?.per, money?.scope, amountMode, scope, installmentIndex]);
 
     const desc = String(splitExpense?.description || '').trim() || 'Saída';
+    const misconfiguredFull = useMemo(
+        () => (splitExpense ? detectFullSplitSmallerThanInstallment(splitExpense, outgoing) : null),
+        [splitExpense, outgoing]
+    );
+    const loanParcelado = Boolean(splitExpense && isLoanExpense(splitExpense) && nParc >= 2);
     const showAmountMode = !!(money && money.scope === 'FULL_EXPENSE' && money.n >= 2);
     const amountLabel =
         showAmountMode && amountMode === 'per_installment' ? 'Valor por parcela' : 'Valor';
@@ -222,6 +229,27 @@ export function ExpenseSplitModal({
         >
             <DialogForm onSubmit={(e) => void onSubmit(e)}>
                 <FormAlert message={error || usersError} />
+
+                {misconfiguredFull ? (
+                    <p className="ui-form-alert expense-split-modal__hint expense-split-modal__hint--warn" role="note">
+                        O rateio aceito ({formatBRL(misconfiguredFull.splitAmount, currency)} no lançamento
+                        inteiro) distribui só cerca de{' '}
+                        {formatBRL(
+                            misconfiguredFull.splitAmount / misconfiguredFull.installmentCount,
+                            currency
+                        )}{' '}
+                        por mês na tabela — não metade da parcela (
+                        {formatBRL(misconfiguredFull.monthlyGross / 2, currency)}/mês). Quem já aceitou não
+                        é alterado; para as outras mensalidades use «Parcela específica».
+                    </p>
+                ) : null}
+
+                {loanParcelado && scope === 'INSTALLMENT' && !misconfiguredFull ? (
+                    <p className="ui-form-alert expense-split-modal__hint" role="note">
+                        Em empréstimo parcelado, prefira «Parcela específica» e metade do valor da mensalidade
+                        em cada mês que o outro for pagar.
+                    </p>
+                ) : null}
 
                 {money ? (
                     <div className="expense-split-modal__summary" role="status">

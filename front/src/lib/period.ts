@@ -1,3 +1,5 @@
+import { movementCivilDate } from '@motor/dinheiro/movement-date.js';
+
 export const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 /** Entradas/Saídas — mês civil selecionado no stepper (‹ ano ›). */
@@ -91,8 +93,7 @@ export function getPeriodDateBounds(period: string, civilYear: number, now = new
 export function movementDate(m: { date?: string | { seconds?: number } }): Date {
     const d = m.date;
     if (d == null) return new Date(NaN);
-    if (typeof d === 'object' && d.seconds != null) return new Date(d.seconds * 1000);
-    return new Date(d as string);
+    return movementCivilDate(d);
 }
 
 export function toLocalDateInputValue(d: Date) {

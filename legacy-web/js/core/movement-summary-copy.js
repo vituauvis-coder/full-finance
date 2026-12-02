@@ -123,9 +123,9 @@ export function gainsTopCategoryTooltip(categoryName, formattedAmount) {
 export function expensesSummaryTitles() {
     return {
         month: 'Saídas',
-        projection: 'Despesas essenciais',
+        projection: 'Despesas fixas',
         creditCard: 'Cartão de crédito',
-        other: 'Outras despesas'
+        other: 'Despesas extras'
     };
 }
 
@@ -209,7 +209,7 @@ export const MOVEMENT_SUMMARY_CARD_GROUPS = {
                 id: 'expenses-summary-projection',
                 tone: 'expense',
                 icon: 'fa-anchor',
-                title: 'Despesas essenciais',
+                title: 'Despesas fixas',
                 variationId: 'expenses-summary-projection-variation',
                 description: EXPENSES_SUMMARY_COPY.projection
             },
@@ -225,7 +225,7 @@ export const MOVEMENT_SUMMARY_CARD_GROUPS = {
                 id: 'expenses-summary-other',
                 tone: 'expense',
                 icon: 'fa-wallet',
-                title: 'Outras despesas',
+                title: 'Despesas extras',
                 variationId: 'expenses-summary-other-variation',
                 description: EXPENSES_SUMMARY_COPY.otherDefault
             }

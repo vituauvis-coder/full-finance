@@ -2,8 +2,8 @@ import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-ca
 import { isCreditCardType } from '../../../lib/accounts';
 import {
     expenseCashOutPeriodKey,
-    expenseRowAppearsPaid,
     expenseRowCanConfirmCashOut,
+    expenseSettledInCashAccount,
     type ExpenseListPeriod
 } from '../../../lib/expenseRowCashOut';
 import { movementDate } from '../../../lib/period';
@@ -11,9 +11,12 @@ import type { Account, ExpenseSplitRequest, Movement, SplitBundle, UserProfile }
 import type { PendingCashOutItem } from '../types/pendingCashOut';
 import type { DayDetailItem } from '../types/cashHeatmap';
 import { isExpenseFaturaLine } from '../../dinheiro/domain/expenseLedgerBuckets';
+import { isPayrollLoanEstornoGain } from '../../dinheiro/domain/gainEstorno';
 import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { resolveLedgerVisualBucket } from './ledgerItemVisual';
-import type { LedgerItem } from './monthLedger';
+import { buildMonthCarryLedgerItem, type LedgerItem } from './monthLedger';
+import { walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
+import type { FinanceData } from '../../../lib/types/finance';
 
 export type LedgerCashOutConfirm = {
     expenseId: string;
@@ -100,7 +103,7 @@ function ledgerDayFromPeriodKey(
 }
 
 function shouldShowGainInLedger(g: Movement): boolean {
-    return gainCountsAsIncome(g);
+    return gainCountsAsIncome(g) || isPayrollLoanEstornoGain(g);
 }
 
 function isPendingSplitRequest(s: ExpenseSplitRequest): boolean {
@@ -188,22 +191,24 @@ function resolveLedgerCashOutPaySlot(
     filterDay?: number | null
 ): LedgerCashOutPaySlot {
     try {
+        if (item.ledgerCarryMonth) return 'none';
         if (item.cashOutConfirm) return 'todo';
         const listPeriod = ledgerListPeriod(year, monthIndex, filterDay);
         const now = new Date();
         const accountById = new Map(accounts.map((a) => [String(a.id), a]));
 
         if (item.kind === 'expense') {
+            if (item.paidFromCofrinho) return 'none';
             const exp = expenseFromLedgerId(item.id, expenses);
             if (!exp) return 'none';
             const acc = accountById.get(String(exp.accountId));
             if (!acc) return 'none';
-            if (expenseRowAppearsPaid(exp, acc, userProfile, listPeriod, now)) return 'done';
+            if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) return 'done';
             return 'none';
         }
 
         if (item.kind === 'invoice') {
-            return 'done';
+            return 'none';
         }
     } catch (err) {
         console.error('resolveLedgerCashOutPaySlot', err);
@@ -308,6 +313,7 @@ function enrichLedgerExtratoItemsCore(params: {
     }
 
     const filteredBase = params.items.filter((item) => {
+        if (item.ledgerCarryMonth) return true;
         if (item.kind !== 'gain') return true;
         const g = gainFromLedgerId(item.id, gains);
         if (!g) return true;
@@ -316,9 +322,22 @@ function enrichLedgerExtratoItemsCore(params: {
 
     const out: EnrichedLedgerItem[] = filteredBase.map((it) => ({ ...it }));
 
+    const financeData = {
+        userExpenses: expenses,
+        userGains: gains,
+        userAccounts: accounts,
+        userProfile
+    } as FinanceData;
+    const carry = walletMonthFlowCarryBeforeCivilMonth(financeData, year, monthIndex);
+    const carryItem = buildMonthCarryLedgerItem(carry, year, monthIndex);
+    if (carryItem) {
+        out.push({ ...carryItem, bucket: resolveLedgerVisualBucket(carryItem, expenses, gains, accounts) });
+    }
+
     const attached = new Set<string>();
 
     for (const item of out) {
+        if (item.ledgerCarryMonth) continue;
         if (item.kind !== 'expense' && item.kind !== 'invoice') continue;
         const exp =
             item.kind === 'expense' ? expenseFromLedgerId(item.id, expenses) : undefined;
@@ -399,6 +418,7 @@ function enrichLedgerExtratoItemsCore(params: {
     const listPeriod = ledgerListPeriod(year, monthIndex, filterDay);
     const now = new Date();
     for (const item of out) {
+        if (item.ledgerCarryMonth) continue;
         if (item.cashOutConfirm) continue;
         if (item.kind !== 'expense') continue;
         if (filterDay != null && item.day !== filterDay) continue;
