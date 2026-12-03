@@ -1397,7 +1397,8 @@
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__header,
-#cofrinhos-page .cofrinho-bucket-table__row {
+#cofrinhos-page .cofrinho-bucket-table__row,
+#cofrinhos-page .cofrinhos-buckets-table__footer {
     display: grid;
     grid-template-columns: var(--cofrinhos-bucket-table-cols);
     column-gap: 0;
@@ -1405,8 +1406,46 @@
     padding: 0;
 }
 
+#cofrinhos-page .cofrinhos-buckets-table__footer {
+    border-top: 1px solid color-mix(in srgb, var(--dash-surface-border) 72%, transparent);
+    background: color-mix(in srgb, var(--dash-layer-inset, var(--bg-color)) 48%, var(--dash-surface-bg));
+    font-weight: 600;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-buckets-table__footer {
+    background: color-mix(in srgb, var(--dash-text-primary) 3.5%, transparent);
+    border-top-color: color-mix(in srgb, var(--dash-border) 72%, transparent);
+}
+
+#cofrinhos-page .cofrinhos-buckets-table__footer-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--dash-text-primary);
+}
+
+#cofrinhos-page .cofrinhos-buckets-table__footer-valor-hint {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+    color: color-mix(in srgb, var(--text-muted, #6b7280) 88%, transparent);
+    text-transform: none;
+    white-space: nowrap;
+}
+
+#cofrinhos-page .cofrinhos-buckets-table__footer .cofrinho-bucket-table__cell--name {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
 #cofrinhos-page .cofrinhos-buckets-table__header > *,
-#cofrinhos-page .cofrinho-bucket-table__row > * {
+#cofrinhos-page .cofrinho-bucket-table__row > *,
+#cofrinhos-page .cofrinhos-buckets-table__footer > * {
     box-sizing: border-box;
     min-width: 0;
     padding-block: 0.62rem;
@@ -1418,17 +1457,20 @@
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__header > :first-child,
-#cofrinhos-page .cofrinho-bucket-table__row > :first-child {
+#cofrinhos-page .cofrinho-bucket-table__row > :first-child,
+#cofrinhos-page .cofrinhos-buckets-table__footer > :first-child {
     padding-inline-start: 1.15rem;
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__header > :last-child,
-#cofrinhos-page .cofrinho-bucket-table__row > :last-child {
+#cofrinhos-page .cofrinho-bucket-table__row > :last-child,
+#cofrinhos-page .cofrinhos-buckets-table__footer > :last-child {
     padding-inline-end: 1.15rem;
 }
 
 #cofrinhos-page .cofrinhos-buckets-table__header > :not(:first-child),
-#cofrinhos-page .cofrinho-bucket-table__row > :not(:first-child) {
+#cofrinhos-page .cofrinho-bucket-table__row > :not(:first-child),
+#cofrinhos-page .cofrinhos-buckets-table__footer > :not(:first-child) {
     border-inline-start: 1px solid var(--cofrinhos-bucket-divider);
 }
 

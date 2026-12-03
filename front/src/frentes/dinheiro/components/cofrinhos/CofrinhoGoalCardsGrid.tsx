@@ -1,9 +1,11 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { CofrinhoApplication, CofrinhoBucket, CofrinhoBucketGoal } from '../../domain/cofrinhoAggregations';
 import type { CofrinhoMonthlyBalance } from '../../domain/cofrinhoMonthlyBalances';
 import type { Movement } from '../../../../lib/types/finance';
 import { groupCofrinhoBucketsForDisplay } from '../../domain/cofrinhoBucketGroups';
+import { cofrinhoGoalCardsTableTotals } from '../../domain/cofrinhoGoalCardsTableTotals';
 import { CofrinhoBucketCard } from './CofrinhoBucketCard';
+import { CofrinhoGoalCardsTableFooter } from './CofrinhoGoalCardsTableFooter';
 
 type Props = {
     buckets: CofrinhoBucket[];
@@ -32,6 +34,19 @@ export function CofrinhoGoalCardsGrid({
     onOpenHistory,
     onReconcile
 }: Props) {
+    const tableTotals = useMemo(
+        () =>
+            cofrinhoGoalCardsTableTotals(
+                buckets,
+                applications,
+                expenses,
+                goals,
+                monthlyBalances,
+                goalYear
+            ),
+        [buckets, applications, expenses, goals, monthlyBalances, goalYear]
+    );
+
     if (buckets.length === 0) {
         return (
             <section className="zero-budget__blocks-section cofrinhos-page__section" aria-label="Caixinhas">
@@ -120,6 +135,7 @@ export function CofrinhoGoalCardsGrid({
                         </Fragment>
                     ))}
                 </ul>
+                <CofrinhoGoalCardsTableFooter totals={tableTotals} currency={currency} goalYear={goalYear} />
             </div>
         </section>
     );
