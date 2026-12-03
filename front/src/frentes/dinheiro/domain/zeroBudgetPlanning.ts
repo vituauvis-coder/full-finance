@@ -1,51 +1,50 @@
 import { calcMaxAllocation, calcTotalAllocated } from '@legacy/js/core/zero-budget-calculator.js';
 import { gainMatchesDashboardFacet } from '../../../lib/dashboardExpenseFacets';
-import { getPeriodDateBounds } from '../../../lib/period';
 import type { DashboardFacets, FinanceData, Movement } from '../../../lib/types/finance';
 import { loadDashboardFacetsFromStorage } from '../../dashboard/domain/dashboardFacetStorage';
 import {
     balancoFromIncomeAndMandatory,
     computeMonthWalletFlowTotals
 } from '../../dashboard/domain/monthWalletFlow';
-import { sumInPeriod } from '../../dashboard/domain/periodTotals';
 import type { ZeroBudgetBlock } from './zeroBudgetTypes';
 import { gainsWithSyntheticExpectedSplits } from '../../dashboard/domain/syntheticSplitGains';
+import { gainCountsAsIncome } from './gainIncome';
 
 export { calcMaxAllocation, calcTotalAllocated };
 
 export function mergedGainsForZeroBudget(data: FinanceData, month: number, year: number) {
     const period = `month-${month - 1}`;
-    const planningNow = new Date(year, month - 1, 15);
     return gainsWithSyntheticExpectedSplits({
         period,
         civilYear: year,
         gains: data.userGains ?? [],
         expenses: data.userExpenses ?? [],
         accounts: data.userAccounts ?? [],
-        splitBundle: data.expenseSplitRequests,
-        now: planningNow
+        splitBundle: data.expenseSplitRequests
     });
 }
 
-function monthIncomeForBalanco(
-    gains: Movement[],
-    startDate: Date,
-    endDate: Date,
-    facets: DashboardFacets
-): number {
-    if (facets.gains.size > 0) {
-        return sumInPeriod(gains, startDate, endDate, (g) => gainMatchesDashboardFacet(g, facets.gains));
+/** Mesma regra da Carteira: lista do período (com projeção), sem refiltrar por data civil. */
+function monthIncomeForBalanco(gains: Movement[], facets: DashboardFacets): number {
+    let total = 0;
+    for (const g of gains) {
+        if (!gainCountsAsIncome(g)) continue;
+        if (facets.gains.size > 0) {
+            if (!gainMatchesDashboardFacet(g, facets.gains)) continue;
+        } else if (g.referenceOnly) {
+            continue;
+        }
+        total += Number(g.amount) || 0;
     }
-    return sumInPeriod(gains, startDate, endDate, (g) => Boolean(g && !g.referenceOnly));
+    return total;
 }
 
 /** Saldo livre do planejamento = balanço do mês (entradas − fixas − faturas), igual painel/carteira. */
 export function zeroBudgetAvailableBalance(data: FinanceData, month: number, year: number): number {
     const period = `month-${month - 1}`;
     const facets = loadDashboardFacetsFromStorage();
-    const { startDate, endDate } = getPeriodDateBounds(period, year);
     const gains = mergedGainsForZeroBudget(data, month, year);
-    const income = monthIncomeForBalanco(gains, startDate, endDate, facets);
+    const income = monthIncomeForBalanco(gains, facets);
     const flow = computeMonthWalletFlowTotals(
         data.userExpenses ?? [],
         data.userAccounts ?? [],

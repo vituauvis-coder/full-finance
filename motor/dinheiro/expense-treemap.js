@@ -1,4 +1,5 @@
 import { getExpensePerInstallmentDisplayAmount } from './credit-installments.js';
+import { movementSkipsAccountCashOut } from './cofrinho-movement-ledger.js';
 
 /**
  * Prepara linhas já filtradas pelo período da lista de Saídas para o mapa (treemap).
@@ -10,6 +11,7 @@ export function prepareExpenseRowsForTreemap(rows, accounts = []) {
     const out = [];
     for (const t of rows || []) {
         if (!t) continue;
+        if (movementSkipsAccountCashOut(t)) continue;
         const acc = t.accountId ? byId.get(t.accountId) : undefined;
         const amt = getExpensePerInstallmentDisplayAmount(t, acc) || Number(t.amount) || 0;
         if (amt <= 0) continue;

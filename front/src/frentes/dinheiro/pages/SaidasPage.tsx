@@ -94,7 +94,6 @@ import {
 import {
     aggregateCofrinhoCategoryTotalsFromFiltered,
     buildCofrinhoCashOutTreemapBlocks,
-    patchExpenseTreemapCofrinhoCategory,
     type CofrinhoSaidasMetricsInput
 } from '../domain/cofrinhoSaidasTotals';
 import {
@@ -470,9 +469,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 data.userProfile
             );
         } else {
-            blocks = buildExpenseTreemapBlocks(filtered, data.userAccounts);
+            blocks = buildExpenseTreemapBlocks(filtered, data.userAccounts, summarySplitOpts);
         }
-        return patchExpenseTreemapCofrinhoCategory(blocks, cofrinhoSaidasMetrics);
+        return blocks;
     }, [cofrinhoCategoryFilter, cofrinhoSaidasMetrics, data, period, year, filtered, listFilter, summarySplitOpts]);
 
     const expenseMom = useMemo(() => {

@@ -40,6 +40,29 @@ test('treemap Saídas: cartão parcelado usa valor da parcela, não o total da c
     assert.equal(prepared[0].amount, 190);
 });
 
+test('treemap Saídas: pago só do cofrinho não entra — igual cards de resumo', () => {
+    const prepared = prepareExpenseRowsForTreemap(
+        [
+            {
+                id: 'trip',
+                amount: 1099.42,
+                category: 'Viagens',
+                subcategory: 'Trip Internacional',
+                paidFromCofrinho: true
+            },
+            {
+                id: 'fat',
+                amount: 150,
+                category: 'Cartão de crédito',
+                accountId: 'c1'
+            }
+        ],
+        [{ id: 'c1', type: 'cartao_credito' }]
+    );
+    assert.equal(prepared.length, 1);
+    assert.equal(prepared[0].id, 'fat');
+});
+
 test('treemap Saídas: amount zero ou inválido não entra', () => {
     const prepared = prepareExpenseRowsForTreemap(
         [
