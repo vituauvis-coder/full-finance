@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { MaterialIcon } from '../icons/MaterialIcon';
 
 export type MovementStatusKind = 'gain' | 'expense';
 
@@ -9,15 +10,28 @@ type Props = {
     children: ReactNode;
     onClick?: () => void;
     disabled?: boolean;
+    /** Salvando status (rede) — mostra spinner no botão. */
+    busy?: boolean;
     title?: string;
     ariaLabel?: string;
 };
 
 /** Badge de status alinhado ao legado (`expense-status-badge` em `dashboard.css`). */
-export function MovementStatusBadge({ kind, paid, children, onClick, disabled, title, ariaLabel }: Props) {
+export function MovementStatusBadge({
+    kind,
+    paid,
+    children,
+    onClick,
+    disabled,
+    busy = false,
+    title,
+    ariaLabel
+}: Props) {
     const state = paid ? 'expense-status-badge--paid' : 'expense-status-badge--pending';
     const toggle = onClick ? (kind === 'gain' ? 'gain-received-toggle' : 'expense-paid-toggle') : '';
-    const className = ['expense-status-badge', state, toggle].filter(Boolean).join(' ');
+    const className = ['expense-status-badge', state, toggle, busy ? 'btn-busy expense-status-badge--loading' : '']
+        .filter(Boolean)
+        .join(' ');
 
     if (!onClick) {
         return <span className={className}>{children}</span>;
@@ -34,13 +48,23 @@ export function MovementStatusBadge({ kind, paid, children, onClick, disabled, t
                 e.stopPropagation();
                 onClick();
             }}
-            disabled={disabled}
-            title={title ?? defaultTitle}
-            aria-label={ariaLabel ?? title ?? defaultTitle}
+            disabled={disabled || busy}
+            title={busy ? 'Salvando…' : title ?? defaultTitle}
+            aria-label={busy ? 'Salvando status' : ariaLabel ?? title ?? defaultTitle}
             aria-pressed={paid}
-            aria-busy={disabled ? true : undefined}
+            aria-busy={busy || undefined}
         >
-            {children}
+            {busy ? (
+                <MaterialIcon
+                    name="progress_activity"
+                    variant="app"
+                    opticalSize={18}
+                    className="expense-status-badge__spinner"
+                    aria-hidden
+                />
+            ) : (
+                children
+            )}
         </button>
     );
 }

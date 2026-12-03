@@ -53,14 +53,6 @@
     --tarefas-agenda-surface-elevated: #ffffff;
 }
 
-.page-content--dashboard-modern > .app-header.app-header--tarefas .header-page-emoji .app-icon {
-    color: var(--tarefas-accent-muted);
-}
-
-.page-content--dashboard-modern > .app-header.app-header--tarefas .header-page-title {
-    color: var(--tarefas-accent-muted);
-}
-
 .app-header--tarefas .header-page-actions .btn-primary.header-action-btn {
     background-color: var(--tarefas-accent);
     border-color: var(--tarefas-accent);

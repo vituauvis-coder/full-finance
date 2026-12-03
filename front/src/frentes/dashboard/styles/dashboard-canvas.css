@@ -3,10 +3,12 @@
  */
 
 #dashboard-page.dashboard-page--modern {
+    --cpt-shell-bg: transparent;
     --dashboard-canvas-shell: transparent;
-    --dashboard-canvas-border: color-mix(in srgb, var(--dash-border) 42%, transparent);
-    --dashboard-canvas-hover: color-mix(in srgb, var(--dash-text-primary) 6.5%, var(--dash-layer-canvas));
-    --dashboard-canvas-inset: var(--dash-canvas-inset-fill, color-mix(in srgb, var(--dash-text-primary) 3%, var(--dash-layer-canvas)));
+    /* Mesmo peso de borda que Cofrinhos / Entradas / Saídas (dashboard-tokens → finance-canvas-*) */
+    --dashboard-canvas-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --dashboard-canvas-hover: var(--finance-canvas-hover, color-mix(in srgb, var(--dash-text-primary) 6.5%, var(--dash-layer-canvas)));
+    --dashboard-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
     --dashboard-canvas-panel: var(
         --dash-canvas-lift-grad,
         linear-gradient(
@@ -19,111 +21,80 @@
     --dashboard-canvas-inset-highlight: var(--dash-canvas-inset-highlight, none);
 }
 
-/* Header não é irmão direto da página (ScreenSwap / ErrorBoundary no meio). */
+/* Header: dashboard-header-chrome + tokens globais (não “flutuante” no canvas) */
 .page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header {
-    background: var(--dashboard-canvas-shell) !important;
-    border: none !important;
-    border-bottom: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    margin-bottom: 0.35rem;
-    padding-block: 0.45rem 0.5rem;
-}
-
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .header-page-emoji {
-    width: auto;
-    height: auto;
-    min-width: 0;
-    padding: 0;
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0;
-    box-shadow: none !important;
-}
-
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .header-page-emoji .app-icon {
-    color: var(--dash-text-primary);
+    --app-chrome-header-bg: var(--finance-canvas-panel, var(--dashboard-canvas-panel));
+    --app-chrome-header-border: var(--dashboard-canvas-border);
+    --app-chrome-header-shadow: var(--dashboard-canvas-elev-soft);
+    --app-chrome-header-radius: 12px;
+    margin-bottom: var(--app-chrome-stack-gap, 0.5rem);
 }
 
 .page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .header-notifications .header-btn {
-    background: transparent;
-    border: none;
+    background: color-mix(in srgb, var(--dash-text-primary) 2.8%, transparent);
+    border: 1px solid var(--dashboard-canvas-border);
     border-radius: 10px;
     width: 2.35rem;
     height: 2.35rem;
     color: var(--dash-text-secondary);
-    box-shadow: none;
+    box-shadow: var(--dashboard-canvas-inset-highlight);
 }
 
 .page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .header-notifications .header-btn:hover {
     background: var(--dashboard-canvas-hover);
+    border-color: var(--dash-border-strong, var(--dash-border));
     color: var(--dash-text-primary);
-}
-
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .page-toolbar__cluster,
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .header-action-btn--icon.btn-secondary,
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .page-toolbar__icon.btn-secondary {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-}
-
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .page-toolbar__cluster:hover,
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern)
-    > .app-header
-    .header-action-btn--icon.btn-secondary:hover,
-.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) > .app-header .page-toolbar__icon.btn-secondary:hover {
-    background: var(--dashboard-canvas-hover);
-    border-color: var(--dashboard-canvas-border);
 }
 
 #dashboard-page.dashboard-page--modern > .civil-period-timeline.civil-period-timeline--surfaced,
 .page-content--dashboard-modern #dashboard-page.dashboard-page--modern > .civil-period-timeline.civil-period-timeline--surfaced {
-    background: var(--dashboard-canvas-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--dashboard-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
     margin-bottom: 0;
 }
 
+/* CivilPeriodToolbar — acento + tokens globais (não legado --primary-color solto) */
+#dashboard-page.dashboard-page--modern .civil-period-timeline.civil-period-timeline--dashboard {
+    --cpt-accent: var(--dashboard-accent, var(--dash-text-primary));
+    --cpt-accent-muted: color-mix(in srgb, var(--cpt-accent) 16%, var(--dash-layer-inset));
+    --cpt-accent-border: color-mix(in srgb, var(--cpt-accent) 36%, var(--dashboard-canvas-border));
+    --cpt-accent-hover-bg: color-mix(in srgb, var(--cpt-accent) 8%, transparent);
+    --cpt-accent-hover-border: color-mix(in srgb, var(--cpt-accent) 28%, var(--dashboard-canvas-border));
+    --cpt-year-stepper-border: var(--dashboard-canvas-border);
+}
+
+/* Faixa de meses: painel inset com contorno (vence modo “só border-bottom” do civil-period-toolbar) */
+.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern)
+    .civil-period-timeline.civil-period-timeline--dashboard.civil-period-timeline--surfaced,
+.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern)
+    .skeleton-timeline.civil-period-timeline--surfaced {
+    background: var(--dashboard-canvas-inset) !important;
+    border: 1px solid var(--dashboard-canvas-border) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--dashboard-canvas-inset-highlight) !important;
+}
+
 #dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-stepper {
-    background: transparent;
     border-color: var(--dashboard-canvas-border);
-    box-shadow: none;
-}
-
-#dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn {
-    background: transparent;
-}
-
-#dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn:hover {
-    background: var(--dashboard-canvas-hover);
+    background: color-mix(in srgb, var(--dash-text-primary) 2.8%, transparent);
+    box-shadow: var(--dashboard-canvas-inset-highlight);
 }
 
 #dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn {
-    border-color: transparent;
+    border-color: var(--dashboard-canvas-border);
     background: transparent;
     box-shadow: none;
 }
 
 #dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn:hover {
     background: var(--dashboard-canvas-hover);
-    border-color: transparent;
+    border-color: var(--dash-border-strong, var(--dash-border));
 }
 
-#dashboard-page.dashboard-page--modern .civil-period-timeline__scope-btn {
-    border-color: transparent;
-    background: transparent;
-}
-
-#dashboard-page.dashboard-page--modern .civil-period-timeline__scope-btn:hover {
-    background: var(--dashboard-canvas-hover);
-    border-color: var(--dashboard-canvas-border);
-}
-
-#dashboard-page.dashboard-page--modern .civil-period-timeline__year-stepper.is-year-scope {
-    border-color: color-mix(in srgb, var(--cpt-accent) 36%, var(--dashboard-canvas-border));
+#dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn.is-active,
+#dashboard-page.dashboard-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn.is-active:hover {
+    background: var(--cpt-accent-muted);
+    border-color: var(--cpt-accent-border);
+    color: var(--cpt-accent);
+    box-shadow: var(--dashboard-canvas-inset-highlight);
 }
 
 .page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern)
@@ -251,9 +222,8 @@
             transparent 32%
         )
         var(--dashboard-canvas-shell) !important;
-    border: none !important;
-    border-top: 1px solid var(--dashboard-canvas-border) !important;
-    border-radius: 0 !important;
+    border: 1px solid var(--dashboard-canvas-border) !important;
+    border-radius: var(--dash-surface-radius) !important;
     box-shadow: none !important;
 }
 
@@ -305,13 +275,6 @@
     box-shadow: var(--dashboard-canvas-elev-soft) !important;
 }
 
-#dashboard-page.dashboard-page--modern .skeleton-timeline.civil-period-timeline--surfaced {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 1px solid var(--dashboard-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
 
 #dashboard-page.dashboard-page--modern .skeleton-dashboard-tri-col.skeleton-panel,
 #dashboard-page.dashboard-page--modern .skeleton-dashboard-tri-col,
@@ -323,8 +286,7 @@
 
 #dashboard-page.dashboard-page--modern .reports-chart-container.dashboard-flux-chart-card.skeleton-panel {
     background: transparent !important;
-    border: none !important;
-    border-top: 1px solid var(--dashboard-canvas-border) !important;
-    border-radius: 0;
+    border: 1px solid var(--dashboard-canvas-border) !important;
+    border-radius: var(--dash-surface-radius);
     box-shadow: none !important;
 }

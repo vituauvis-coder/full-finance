@@ -10,7 +10,6 @@ export type LegacyPageId =
     | 'viagens'
     | 'viagens-milhas'
     | 'estudos'
-    | 'tools'
     | 'profile';
 
 export function tarefasHeaderMeta(pathname: string): { title: string; materialIcon: string } {
@@ -30,7 +29,6 @@ export function legacyPageIdFromPath(pathname: string): LegacyPageId | null {
     if (pathname.startsWith('/viagens/milhas')) return 'viagens-milhas';
     if (pathname.startsWith('/viagens')) return 'viagens';
     if (pathname.startsWith('/estudos')) return 'estudos';
-    if (pathname.startsWith('/ferramentas')) return 'tools';
     if (pathname.startsWith('/dinheiro/entradas')) return 'gains';
     if (pathname.startsWith('/dinheiro/saidas')) return 'expenses';
     if (pathname.startsWith('/dinheiro/planejamento')) return 'zero-budget';
@@ -45,7 +43,12 @@ export const LEGACY_PAGE_HEADERS: Record<
     { icon: string; materialIcon?: string; title: string; headerClass?: string }
 > = {
     tarefas: { icon: 'fa-check', materialIcon: 'calendar_month', title: 'Agenda', headerClass: 'app-header--tarefas' },
-    dashboard: { icon: 'fa-chart-pie', materialIcon: 'space_dashboard', title: 'Dashboard' },
+    dashboard: {
+        icon: 'fa-chart-pie',
+        materialIcon: 'space_dashboard',
+        title: 'Dashboard',
+        headerClass: 'app-header--dashboard'
+    },
     gains: { icon: 'fa-arrow-up', title: 'Entradas', headerClass: 'app-header--gains' },
     expenses: { icon: 'fa-arrow-down', title: 'Saídas', headerClass: 'app-header--expenses' },
     'zero-budget': { icon: 'fa-bullseye', title: 'Planejamento', headerClass: 'app-header--zero-budget' },
@@ -55,6 +58,5 @@ export const LEGACY_PAGE_HEADERS: Record<
     viagens: { icon: 'fa-map', materialIcon: 'flight', title: 'Viagens', headerClass: 'app-header--viagens' },
     'viagens-milhas': { icon: 'fa-map', materialIcon: 'loyalty', title: 'Milhas', headerClass: 'app-header--viagens' },
     estudos: { icon: 'fa-graduation-cap', materialIcon: 'school', title: 'Estudos', headerClass: 'app-header--estudos' },
-    tools: { icon: 'fa-tools', title: 'Ferramentas' },
     profile: { icon: 'fa-user', materialIcon: 'person', title: 'Meu Perfil' }
 };

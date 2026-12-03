@@ -99,7 +99,8 @@
     box-shadow: var(--dash-canvas-inset-highlight);
 }
 
-#gains-page.movements-page--modern .movements-extrato-panel {
+#gains-page.movements-page--modern
+    .movements-extrato-panel:not(:has(.movements-ledger-panel)):not(:has(.movements-ledger-tabbed)) {
     background: var(--gains-canvas-shell-bg) !important;
     border: none !important;
     border-top: 1px solid var(--gains-canvas-panel-border) !important;
@@ -117,7 +118,9 @@
     color: var(--gains-accent, #2ec4b6);
 }
 
-#gains-page.movements-page--modern .movements-extrato-panel .movement-filter-ribbon {
+#gains-page.movements-page--modern
+    .movements-extrato-panel:not(:has(.movements-ledger-panel)):not(:has(.movements-ledger-tabbed))
+    .movement-filter-ribbon {
     background: var(--gains-canvas-shell-bg) !important;
     border-bottom-color: var(--gains-canvas-panel-border);
     border-radius: 0 !important;

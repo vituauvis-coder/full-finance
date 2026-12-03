@@ -46,7 +46,10 @@ import {
     MovementRecurrenceEditScope,
     type RecurrenceEditScope
 } from './MovementRecurrenceEditScope';
-import { expenseRecurrenceSeriesPeers } from '@motor/dinheiro/expense-recurrence-siblings.js';
+import {
+    expenseIsImportedBankMovement,
+    expenseRecurrenceSeriesPeers
+} from '@motor/dinheiro/expense-recurrence-siblings.js';
 import { normalizeSplitScope } from '@motor/dinheiro/split-net.js';
 import {
     normalizePaidPeriodKeysToDues,
@@ -109,6 +112,7 @@ function expenseEditIsMonthlySeriesContractMigration(
     allExpenses: Movement[]
 ): boolean {
     if (!editing) return false;
+    if (expenseIsImportedBankMovement(editing)) return false;
     const rowInst = parseInt(String(editing.installmentCount ?? '1'), 10);
     if (Number.isFinite(rowInst) && rowInst >= 2) return false;
     const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
@@ -131,6 +135,7 @@ function mergedPaidPeriodKeysFromSeriesPeers(
 
 function inferInstallmentFieldCount(editing: Movement | null, allExpenses: Movement[]): number {
     if (!editing) return 1;
+    if (expenseIsImportedBankMovement(editing)) return 1;
     if (editing.recurringMonthly === true) return 1;
     const n = parseInt(String(editing.installmentCount ?? '1'), 10);
     if (Number.isFinite(n) && n >= 2) return n;

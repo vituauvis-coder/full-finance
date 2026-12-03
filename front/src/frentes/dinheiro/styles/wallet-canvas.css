@@ -12,33 +12,6 @@
     --wallet-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern:has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet {
-    background: var(--wallet-canvas-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--wallet-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
-
-.page-content--dashboard-modern
-    :has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet
-    .header-page-emoji {
-    width: auto;
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.page-content--dashboard-modern
-    :has(#wallet-page.wallet-page--modern) > .app-header.app-header--wallet
-    .header-page-emoji
-    .app-icon {
-    color: var(--wallet-blue, #2563eb);
-}
-
 #wallet-page.wallet-page--modern .movements-toolbar {
     width: 100%;
     margin: 0;
@@ -48,32 +21,8 @@
     box-shadow: none;
 }
 
-#wallet-page.wallet-page--modern .civil-period-timeline.civil-period-timeline--surfaced {
-    background: var(--wallet-canvas-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--wallet-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
-
-#wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-stepper {
-    background: transparent;
-    border-color: var(--wallet-canvas-border);
-    box-shadow: none;
-}
-
-#wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn {
-    background: transparent;
-}
-
-#wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn:hover {
-    background: var(--wallet-canvas-hover);
-}
-
 #wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn {
     border-color: transparent;
-    background: transparent;
-    box-shadow: none;
 }
 
 #wallet-page.wallet-page--modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn:hover {
@@ -228,14 +177,6 @@
     background: var(--wallet-canvas-inset);
     border: 1px solid var(--wallet-canvas-border);
     box-shadow: var(--dash-canvas-inset-highlight);
-}
-
-#wallet-page.wallet-page--modern .skeleton-timeline.civil-period-timeline--surfaced {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 1px solid var(--wallet-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
 }
 
 #wallet-page.wallet-page--modern.skeleton-page .skeleton-wallet-tri-col.dashboard-tri-col {

@@ -2,8 +2,24 @@
  * Saídas / Entradas — tabela no estilo Cofrinhos + Orçamento (grade, lift, soma acima da paginação).
  */
 
+:is(#gains-page, #expenses-page).movements-page--modern {
+    --movements-ledger-divider: color-mix(in srgb, var(--dash-border, #e5e7eb) 82%, transparent);
+    --movements-ledger-panel-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
+    --movements-ledger-panel-border: color-mix(in srgb, var(--dash-border) 58%, transparent);
+    --movements-ledger-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft, var(--dash-surface-shadow)));
+    --movements-ledger-inset-x: 0.85rem;
+    --movements-ledger-radius: 12px;
+    --movements-ledger-filter-bg: color-mix(in srgb, var(--dash-layer-inset) 88%, var(--movements-ledger-panel-bg));
+}
+
+/* Extrato ledger — filtro e grade em cartões separados (cantos arredondados) */
 :is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel:has(.movements-ledger-panel),
 :is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel:has(.movements-ledger-tabbed) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dash-stack-gap-tight);
+    width: 100%;
+    align-items: stretch;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -11,19 +27,30 @@
     overflow: visible;
 }
 
-:is(#gains-page, #expenses-page).movements-page--modern {
-    --movements-ledger-divider: color-mix(in srgb, var(--dash-border, #e5e7eb) 82%, transparent);
-    --movements-ledger-panel-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
-    --movements-ledger-panel-border: color-mix(in srgb, var(--dash-border) 58%, transparent);
-    --movements-ledger-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft, var(--dash-surface-shadow)));
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel:has(.movements-ledger-panel):not(:has(.movements-ledger-tabbed))
+    .movement-filter-ribbon {
+    margin: 0;
+    padding: 0.6rem var(--movements-ledger-inset-x);
+    border: 1px solid var(--movements-ledger-panel-border) !important;
+    border-radius: var(--movements-ledger-radius) !important;
+    background: var(--movements-ledger-filter-bg) !important;
+    box-shadow: var(--movements-ledger-elev);
+}
+
+:is(#gains-page, #expenses-page).movements-page--modern
+    .movements-extrato-panel:has(.movements-ledger-panel):not(:has(.movements-ledger-tabbed))
+    .movements-ledger-panel {
+    margin: 0;
+    width: 100%;
 }
 
 /* Abas = faixa de título (como orçamento) */
 :is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__tabs {
     display: flex;
     gap: 0.35rem;
-    margin: 0 var(--dash-surface-pad-x);
-    padding: 0.58rem 0.72rem 0.62rem;
+    margin: 0;
+    padding: 0.58rem var(--movements-ledger-inset-x) 0.62rem;
     border: 1px solid var(--movements-ledger-panel-border);
     border-bottom: 1px solid var(--movements-ledger-divider);
     border-radius: 12px 12px 0 0;
@@ -99,7 +126,7 @@
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .gains-tabbed-ledger__panel {
-    padding: 0 var(--dash-surface-pad-x) var(--dash-surface-pad-y);
+    padding: 0 0 var(--dash-surface-pad-y);
 }
 
 /* Cartão da grade */
@@ -108,7 +135,7 @@
     width: 100%;
     min-width: 0;
     border: 1px solid var(--movements-ledger-panel-border);
-    border-radius: 12px;
+    border-radius: var(--movements-ledger-radius);
     background: var(--movements-ledger-panel-bg);
     box-shadow: var(--movements-ledger-elev);
     overflow: hidden;
@@ -259,12 +286,4 @@
     .table-pagination__btn:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--movements-ledger-accent) 32%, var(--movements-ledger-divider));
     background: color-mix(in srgb, var(--movements-ledger-accent) 6%, transparent);
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .movements-extrato-panel .movements-ledger-panel {
-    margin: 0 var(--dash-surface-pad-x);
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .movements-ledger-tabbed .movements-ledger-panel {
-    margin: 0;
 }

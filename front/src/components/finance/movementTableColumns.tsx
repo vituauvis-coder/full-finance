@@ -210,12 +210,14 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                     ? { title: 'Clique para marcar como pendente', aria: 'Marcar saída como pendente (não paga)' }
                     : { title: 'Clique para confirmar / marcar como paga', aria: 'Marcar saída como paga' };
                 const meta = opts.kind === 'gain' ? gainTitles : expenseTitles;
+                const busy = statusToggleBusy?.(m.id) ?? false;
                 return (
                     <MovementStatusBadge
                         kind={opts.kind}
                         paid={paid}
                         onClick={onToggleStatus ? () => onToggleStatus(m) : undefined}
-                        disabled={statusToggleBusy?.(m.id)}
+                        disabled={busy}
+                        busy={busy}
                         title={meta.title}
                         ariaLabel={meta.aria}
                     >

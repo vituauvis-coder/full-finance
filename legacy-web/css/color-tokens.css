@@ -60,7 +60,7 @@
     --zb-accent-muted: #f2c94c;
     --zb-bg-chip: color-mix(in srgb, var(--zb-accent) var(--tone-16), transparent);
 
-    --dashboard-accent: var(--info-color);
+    --dashboard-accent: #ffffff;
     --dashboard-bg-chip: color-mix(in srgb, var(--dashboard-accent) var(--tone-16), transparent);
 
     /*

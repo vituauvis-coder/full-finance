@@ -17,6 +17,7 @@ import {
 } from './finance-preferences.js';
 import { isLoanExpense } from './loan-expense.js';
 import { movementDateToJsDate } from './movement-date.js';
+import { expenseIsImportedBankMovement } from './expense-recurrence-siblings.js';
 
 /** Dia de fechamento/vencimento (1–31). `1` é válido — não usar `!closeDay`, que confundiria com ausência. */
 function parseCardDay(value) {
@@ -449,6 +450,9 @@ export function getLoanInstallmentState(expense, now = new Date(), userProfile =
 
 /** Estado unificado para UI: empréstimo em conta usa cronograma mensal; cartão usa ciclo da fatura. */
 export function getInstallmentState(expense, account, now = new Date(), userProfile = null) {
+    if (expenseIsImportedBankMovement(expense)) {
+        return { applies: false, total: 1, paidCount: 0, remaining: 1, allPaid: false, dueDates: [] };
+    }
     const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
     if (
         (isLoanExpense(expense) || n >= 2) &&
@@ -479,7 +483,7 @@ export function getParcelNumberInFullSchedule(expense, account, dueDate, now = n
     return i >= 0 ? i + 1 : 0;
 }
 
-function scopeInstallmentStateToListPeriod(st, expense, account, now, userProfile, listPeriod) {
+export function scopeInstallmentStateToListPeriod(st, expense, account, now, userProfile, listPeriod) {
     if (!listPeriod || !st?.dueDates?.length || !st.applies) {
         return { ...st, emptyListPeriod: false };
     }
@@ -1221,6 +1225,22 @@ const EXPENSE_TABLE_BADGE_PENDING =
     '<span class="expense-status-badge expense-status-badge--pending">Pendente</span>';
 
 /**
+ * Primeiro vencimento do contrato que cai no recorte civil da lista (anel «este mês» / status).
+ * @param {{ dueDates?: Date[] } | null | undefined} st
+ * @param {{ startDate: Date, endDate: Date }} listPeriod
+ */
+export function firstInstallmentDueInListPeriod(st, listPeriod) {
+    if (!st?.dueDates?.length || !listPeriod) return null;
+    const t0Start = startOfDay(listPeriod.startDate).getTime();
+    const t0End = listPeriod.endDate.getTime();
+    for (const d of st.dueDates) {
+        const u = startOfDay(d).getTime();
+        if (u >= t0Start && u <= t0End) return d;
+    }
+    return null;
+}
+
+/**
  * Botões Pago / Pendente para alternar apenas `isPaid` (lista simples ou parcela tratada como registo único).
  */
 export function expenseTableBatchPaidToggleButton(expense) {
@@ -1248,16 +1268,7 @@ export function formatExpenseTableStatusBadgeHtml(expense, account, userProfile,
         if (creditParcelado) return EXPENSE_TABLE_BADGE_PENDING;
         return expenseTableBatchPaidToggleButton(expense);
     }
-    const t0Start = startOfDay(listPeriodMonth.startDate).getTime();
-    const t0End = listPeriodMonth.endDate.getTime();
-    let dueInMonth = null;
-    for (const d of st.dueDates) {
-        const u = startOfDay(d).getTime();
-        if (u >= t0Start && u <= t0End) {
-            dueInMonth = d;
-            break;
-        }
-    }
+    const dueInMonth = firstInstallmentDueInListPeriod(st, listPeriodMonth);
     if (!dueInMonth) return EXPENSE_TABLE_BADGE_PENDING;
     if (isInstallmentDuePaidForCashOut(expense, account, dueInMonth, userProfile, now)) {
         const eidPaid = esc(String(expense.id));

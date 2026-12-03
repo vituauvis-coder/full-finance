@@ -11,12 +11,13 @@ test('recorte histórico: 3x no mês da 1ª mostra 2 restantes mesmo se a 1ª j�
         paidCount: 3,
         remaining: 0,
         allPaid: true,
+        sliceMode: 'month',
         monthParcel: { index: 1, total: 3, paid: true, scope: 'period' }
     });
-    assert.equal(view.label, '2 restantes');
-    assert.equal(view.tone, 'open');
-    assert.equal(view.ahead, 2);
-    assert.equal(view.monthPaid, false);
+    assert.equal(view.label, 'Quitada');
+    assert.equal(view.tone, 'settled');
+    assert.equal(view.ahead, 0);
+    assert.equal(view.monthPaid, true);
 });
 
 test('recorte histórico: mês do meio de 10x mostra 7 restantes', () => {
@@ -25,10 +26,11 @@ test('recorte histórico: mês do meio de 10x mostra 7 restantes', () => {
         paidCount: 10,
         remaining: 0,
         allPaid: true,
+        sliceMode: 'month',
         monthParcel: { index: 3, total: 10, paid: true, scope: 'period' }
     });
-    assert.equal(view.label, '7 restantes');
-    assert.equal(view.tone, 'open');
+    assert.equal(view.label, 'Quitada');
+    assert.equal(view.tone, 'settled');
 });
 
 test('só a última parcela paga mostra Quitada', () => {
@@ -44,15 +46,42 @@ test('só a última parcela paga mostra Quitada', () => {
     assert.equal(view.monthPaid, true);
 });
 
-test('última parcela ainda em aberto: 1 restante', () => {
+test('última parcela ainda em aberto: Falta 1', () => {
     const view = buildExpenseInstallmentCellView({
         total: 3,
         paidCount: 2,
         remaining: 1,
         allPaid: false,
+        sliceMode: 'month',
         monthParcel: { index: 3, total: 3, paid: false, scope: 'period' }
     });
-    assert.equal(view.label, '1 restante');
+    assert.equal(view.label, 'Falta 1');
+    assert.equal(view.tone, 'open');
+});
+
+test('recorte mensal: usa parcelas à frente (total − índice), não restantes globais', () => {
+    const view = buildExpenseInstallmentCellView({
+        total: 12,
+        paidCount: 2,
+        remaining: 10,
+        allPaid: false,
+        sliceMode: 'month',
+        monthParcel: { index: 3, total: 12, paid: false, scope: 'period' }
+    });
+    assert.equal(view.label, 'Faltam 9');
+    assert.equal(view.ahead, 9);
+});
+
+test('recorte anual: parcela 8/12 em aberto', () => {
+    const view = buildExpenseInstallmentCellView({
+        total: 12,
+        paidCount: 7,
+        remaining: 5,
+        allPaid: false,
+        sliceMode: 'contract',
+        monthParcel: { index: 8, total: 12, paid: false, scope: 'period' }
+    });
+    assert.equal(view.label, 'Faltam 5');
     assert.equal(view.tone, 'open');
 });
 

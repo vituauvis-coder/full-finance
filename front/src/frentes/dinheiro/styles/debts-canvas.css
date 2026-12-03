@@ -10,14 +10,6 @@
     --debts-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern:has(#debts-page.debts-page--modern) > .app-header.app-header--debts {
-    background: var(--debts-canvas-shell);
-    border: none;
-    border-bottom: 1px solid var(--debts-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
-}
-
 #debts-page.debts-page--modern .movements-treemap-hero__summary.movements-summary .movement-summary-card,
 #debts-page.debts-page--modern .debts-summary-metrics--stack .movement-summary-card {
     background: var(--debts-canvas-panel);

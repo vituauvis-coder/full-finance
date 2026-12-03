@@ -22,7 +22,7 @@ export const DEFAULT_SCREEN_ACCENTS = {
     viagens: '#0d9488',
     zeroBudget: '#c9a227',
     estudos: '#3b82f6',
-    dashboard: '#3b82f6'
+    dashboard: '#ffffff'
 };
 
 /** Cópia congelada de `legacy-web/css/main.css` (acentos por área do portal). */
@@ -169,11 +169,11 @@ export const SCREEN_ACCENT_QUICK_PICKS = {
         { hex: '#7c3aed', label: 'Violeta' }
     ],
     dashboard: [
-        { hex: '#3b82f6', label: 'Azul painel (padrão)' },
-        { hex: '#2563eb', label: 'Royal' },
-        { hex: '#6366f1', label: 'Índigo' },
+        { hex: '#ffffff', label: 'Branco (padrão)' },
+        { hex: '#3b82f6', label: 'Azul' },
         { hex: '#0ea5e9', label: 'Céu' },
-        { hex: '#1e40af', label: 'Azul noite' }
+        { hex: '#6366f1', label: 'Índigo' },
+        { hex: '#0a84ff', label: 'Saldo' }
     ]
 };
 
@@ -313,7 +313,9 @@ export function buildScreenAccentCssProperties(resolvedPrefs) {
     out['--estudos-accent-soft'] = estudos.soft;
     out['--estudos-accent-muted'] = estudos.muted;
 
-    out['--dashboard-accent'] = normalizeHexColor(prefs.dashboard) || DEFAULT_SCREEN_ACCENTS.dashboard;
+    const dashboard = variantSet(prefs.dashboard);
+    out['--dashboard-accent'] = dashboard.accent;
+    out['--dash-chart-saldo'] = dashboard.accent;
 
     return out;
 }

@@ -3,6 +3,7 @@ import { AppBrandKey, readBrandStorage, writeBrandStorage } from './appBrand';
 const VOLUME = 0.4;
 const DELETE_SOUND_URL = '/sounds/delete.mp3';
 const SAVE_SOUND_URL = '/sounds/save.mp3';
+const CELEBRATE_SOUND_URL = '/sounds/celebrate.mp3';
 
 function prefersReducedMotion() {
     try {
@@ -30,7 +31,17 @@ function canPlay() {
     return isUiSoundEnabled() && !prefersReducedMotion();
 }
 
+let primed = false;
+
+function primeAudio() {
+    if (primed) return;
+    primed = true;
+    const ctx = getAudioContext();
+    if (ctx?.state === 'suspended') void ctx.resume();
+}
+
 function playUrl(url: string) {
+    primeAudio();
     const a = new Audio(url);
     a.volume = VOLUME;
     return a.play().then(() => undefined);
@@ -64,6 +75,7 @@ function playPingOsc() {
 
 export function playPingSound() {
     if (!canPlay()) return;
+    primeAudio();
     playUrl(SAVE_SOUND_URL).catch(() => {
         try {
             playPingOsc();
@@ -71,6 +83,61 @@ export function playPingSound() {
             /* ignore */
         }
     });
+}
+
+type CelebrateNote = { f: number; t: number; d: number; type: OscillatorType; vol?: number };
+
+/** Jingle curto estilo 8-bit (síntese — inspirado em fanfarra de “missão cumprida”). */
+function playCelebrateFanfare() {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const notes: CelebrateNote[] = [
+        { f: 523.25, t: 0, d: 0.07, type: 'square', vol: 0.11 },
+        { f: 659.25, t: 0.075, d: 0.07, type: 'square', vol: 0.11 },
+        { f: 783.99, t: 0.15, d: 0.07, type: 'square', vol: 0.11 },
+        { f: 1046.5, t: 0.225, d: 0.16, type: 'square', vol: 0.12 },
+        { f: 392, t: 0.42, d: 0.09, type: 'triangle', vol: 0.1 },
+        { f: 523.25, t: 0.52, d: 0.09, type: 'triangle', vol: 0.1 },
+        { f: 659.25, t: 0.62, d: 0.09, type: 'triangle', vol: 0.1 },
+        { f: 783.99, t: 0.72, d: 0.28, type: 'triangle', vol: 0.11 }
+    ];
+    const t0 = ctx.currentTime;
+    const stopAt = t0 + 1.05;
+    for (const n of notes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = n.type;
+        osc.frequency.setValueAtTime(n.f, t0 + n.t);
+        const peak = n.vol ?? 0.1;
+        g.gain.setValueAtTime(0.0001, t0 + n.t);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + n.t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.t + n.d);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t0 + n.t);
+        osc.stop(t0 + n.t + n.d + 0.02);
+    }
+    setTimeout(() => {
+        void ctx.close();
+    }, 1150);
+}
+
+export function playCelebrateSound() {
+    if (!canPlay()) return;
+    primeAudio();
+    playUrl(CELEBRATE_SOUND_URL).catch(() => {
+        try {
+            playCelebrateFanfare();
+        } catch {
+            /* ignore */
+        }
+    });
+}
+
+/** Pagar saída: fanfarra se a fatura do cartão zerou; senão o ping habitual. */
+export function playExpenseMarkPaidSound(opts?: { creditCardInvoiceCleared?: boolean }) {
+    if (opts?.creditCardInvoiceCleared) playCelebrateSound();
+    else playPingSound();
 }
 
 function playTrashNoise() {

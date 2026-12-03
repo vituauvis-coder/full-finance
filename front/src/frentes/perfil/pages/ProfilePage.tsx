@@ -7,6 +7,7 @@ import { ProfileAccountAccessCard } from '../components/ProfileAccountAccessCard
 import { ProfileTravelDocumentCard } from '../components/ProfileTravelDocumentCard';
 import { ProfileWalletPrefsCard } from '../components/ProfileWalletPrefsCard';
 import { ProfileAgentTokensCard } from '../components/ProfileAgentTokensCard';
+import { ProfileOpenFinanceCard } from '../components/ProfileOpenFinanceCard';
 import { useProfilePage } from '../hooks/useProfilePage';
 import { ScreenLoader } from '../../../components/ui/ScreenLoader';
 
@@ -59,6 +60,7 @@ export function ProfilePage() {
                         onSavePassword={m.savePassword}
                     />
                     <ProfileAgentTokensCard />
+                    <ProfileOpenFinanceCard />
                     <ProfileTravelDocumentCard />
                     <ProfileAppearanceCard
                         currency={m.currency}

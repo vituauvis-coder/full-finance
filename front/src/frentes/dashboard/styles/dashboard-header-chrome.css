@@ -1,19 +1,24 @@
-/* Topo = mesma camada raised que timeline e KPIs (não --bg-light #262626) */
+/* App header (LegacyAppHeader) — cartão raised reutilizável; acento por tela em dashboard-app-header-accents.css */
 
 .page-content--dashboard-modern > .app-header,
 .page-content--profile-modern > .app-header {
-    margin-bottom: var(--dash-stack-gap);
-    padding: 0.65rem 1rem 0.65rem 0.85rem;
-}
-
-.page-content--dashboard-modern > .app-header {
-    flex-wrap: nowrap;
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: var(--dash-toolbar-gap);
+    padding: var(--app-chrome-header-pad-block) var(--app-chrome-header-pad-inline-end)
+        var(--app-chrome-header-pad-block) var(--app-chrome-header-pad-inline-start);
+    box-sizing: border-box;
+    background: var(--app-chrome-header-bg) !important;
+    border: 1px solid var(--app-chrome-header-border) !important;
+    border-radius: var(--app-chrome-header-radius) !important;
+    box-shadow: var(--app-chrome-header-shadow) !important;
 }
 
 .page-content--dashboard-modern > .app-header .header-left {
     flex: 0 0 auto;
+    min-width: 0;
 }
 
 .page-content--dashboard-modern .header-right {
@@ -41,24 +46,27 @@
     gap: var(--dash-toolbar-gap);
 }
 
-.page-content--dashboard-modern .header-page-title,
-.page-content--profile-modern .header-page-title {
-    color: var(--dash-text-primary);
-    letter-spacing: -0.02em;
+.page-content--dashboard-modern .header-page-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
 }
 
 .page-content--dashboard-modern .header-page-emoji {
+    flex-shrink: 0;
+    width: 2.35rem;
+    height: 2.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
     background: var(--dash-layer-inset);
     border: 1px solid var(--dash-border);
     border-radius: 10px;
     box-shadow: none;
 }
 
-.page-content--dashboard-modern .header-page-emoji .app-icon {
-    color: var(--dash-text-primary);
-}
-
-/* Chips: poço inset dentro do header raised */
 .page-content--dashboard-modern .page-toolbar__cluster {
     background: var(--dash-layer-inset);
     border: 1px solid var(--dash-border);

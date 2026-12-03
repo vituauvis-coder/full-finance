@@ -2,8 +2,10 @@ import { isCreditCardType } from './account-type.js';
 import { calendarDayKeyFromDate } from './cash-out-periods.js';
 import {
     getInstallmentDueDates,
+    getInstallmentState,
     getLoanInstallmentDueDates,
-    isCardFaturaLinkedSubscription
+    isCardFaturaLinkedSubscription,
+    isInstallmentDuePaidForCashOut
 } from './credit-installments.js';
 import { isLoanExpense } from './loan-expense.js';
 import { movementCivilDate, movementDateToJsDate } from './movement-date.js';
@@ -162,6 +164,47 @@ export function expenseListDisplayDueDate(expense, account, periodStart, periodE
     }
 
     return null;
+}
+
+function startOfDayAnchor(d) {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return x;
+}
+
+/**
+ * Vencimento de referência no recorte da lista: primeira parcela em aberto no intervalo;
+ * se todas pagas no intervalo, a última (rótulo / desfazer confirmação).
+ */
+export function expenseAnchorDueInListPeriod(
+    expense,
+    account,
+    periodStart,
+    periodEnd,
+    userProfile = null,
+    now = new Date()
+) {
+    const start = periodStart instanceof Date ? periodStart : new Date(periodStart);
+    const end = periodEnd instanceof Date ? periodEnd : new Date(periodEnd);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+
+    const st = getInstallmentState(expense, account, now, userProfile);
+    if (st.applies && st.dueDates?.length) {
+        const t0 = startOfDayAnchor(start).getTime();
+        const t1 = end.getTime();
+        const inPeriod = st.dueDates.filter((d) => {
+            const u = startOfDayAnchor(d).getTime();
+            return u >= t0 && u <= t1;
+        });
+        if (inPeriod.length) {
+            for (const d of inPeriod) {
+                if (!isInstallmentDuePaidForCashOut(expense, account, d, userProfile, now)) return d;
+            }
+            return inPeriod[inPeriod.length - 1];
+        }
+    }
+
+    return expenseListDisplayDueDate(expense, account, start, end);
 }
 
 /**

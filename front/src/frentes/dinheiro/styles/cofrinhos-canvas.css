@@ -16,40 +16,6 @@
     --cofrinhos-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern
-    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos {
-    background: var(--cofrinhos-canvas-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--cofrinhos-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
-
-.page-content--dashboard-modern
-    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
-    .header-page-emoji {
-    width: auto;
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.page-content--dashboard-modern
-    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
-    .header-page-emoji
-    .app-icon {
-    color: var(--cofrinhos-accent, #8b5cf6);
-}
-
-.page-content--dashboard-modern
-    :has(#cofrinhos-page.cofrinhos-page--modern) > .app-header.app-header--cofrinhos
-    .header-page-title {
-    color: var(--cofrinhos-accent, #8b5cf6);
-}
-
 /* KPIs + treemap (vence dashboard-surfaces e cofrinhos-page-spacing) */
 #cofrinhos-page.cofrinhos-page--modern > .summary-cards.movements-summary .movement-summary-card,
 #cofrinhos-page.cofrinhos-page--modern
@@ -156,10 +122,12 @@
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter.movement-filter-ribbon {
-    background: transparent !important;
-    border-color: var(--cofrinhos-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
+    margin-bottom: 0.55rem;
+    padding: 0.58rem 0.85rem;
+    background: var(--cofrinhos-canvas-inset-bg) !important;
+    border: 1px solid var(--cofrinhos-canvas-panel-border) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--dash-canvas-inset-highlight, none);
 }
 
 #cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger-filter .movement-filter-ribbon__group,
@@ -258,4 +226,53 @@
     background: transparent !important;
     box-shadow: none !important;
     border-color: var(--cofrinhos-canvas-panel-border) !important;
+}
+
+/* Extrato — grade em cartão (paridade caixinhas / entradas) */
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger {
+    --cofrinhos-ledger-statement-inset: 0.85rem;
+    padding: 0.95rem 0 1rem;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__statement[role='table'] {
+    margin-top: 0.1rem;
+    padding: 0 0 0.3rem;
+    border: 1px solid var(--cofrinhos-canvas-panel-border);
+    border-radius: 12px;
+    background: var(--cofrinhos-canvas-panel-bg);
+    box-shadow: var(--cofrinhos-canvas-elev);
+    overflow: hidden;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__statement:has(+ .table-pagination-host) {
+    border-radius: 12px 12px 0 0;
+    padding-bottom: 0.2rem;
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__header {
+    margin-bottom: 0;
+    padding: 0.52rem var(--cofrinhos-ledger-statement-inset) 0.48rem;
+    background: color-mix(in srgb, var(--dash-text-primary) 2.5%, transparent);
+    border-bottom: 1px solid var(--cofrinhos-canvas-border);
+    color: color-mix(in srgb, var(--dash-text-primary) 52%, var(--dash-text-secondary));
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger .cofrinho-statement__row {
+    padding-left: var(--cofrinhos-ledger-statement-inset);
+    padding-right: var(--cofrinhos-ledger-statement-inset);
+    border-bottom-color: color-mix(in srgb, var(--cofrinhos-canvas-border) 52%, transparent);
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger .cofrinho-statement__row:hover {
+    background: color-mix(in srgb, var(--cofrinhos-accent, #7c3aed) 7%, transparent);
+}
+
+#cofrinhos-page.cofrinhos-page--modern .cofrinhos-ledger__statement + .table-pagination-host {
+    margin-top: 0;
+    padding: 0.38rem var(--cofrinhos-ledger-statement-inset) 0.25rem;
+    border: 1px solid var(--cofrinhos-canvas-panel-border);
+    border-top: 1px solid color-mix(in srgb, var(--cofrinhos-canvas-border) 72%, transparent);
+    border-radius: 0 0 12px 12px;
+    background: color-mix(in srgb, var(--dash-text-primary) 2.2%, var(--cofrinhos-canvas-panel-bg));
+    box-shadow: var(--cofrinhos-canvas-elev);
 }

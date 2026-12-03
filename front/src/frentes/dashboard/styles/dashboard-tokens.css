@@ -64,9 +64,23 @@
     --finance-canvas-inset: var(--dash-canvas-inset-fill);
     --finance-canvas-hover: color-mix(in srgb, var(--dash-text-primary) 6%, var(--dash-layer-canvas));
 
-    /* Ritmo vertical e gutters (header → timeline → KPIs → blocos) */
-    --dash-stack-gap: 1.25rem;
-    --dash-stack-gap-tight: 0.75rem;
+    /* CivilPeriodToolbar + topo do app (um token → todas as telas) */
+    --cpt-shell-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
+    --cpt-shell-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --app-chrome-header-bg: var(--cpt-shell-bg);
+    --app-chrome-header-border: var(--dash-surface-border);
+    --app-chrome-header-radius: var(--dash-surface-radius);
+    --app-chrome-header-shadow: var(--finance-canvas-elev, var(--dash-surface-shadow));
+    --app-chrome-header-pad-block: 0.52rem;
+    --app-chrome-header-pad-inline-end: 0.85rem;
+    --app-chrome-header-pad-inline-start: 0.75rem;
+    --cpt-shell-pad-block: 0.48rem;
+    --cpt-shell-pad-inline: 0.65rem;
+    /* Ritmo vertical único: header → filtro → blocos da página */
+    --app-chrome-stack-gap: 0.72rem;
+    --dash-stack-gap: var(--app-chrome-stack-gap);
+    --cpt-inline-gap: 0.4rem;
+    --dash-stack-gap-tight: 0.55rem;
     --dash-surface-pad-y: 1.15rem;
     --dash-surface-pad-x: 1.25rem;
     --dash-toolbar-gap: 0.65rem;
@@ -80,7 +94,7 @@
     --dash-chart-expense: var(--expenses-accent, var(--dash-v-coral));
     --dash-chart-net: #eceae4;
     --dash-chart-net-neg: var(--expenses-accent, var(--dash-v-coral));
-    --dash-chart-saldo: #0a84ff;
+    --dash-chart-saldo: var(--dashboard-accent, #ffffff);
     --dash-chart-tooltip-cursor: rgba(0, 0, 0, 0.04);
 
     /* Estorno = família Entradas */
@@ -108,6 +122,7 @@
 [data-theme='dark'] #metas-page.metas-page--modern,
 [data-theme='dark'] #debts-page.debts-page--modern,
 [data-theme='dark'] #cofrinhos-page.cofrinhos-page--modern,
+[data-theme='dark'] #wallet-page.wallet-page--modern,
 [data-theme='dark'] #profile-page.profile-page--modern,
 [data-theme='dark'] #estudos-page.estudos-page {
     --dash-text-primary: #f5f5f7;
@@ -157,6 +172,22 @@
     --finance-canvas-inset: var(--dash-canvas-inset-fill);
     --finance-canvas-hover: color-mix(in srgb, #f4f4f6 6.5%, var(--dash-layer-canvas));
 
+    --cpt-shell-bg: var(--finance-canvas-panel, var(--dash-canvas-lift-grad, var(--dash-surface-bg)));
+    --cpt-shell-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
+    --app-chrome-header-bg: var(--cpt-shell-bg);
+    --app-chrome-header-border: var(--dash-surface-border);
+    --app-chrome-header-radius: var(--dash-surface-radius);
+    --app-chrome-header-shadow: var(--finance-canvas-elev, var(--dash-surface-shadow));
+    --app-chrome-header-pad-block: 0.52rem;
+    --app-chrome-header-pad-inline-end: 0.85rem;
+    --app-chrome-header-pad-inline-start: 0.75rem;
+    --cpt-shell-pad-block: 0.48rem;
+    --cpt-shell-pad-inline: 0.65rem;
+    --app-chrome-stack-gap: 0.72rem;
+    --dash-stack-gap: var(--app-chrome-stack-gap);
+    --cpt-inline-gap: 0.4rem;
+    --dash-stack-gap-tight: 0.55rem;
+
     --dash-v-turquesa: #2ec4b6;
     --dash-v-coral: #ff5a36;
 
@@ -164,7 +195,7 @@
     --dash-chart-expense: var(--expenses-accent, var(--dash-v-coral));
     --dash-chart-net: #dddcd8;
     --dash-chart-net-neg: var(--expenses-accent, var(--dash-v-coral));
-    --dash-chart-saldo: #64d2ff;
+    --dash-chart-saldo: var(--dashboard-accent, #ffffff);
     --dash-chart-tooltip-cursor: rgba(255, 255, 255, 0.05);
 
     --dash-estorno: var(--gains-accent, var(--dash-chart-gain));

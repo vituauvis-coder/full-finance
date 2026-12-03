@@ -26,7 +26,7 @@
 
 /* —— Layout compacto + hero (paridade Entradas / Cofrinhos) —— */
 #debts-page.movements-page--modern.movements-page--compact {
-    gap: calc(var(--dash-stack-gap) * 0.92);
+    gap: var(--dash-stack-gap);
 }
 
 #debts-page.movements-page--modern .movements-treemap-hero {

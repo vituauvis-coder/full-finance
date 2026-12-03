@@ -10,24 +10,6 @@
     --estudos-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern
-    :has(#estudos-page.estudos-page--home) > .app-header.app-header--estudos {
-    background: var(--estudos-canvas-shell);
-    border: none;
-    border-bottom: 1px solid var(--estudos-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
-}
-
-/* Material Symbols no header — paridade título (não herdar --dash-text-primary do chrome) */
-.page-content--dashboard-modern > .app-header.app-header--estudos .header-page-emoji .app-icon {
-    color: var(--estudos-accent-muted, var(--estudos-accent));
-}
-
-.page-content--dashboard-modern > .app-header.app-header--estudos .header-page-title {
-    color: var(--estudos-accent-muted, var(--estudos-accent));
-}
-
 #estudos-page.estudos-page--modern.estudos-page--home
     .movements-treemap-hero__summary.movements-summary
     .movement-summary-card {

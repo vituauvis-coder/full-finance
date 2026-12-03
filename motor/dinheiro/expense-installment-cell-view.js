@@ -1,5 +1,38 @@
 import { formatCurrency } from './format-currency.js';
 
+function remainingOpenCount(parts) {
+    return Math.max(0, Number(parts?.remaining) || 0);
+}
+
+/** Pílula «Faltam N» no recorte mensal: parcelas depois deste mês; no recorte anual, restantes no contrato. */
+function faltamLabelCount(sliceMode, monthParcel, ahead, remContrato, monthPaid, isLast) {
+    if (sliceMode === 'month' && monthParcel && Number.isFinite(monthParcel.index)) {
+        if (isLast && !monthPaid) return 1;
+        if (ahead > 0) return ahead;
+        return !monthPaid ? 1 : 0;
+    }
+    return remContrato > 0 ? remContrato : 1;
+}
+
+/** Rótulo da pílula: «Falta 1» / «Faltam N» quando ainda há parcelas. */
+export function formatFaltamParcelasLabel(count) {
+    const n = Math.max(1, Math.round(Number(count) || 0));
+    return n === 1 ? 'Falta 1' : `Faltam ${n}`;
+}
+
+function openFaltamView(parts, extra = {}) {
+    const rem = remainingOpenCount(parts);
+    const n = rem > 0 ? rem : 1;
+    return {
+        label: formatFaltamParcelasLabel(n),
+        monthLine: '',
+        tone: 'open',
+        monthPaid: false,
+        ahead: n,
+        ...extra
+    };
+}
+
 /**
  * Modelo visual da coluna Parcelas — recorte do mês filtrado.
  * Conta quantas parcelas faltavam *depois* da parcela daquele mês (total − índice).
@@ -29,15 +62,14 @@ export function buildExpenseInstallmentCellView(parts) {
         const ahead = Math.max(0, parcelTotal - parcelIndex);
         const isLast = parcelIndex >= parcelTotal;
         const monthPaid = !!mp.paid;
+        const sliceMode = parts.sliceMode === 'contract' ? 'contract' : 'month';
 
-        if (isLast && monthPaid) {
+        if (sliceMode === 'contract' && parts.allPaid) {
             return {
                 label: 'Quitada',
                 monthLine: '',
-                monthHint: `Última parcela (${parcelIndex}/${parcelTotal})`,
-                title: [paidHint + ` de ${total}`, `Parcela ${parcelIndex}/${parcelTotal} — quitada neste mês`].join(
-                    ' · '
-                ),
+                monthHint: `Contrato quitado (${total}/${total})`,
+                title: [paidHint + ` de ${total}`].join(' · '),
                 tone: 'settled',
                 monthNone: false,
                 parcelIndex,
@@ -47,22 +79,83 @@ export function buildExpenseInstallmentCellView(parts) {
             };
         }
 
-        // Meses anteriores ao fim do contrato: sempre o que faltava após aquele mês.
-        // Na última ainda em aberto, conta ela mesma.
-        const show = ahead > 0 ? ahead : 1;
-        const label = show === 1 ? '1 restante' : `${show} restantes`;
-        return {
-            label,
-            monthLine: '',
-            monthHint: `Parcela ${parcelIndex} de ${parcelTotal} · ${show} após este mês`,
-            title: [paidHint + ` de ${total}`, label, `Parcela ${parcelIndex}/${parcelTotal}`].join(' · '),
-            tone: 'open',
-            monthNone: false,
-            parcelIndex,
-            parcelTotal,
-            ahead: show,
-            monthPaid: false
-        };
+        if (isLast && monthPaid) {
+            return {
+                label: 'Quitada',
+                monthLine: '',
+                monthHint: `Última parcela (${parcelIndex}/${parcelTotal})`,
+                title: [paidHint + ` de ${total}`, `Parcela ${parcelIndex}/${parcelTotal} — quitada`].join(' · '),
+                tone: 'settled',
+                monthNone: false,
+                parcelIndex,
+                parcelTotal,
+                ahead: 0,
+                monthPaid: true
+            };
+        }
+
+        const hintParcela = `Parcela ${parcelIndex}/${parcelTotal}`;
+
+        if (parts.allPaid) {
+            return {
+                label: 'Quitada',
+                monthLine: '',
+                monthHint: hintParcela,
+                title: [paidHint + ` de ${total}`, `Contrato quitado — ${hintParcela}`].join(' · '),
+                tone: 'settled',
+                monthNone: false,
+                parcelIndex,
+                parcelTotal,
+                ahead: 0,
+                monthPaid: true
+            };
+        }
+
+        const remContrato = remainingOpenCount(parts);
+        const aindaFalta = remContrato > 0 || !monthPaid;
+        const faltamN = faltamLabelCount(sliceMode, mp, ahead, remContrato, monthPaid, isLast);
+
+        if (aindaFalta && faltamN > 0) {
+            const label = formatFaltamParcelasLabel(faltamN);
+            const hint =
+                sliceMode === 'contract'
+                    ? monthPaid
+                        ? `${hintParcela} paga · ${label.toLowerCase()} no contrato`
+                        : isLast
+                          ? `${hintParcela} — última em aberto`
+                          : `${hintParcela} em aberto`
+                    : monthPaid
+                      ? `${hintParcela} paga neste mês · ${label.toLowerCase()} no contrato`
+                      : isLast
+                        ? `${hintParcela} — última em aberto`
+                        : `${hintParcela} · ${label.toLowerCase()}`;
+            return {
+                ...openFaltamView(parts, {
+                    label,
+                    monthHint: hint,
+                    title: [paidHint + ` de ${total}`, label, hintParcela].join(' · '),
+                    monthNone: false,
+                    parcelIndex,
+                    parcelTotal,
+                    ahead: faltamN
+                })
+            };
+        }
+
+        if (monthPaid) {
+            return {
+                label: `${parcelIndex}/${parcelTotal} paga`,
+                monthLine: '',
+                monthHint: hintParcela,
+                title: [paidHint + ` de ${total}`, `Parcela ${parcelIndex}/${parcelTotal} paga`].join(' · '),
+                tone: 'settled',
+                monthNone: false,
+                parcelIndex,
+                parcelTotal,
+                ahead: 0,
+                monthPaid: true
+            };
+        }
     }
 
     if (parts.allPaid) {
@@ -80,20 +173,18 @@ export function buildExpenseInstallmentCellView(parts) {
         };
     }
 
-    const remaining = Math.max(0, Number(parts.remaining) || 0);
+    const remaining = remainingOpenCount(parts);
     if (remaining > 0) {
-        const label = remaining === 1 ? '1 restante' : `${remaining} restantes`;
+        const label = formatFaltamParcelasLabel(remaining);
         return {
-            label,
-            monthLine: '',
-            monthHint: `${paidCount} pagas · ${remaining} em aberto`,
-            title: [paidHint + ` de ${total}`, label, 'Nenhuma parcela cai no período filtrado'].join(' · '),
-            tone: 'open',
-            monthNone: true,
-            parcelIndex: null,
-            parcelTotal: total,
-            ahead: remaining,
-            monthPaid: false
+            ...openFaltamView(parts, {
+                label,
+                monthHint: `${paidCount} pagas · ${label.toLowerCase()} no contrato`,
+                title: [paidHint + ` de ${total}`, label, 'Sem parcela âncora neste recorte'].join(' · '),
+                monthNone: true,
+                parcelIndex: null,
+                parcelTotal: total
+            })
         };
     }
 

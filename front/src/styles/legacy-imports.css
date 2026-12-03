@@ -28,6 +28,9 @@
 @import '../frentes/dashboard/styles/dashboard-modern.css';
 @import '../frentes/dashboard/styles/dashboard-surfaces.css';
 @import '../frentes/dashboard/styles/dashboard-header-chrome.css';
+@import '../frentes/dashboard/styles/dashboard-app-header-accents.css';
+@import '../frentes/dashboard/styles/dashboard-app-chrome-stack.css';
+@import '../components/finance/civil-period-toolbar.css';
 @import '../frentes/dashboard/styles/dashboard-flux-chart.css';
 @import '../frentes/dashboard/styles/dashboard-portal-tooltip.css';
 @import '../frentes/dashboard/styles/dashboard-heatmap-legend.css';

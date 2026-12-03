@@ -47,7 +47,7 @@
 :is(#gains-page, #expenses-page, #cofrinhos-page).movements-page--modern .movements-treemap-hero {
     display: grid;
     grid-template-columns: minmax(12.75rem, 15.25rem) minmax(0, 1fr);
-    gap: 0.7rem;
+    gap: var(--dash-stack-gap);
     width: 100%;
     align-items: stretch;
     min-height: 0;
@@ -59,7 +59,7 @@
     justify-content: stretch;
     align-self: stretch;
     height: 100%;
-    gap: 0.45rem;
+    gap: var(--dash-stack-gap-tight);
     margin-bottom: 0;
     min-width: 0;
     min-height: 0;
@@ -440,7 +440,7 @@
 
 /* —— Entradas / Saídas: escala compacta (mesma proporção) —— */
 :is(#gains-page, #expenses-page).movements-page--modern.movements-page--compact {
-    gap: calc(var(--dash-stack-gap) * 0.92);
+    gap: var(--dash-stack-gap);
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern.movements-page--compact .movements-summary .card-content p.movement-summary-card__value {
@@ -1204,6 +1204,73 @@
     cursor: pointer;
 }
 
+/* Parcelas em aberto — amarelo (lista principal + modais) */
+:is(#expenses-page, #expenses-page *) #expenses-table .expenses-installment-stack,
+#expenses-page #expenses-table .expenses-installment-stack {
+    --exp-inst-pill-w: 6.35rem;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+:is(#expenses-page, #expenses-page *) #expenses-table .expenses-installment-cell__label,
+#expenses-page #expenses-table .expenses-installment-cell__label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--exp-inst-pill-w, 6.35rem);
+    min-height: 1.35rem;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+
+:is(#expenses-page, #expenses-page *) #expenses-table .expenses-installment-cell--open .expenses-installment-cell__label,
+#expenses-page #expenses-table .expenses-installment-cell--open .expenses-installment-cell__label {
+    color: var(--warning-text);
+    background: var(--warning-chip-bg);
+    border-color: var(--warning-chip-border-strong);
+}
+
+:is(#expenses-page, #expenses-page *) #expenses-table .expenses-installment-cell--settled .expenses-installment-cell__label,
+#expenses-page #expenses-table .expenses-installment-cell--settled .expenses-installment-cell__label {
+    /* Paridade com `.expense-status-badge--paid` (dashboard.css) */
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.15);
+    border-color: rgba(74, 222, 128, 0.25);
+    font-weight: 600;
+}
+
+:is(#gains-page, #expenses-page) button.expense-status-badge.expense-status-badge--loading,
+:is(#gains-page, #expenses-page) #gains-table button.expense-status-badge.expense-status-badge--loading,
+:is(#gains-page, #expenses-page) #expenses-table button.expense-status-badge.expense-status-badge--loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.95rem;
+    min-height: 1.42rem;
+    cursor: wait;
+    opacity: 1;
+}
+
+.expense-status-badge--loading .expense-status-badge__spinner {
+    display: block;
+    animation: expense-status-badge-spin 0.85s linear infinite;
+}
+
+@keyframes expense-status-badge-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-stack,
 .expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-stack {
     --exp-inst-pill-w: 6.35rem;
@@ -1250,10 +1317,10 @@
 
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-cell--settled .expenses-installment-cell__label,
 .expense-invoice-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) .expenses-installment-cell--settled .expenses-installment-cell__label {
-    color: #15803d;
-    background: color-mix(in srgb, var(--gains-accent) 16%, transparent);
-    border-color: color-mix(in srgb, var(--gains-accent) 38%, transparent);
-    font-weight: 700;
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.15);
+    border-color: rgba(74, 222, 128, 0.25);
+    font-weight: 600;
 }
 
 .expense-lines-detail.movements-page--modern :is(#expense-invoice-detail-table, #expense-detail-view-table) td.expenses-td-status,

@@ -1464,7 +1464,7 @@
 }
 
 #wallet-page.wallet-page--modern .wallet-card-catalog__institution-tile .material-symbols-rounded,
-#wallet-page.wallet-page--modern .wallet-card-catalog__institution-tile .material-symbols-outlined {
+#wallet-page.wallet-page--modern .wallet-card-catalog__institution-tile .material-symbols-rounded {
     font-size: 1.75rem;
     opacity: 0.8;
 }

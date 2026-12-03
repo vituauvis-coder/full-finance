@@ -41,12 +41,12 @@ export function isExpenseInstallmentMonthRingMode(
     );
 }
 
-/** Período das pílulas de parcelas (null = contrato inteiro no ano / todos os anos). */
+/** Período das pílulas de parcelas (null só em «todos os anos»). */
 export function expenseInstallmentListPeriodForPills(period: string, bounds: {
     startDate: Date;
     endDate: Date;
 }) {
-    if (isCivilYearPeriod(period) || isAllYearsPeriod(period)) return null;
+    if (isAllYearsPeriod(period)) return null;
     return bounds;
 }
 

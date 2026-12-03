@@ -1,11 +1,14 @@
 import {
     canConfirmInstallmentPeriodForCashOut,
+    firstInstallmentDueInListPeriod,
     getInstallmentState,
     isInstallmentDuePaidForCashOut,
     shouldDeferCashOutForMonthlyFixedSeries
 } from '@motor/dinheiro/credit-installments.js';
 import {
+    expenseAnchorDueInListPeriod,
     expenseIndefiniteMonthlyRepeat,
+    expenseListDisplayDueDate,
     recurringMonthlyOccurrenceInPeriod
 } from '@motor/dinheiro/expense-list-period.js';
 import {
@@ -14,9 +17,83 @@ import {
     monthKeyFromDate,
     parseCashOutConfirmedPeriods
 } from './financePreferences';
-import { isCreditCardType, isPixBankAccountType } from './accounts';
+import { accountEligibleForExpensePix } from '@motor/dinheiro/expense-payment-accounts.js';
+import { expenseRecurrenceSeriesPeers } from '@motor/dinheiro/expense-recurrence-siblings.js';
+import { isCreditCardType } from './accounts';
 import { movementDate } from './period';
 import type { Account, Movement, UserProfile } from './types/finance';
+
+type ToggleRowMeta = Movement & {
+    __instDueDate?: Date;
+    __instPeriodKey?: string;
+};
+
+export function resolveExpenseToggleExpenseId(m: Movement): string {
+    const id = String(m.id ?? '');
+    if (id.includes('::inst-')) return id.split('::inst-')[0]!;
+    if (id.includes('::syn-')) return id.split('::syn-')[0]!;
+    return id;
+}
+
+export type ExpenseUnpaidCashOutPlan =
+    | { kind: 'confirm'; expenseId: string; periodKey: string; due: Date }
+    | { kind: 'batch-is-paid'; expenseId: string };
+
+/**
+ * Saídas em conta (PIX/banco): divisão mensal, recorrente ou N× exigem `confirm-cash-out`;
+ * só `isPaid` não atualiza o badge «Pendente».
+ */
+export function planExpenseUnpaidCashOutToggle(
+    m: Movement,
+    account: Account | undefined,
+    userProfile: UserProfile | null | undefined,
+    listPeriod: ExpenseListPeriod | null | undefined,
+    allExpenses: Movement[] | null | undefined,
+    now: Date = new Date()
+): ExpenseUnpaidCashOutPlan | null {
+    if (!account || isCreditCardType(account.type)) return null;
+    if (!accountEligibleForExpensePix(account)) return null;
+    if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now)) return null;
+
+    const expenseId = resolveExpenseToggleExpenseId(m);
+    const stored = allExpenses?.find((e) => e.id === expenseId) ?? m;
+    const inst = m as ToggleRowMeta;
+
+    const due =
+        inst.__instDueDate && !Number.isNaN(inst.__instDueDate.getTime())
+            ? inst.__instDueDate
+            : (expenseDueInListPeriod(stored, account, userProfile, listPeriod, now) ??
+              movementDate(m));
+
+    if (Number.isNaN(due.getTime())) return null;
+
+    const periodKey = (inst.__instPeriodKey && String(inst.__instPeriodKey).trim()) || calendarDayKeyFromDate(due);
+
+    const st = getInstallmentState(stored, account, now, userProfile);
+    const seriesMonthly = expenseRecurrenceSeriesPeers(stored, allExpenses ?? []).length >= 2;
+    const deferFixed = shouldDeferCashOutForMonthlyFixedSeries(stored, account, userProfile);
+    const recurring = stored.recurringMonthly === true;
+    const installmentContract = st.applies && st.total >= 2;
+
+    const confirmed = parseCashOutConfirmedPeriods(stored);
+    const periodSettled = isPeriodConfirmedForDebit(confirmed, due);
+    const instOpen =
+        installmentContract && !isInstallmentDuePaidForCashOut(stored, account, due, userProfile, now);
+
+    const needsConfirm =
+        seriesMonthly ||
+        deferFixed ||
+        recurring ||
+        installmentContract ||
+        instOpen ||
+        !periodSettled;
+
+    if (needsConfirm) {
+        return { kind: 'confirm', expenseId, periodKey, due };
+    }
+
+    return { kind: 'batch-is-paid', expenseId };
+}
 
 export type ExpenseListPeriod = {
     startDate: Date;
@@ -77,16 +154,39 @@ export function expenseDueInListPeriod(
     const creditParcelado = !!(creditCard && nInst >= 2);
 
     if (st.applies && Array.isArray(st.dueDates) && st.dueDates.length) {
-        const t0 = startOfDay(listPeriod.startDate).getTime();
-        const t1 = listPeriod.endDate.getTime();
-        for (const d of st.dueDates as Date[]) {
-            const u = startOfDay(d).getTime();
-            if (u >= t0 && u <= t1) return d;
+        const anchor = expenseAnchorDueInListPeriod(
+            expense,
+            account,
+            listPeriod.startDate,
+            listPeriod.endDate,
+            userProfile,
+            now
+        );
+        if (anchor) return anchor;
+        const monthDue = firstInstallmentDueInListPeriod(st, listPeriod);
+        if (monthDue) return monthDue;
+        if (creditCard || st.total >= 2) {
+            const displayDue = expenseListDisplayDueDate(
+                expense,
+                account,
+                listPeriod.startDate,
+                listPeriod.endDate
+            );
+            if (displayDue) return displayDue;
+            return null;
         }
-        if (creditCard || st.total >= 2) return null;
     }
 
-    if (creditParcelado) return null;
+    if (creditParcelado) {
+        const displayDue = expenseListDisplayDueDate(
+            expense,
+            account,
+            listPeriod.startDate,
+            listPeriod.endDate
+        );
+        if (displayDue) return displayDue;
+        return null;
+    }
 
     const recurringDue = recurringOccurrenceInListPeriod(expense, account, listPeriod);
     if (recurringDue) return recurringDue;
@@ -116,7 +216,7 @@ export function expenseRowAppearsPaid(
     const creditParcelado = !!(creditCard && nInst >= 2);
     const st = getInstallmentState(m, account, now, userProfile);
 
-    if (listPeriod && creditCard && st.applies && st.dueDates?.length) {
+    if (listPeriod && creditParcelado && st.applies && st.dueDates?.length) {
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
         if (!due) return false;
         return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
@@ -131,7 +231,7 @@ export function expenseRowAppearsPaid(
         return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
     }
 
-    if (creditCard && st.applies && st.dueDates?.length) {
+    if (creditParcelado && st.applies && st.dueDates?.length) {
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod ?? null, now);
         if (due) {
             return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
@@ -179,7 +279,7 @@ export function expenseSettledInCashAccount(
     const creditParcelado = !!(creditCard && nInst >= 2);
     const st = getInstallmentState(m, account, now, userProfile);
 
-    if (listPeriod && creditCard && st.applies && st.dueDates?.length) {
+    if (listPeriod && creditParcelado && st.applies && st.dueDates?.length) {
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
         if (!due) return false;
         return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
@@ -228,7 +328,7 @@ export function expenseRowCanConfirmCashOut(
     }
 
     if (!account || isCreditCardType(account.type)) return false;
-    if (!isPixBankAccountType(account.type) && !account.type) return false;
+    if (!accountEligibleForExpensePix(account)) return false;
     const d = movementDate(m);
     if (Number.isNaN(d.getTime())) return false;
     const confirmed = parseCashOutConfirmedPeriods(m);

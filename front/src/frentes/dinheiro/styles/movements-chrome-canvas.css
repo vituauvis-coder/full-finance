@@ -1,94 +1,7 @@
-/**
- * Entradas / Saídas — header do shell + faixa de período integrados ao canvas.
- */
+/** Entradas / Saídas — acento do header, toolbar e extrato (shell global em civil-period-toolbar + dashboard-header-chrome). */
 
 :is(#gains-page, #expenses-page).movements-page--modern {
-    --movements-chrome-shell: transparent;
-    --movements-chrome-border: color-mix(in srgb, var(--dash-border) 55%, transparent);
-    --movements-chrome-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
-    --movements-chrome-panel: var(--finance-canvas-hover, var(--dash-canvas-lift-mid));
     --movements-chrome-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
-}
-
-.page-content--dashboard-modern:has(#gains-page.movements-page--modern) > .app-header.app-header--gains,
-.page-content--dashboard-modern:has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses {
-    background: var(--movements-chrome-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--movements-chrome-border);
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    margin-bottom: 0;
-}
-
-/* Faixa do título — sem cartão (só o fundo da página) */
-.page-content--dashboard-modern:has(#gains-page.movements-page--modern) > .app-header.app-header--gains {
-    border-bottom: none !important;
-    padding-block: 0.5rem;
-}
-
-.page-content--dashboard-modern
-    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
-    .header-page-title {
-    color: var(--gains-accent, #2ec4b6) !important;
-    font-weight: 650;
-}
-
-.page-content--dashboard-modern
-    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
-    .header-page-emoji {
-    width: auto;
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.page-content--dashboard-modern
-    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
-    .header-page-emoji
-    .app-icon {
-    color: var(--gains-accent, #2ec4b6);
-}
-
-.page-content--dashboard-modern
-    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
-    .header-page-title {
-    color: var(--gains-accent, #2ec4b6);
-}
-
-.page-content--dashboard-modern
-    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
-    .header-page-emoji {
-    width: auto;
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.page-content--dashboard-modern
-    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
-    .header-page-emoji
-    .app-icon {
-    color: var(--expenses-accent, #f43f5e);
-}
-
-.page-content--dashboard-modern
-    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
-    .header-page-title {
-    color: var(--expenses-accent, #f43f5e);
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .civil-period-timeline.civil-period-timeline--surfaced {
-    background: var(--movements-chrome-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--movements-chrome-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern .movements-toolbar {
@@ -100,84 +13,26 @@
     box-shadow: none;
 }
 
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__year-stepper {
-    background: transparent;
-    border-color: var(--movements-chrome-border);
-    box-shadow: none;
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__year-btn {
-    background: transparent;
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__year-btn:hover {
-    background: var(--movements-chrome-panel);
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__month-btn {
-    border-color: var(--movements-chrome-border);
-    background: transparent;
-    box-shadow: none;
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline--surfaced
-    .civil-period-timeline__month-btn:hover {
-    background: var(--movements-chrome-inset);
-    border-color: var(--dash-border-strong, var(--dash-border));
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .civil-period-timeline__scope-btn {
-    border-color: var(--movements-chrome-border);
-    background: transparent;
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .civil-period-timeline__scope-btn:hover {
-    background: var(--movements-chrome-inset);
-    border-color: var(--dash-border-strong, var(--dash-border));
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern
-    .civil-period-timeline__year-stepper.is-year-scope {
-    border-color: color-mix(in srgb, var(--cpt-accent) 36%, var(--movements-chrome-border));
-}
-
-.page-content--dashboard-modern
-    :has(#gains-page.movements-page--modern) > .app-header.app-header--gains
+.page-content--dashboard-modern:has(#gains-page.movements-page--modern)
+    > .app-header.app-header--gains
     #gains-header-actions
     .header-quick-filter-btn--ghost:not(.active):not([aria-pressed='true']),
-.page-content--dashboard-modern
-    :has(#expenses-page.movements-page--modern) > .app-header.app-header--expenses
+.page-content--dashboard-modern:has(#expenses-page.movements-page--modern)
+    > .app-header.app-header--expenses
     #expenses-header-actions
     .header-quick-filter-btn--ghost:not(.active):not([aria-pressed='true']) {
-    border-color: var(--movements-chrome-border);
-    background: var(--movements-chrome-inset);
-}
-
-:is(#gains-page, #expenses-page).movements-page--modern .skeleton-timeline.civil-period-timeline--surfaced {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 1px solid var(--movements-chrome-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+    border-color: var(--cpt-shell-border);
+    background: var(--finance-canvas-inset, var(--dash-layer-inset));
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern .skeleton-timeline .civil-period-timeline__year-stepper {
-    background: var(--movements-chrome-inset);
-    border-color: var(--movements-chrome-border);
+    background: var(--finance-canvas-inset, var(--dash-layer-inset));
+    border-color: var(--cpt-shell-border);
 }
 
 :is(#gains-page, #expenses-page).movements-page--modern .skeleton-timeline .civil-period-timeline__month-btn {
     background: transparent !important;
-    border-color: var(--movements-chrome-border) !important;
+    border-color: var(--cpt-shell-border) !important;
     box-shadow: none !important;
 }
 
@@ -187,7 +42,7 @@
     margin-top: 0.2rem;
     margin-bottom: 0.15rem;
     padding: 0.5rem var(--dash-surface-pad-x, 0.85rem) var(--dash-surface-pad-y, 0.65rem);
-    border-top: 1px solid var(--movements-chrome-border);
+    border-top: 1px solid var(--cpt-shell-border);
     box-sizing: border-box;
 }
 
@@ -247,7 +102,7 @@
 
 #gains-page.movements-page--modern .movement-status-pills .movement-status-pill,
 #expenses-page.movements-page--modern .movement-status-pills .movement-status-pill {
-    background: var(--movements-chrome-inset);
+    background: var(--finance-canvas-inset, var(--dash-layer-inset));
 }
 
 #gains-page.movements-page--modern .movement-treemap__footer .chart-type-toggle,

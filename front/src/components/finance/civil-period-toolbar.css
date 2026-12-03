@@ -1,4 +1,5 @@
-/* Painel e controles internos — único lugar (dashboard, planejamento, entradas, saídas) */
+/* Painel e controles internos — único lugar (dashboard, planejamento, entradas, saídas).
+   Fundo da faixa: --cpt-shell-bg em dashboard-tokens.css */
 
 /* Dois seletores: `.civil-period-timeline { padding: 0 }` no legado vinha depois e zerava o padding */
 .civil-period-timeline.civil-period-timeline--surfaced {
@@ -7,13 +8,71 @@
     margin: 0;
     align-items: center;
     /* Faixa (surface) mais alta que os botões — meses/ano centralizados no eixo vertical */
-    padding-block: 0.55rem;
-    padding-inline: 0.55rem;
+    padding-block: var(--cpt-shell-pad-block, 0.48rem);
+    padding-inline: var(--cpt-shell-pad-inline, 0.65rem);
     box-sizing: border-box;
-    background: var(--dash-surface-bg);
+    background: var(--cpt-shell-bg, var(--dash-surface-bg));
     border: 1px solid var(--dash-surface-border);
     border-radius: var(--dash-surface-radius);
     box-shadow: var(--dash-surface-shadow);
+}
+
+/* App financeiro — mesmo cartão raised do app-header (--cpt-shell-bg / --app-chrome-header-*) */
+.page-content--dashboard-modern .civil-period-timeline.civil-period-timeline--surfaced,
+.page-content--profile-modern .civil-period-timeline.civil-period-timeline--surfaced,
+.page-content--dashboard-modern .skeleton-timeline.civil-period-timeline--surfaced {
+    background: var(--cpt-shell-bg);
+    border: 1px solid var(--app-chrome-header-border, var(--dash-surface-border));
+    border-radius: var(--app-chrome-header-radius, var(--dash-surface-radius));
+    box-shadow: var(--app-chrome-header-shadow, var(--dash-surface-shadow));
+}
+
+.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) .civil-period-timeline.civil-period-timeline--surfaced,
+.page-content--dashboard-modern:has(#dashboard-page.dashboard-page--modern) .skeleton-timeline.civil-period-timeline--surfaced {
+    background: var(--cpt-shell-bg);
+    border: none;
+    border-bottom: 1px solid var(--cpt-shell-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.page-content--dashboard-modern .civil-period-timeline--surfaced .civil-period-timeline__year-stepper {
+    background: transparent;
+    border-color: var(--cpt-shell-border);
+    box-shadow: none;
+}
+
+.page-content--dashboard-modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn {
+    background: transparent;
+}
+
+.page-content--dashboard-modern .civil-period-timeline--surfaced .civil-period-timeline__year-btn:hover {
+    background: var(--finance-canvas-hover, var(--dash-layer-inset));
+}
+
+.page-content--dashboard-modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn {
+    border-color: var(--cpt-shell-border);
+    background: transparent;
+    box-shadow: none;
+}
+
+.page-content--dashboard-modern .civil-period-timeline--surfaced .civil-period-timeline__month-btn:hover {
+    background: var(--finance-canvas-inset, var(--dash-layer-inset));
+    border-color: var(--dash-border-strong, var(--dash-border));
+}
+
+.page-content--dashboard-modern .civil-period-timeline__scope-btn {
+    border-color: var(--cpt-shell-border);
+    background: transparent;
+}
+
+.page-content--dashboard-modern .civil-period-timeline__scope-btn:hover {
+    background: var(--finance-canvas-inset, var(--dash-layer-inset));
+    border-color: var(--dash-border-strong, var(--dash-border));
+}
+
+.page-content--dashboard-modern .civil-period-timeline__year-stepper.is-year-scope {
+    border-color: color-mix(in srgb, var(--cpt-accent) 36%, var(--cpt-shell-border));
 }
 
 .civil-period-timeline--surfaced .civil-period-timeline__year-stepper {

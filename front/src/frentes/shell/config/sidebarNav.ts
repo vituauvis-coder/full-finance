@@ -21,14 +21,6 @@ export type SidebarGroupConfig = {
     items: readonly SidebarLeaf[];
 };
 
-export const SIDEBAR_FERRAMENTAS: SidebarLeaf = {
-    to: '/ferramentas',
-    page: 'ferramentas',
-    icon: 'handyman',
-    label: 'Ferramentas',
-    subtitle: 'Calculadoras e utilitários'
-};
-
 const FINANCAS_ITEMS: readonly SidebarLeaf[] = [
     {
         to: '/dinheiro/entradas',

@@ -7,7 +7,6 @@ import { RegisterPage } from '../frentes/auth/RegisterPage';
 import { dashboardRoutes } from '../frentes/dashboard/routes';
 import { dinheiroRoutes } from '../frentes/dinheiro/routes';
 import { viagensRoutes } from '../frentes/viagens/routes';
-import { ferramentasRoutes } from '../frentes/ferramentas/routes';
 import { perfilRoutes } from '../frentes/perfil/routes';
 import { estudosRoutes } from '../frentes/estudos/routes';
 import { tarefasRoutes } from '../frentes/tarefas/routes';
@@ -45,7 +44,6 @@ export function App() {
                 {dashboardRoutes}
                 {dinheiroRoutes}
                 {viagensRoutes}
-                {ferramentasRoutes}
                 {estudosRoutes}
                 {perfilRoutes}
                 <Route index element={<Navigate to="/dashboard" replace />} />

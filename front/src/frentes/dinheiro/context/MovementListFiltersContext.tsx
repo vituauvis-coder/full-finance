@@ -40,6 +40,13 @@ export type MovementHeaderIconAction = {
     onClick: () => void;
 };
 
+export type MovementHeaderSyncAction = {
+    id: string;
+    title: string;
+    busy?: boolean;
+    onClick: () => void;
+};
+
 type Ctx = {
     drawerOpen: boolean;
     setDrawerOpen: (v: boolean) => void;
@@ -61,6 +68,8 @@ type Ctx = {
     setHeaderAddAction: (action: MovementHeaderAddAction | null) => void;
     headerIconAction: MovementHeaderIconAction | null;
     setHeaderIconAction: (action: MovementHeaderIconAction | null) => void;
+    headerSyncAction: MovementHeaderSyncAction | null;
+    setHeaderSyncAction: (action: MovementHeaderSyncAction | null) => void;
 };
 
 const MovementListFiltersContext = createContext<Ctx | null>(null);
@@ -84,6 +93,7 @@ export function MovementListFiltersProvider({ children }: { children: ReactNode 
     const [dateManual, setDateManual] = useState(false);
     const [headerAddAction, setHeaderAddAction] = useState<MovementHeaderAddAction | null>(null);
     const [headerIconAction, setHeaderIconAction] = useState<MovementHeaderIconAction | null>(null);
+    const [headerSyncAction, setHeaderSyncAction] = useState<MovementHeaderSyncAction | null>(null);
 
     useEffect(() => {
         const onHydrated = () => {
@@ -158,7 +168,9 @@ export function MovementListFiltersProvider({ children }: { children: ReactNode 
             headerAddAction,
             setHeaderAddAction,
             headerIconAction,
-            setHeaderIconAction
+            setHeaderIconAction,
+            headerSyncAction,
+            setHeaderSyncAction
         }),
         [
             drawerOpen,
@@ -175,7 +187,8 @@ export function MovementListFiltersProvider({ children }: { children: ReactNode 
             dateManual,
             clearDateManual,
             headerAddAction,
-            headerIconAction
+            headerIconAction,
+            headerSyncAction
         ]
     );
 

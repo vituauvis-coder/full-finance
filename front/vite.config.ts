@@ -9,6 +9,7 @@ const apiPort = Number(process.env.PORT) || 3001;
 
 export default defineConfig({
     root,
+    publicDir: path.join(root, 'public'),
     /** Não compartilhar com `vite` legado (5173) — evita 504 Outdated Optimize Dep. */
     cacheDir: path.join(repoRoot, 'node_modules/.vite-front'),
     plugins: [react()],

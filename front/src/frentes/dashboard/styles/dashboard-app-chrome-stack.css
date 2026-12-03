@@ -1,0 +1,22 @@
+/**
+ * Stack vertical: app-header → CivilPeriodToolbar → conteúdo.
+ * Mesmo passo (--app-chrome-stack-gap = --dash-stack-gap nas páginas flex).
+ */
+
+.page-content--dashboard-modern > .app-header,
+.page-content--profile-modern > .app-header {
+    margin-bottom: var(--app-chrome-stack-gap);
+}
+
+/* Filtro de meses: sem margin próprio — #gains-page etc. usam flex gap */
+.page-content--dashboard-modern .civil-period-timeline.civil-period-timeline--surfaced,
+.page-content--profile-modern .civil-period-timeline.civil-period-timeline--surfaced,
+.page-content--dashboard-modern .skeleton-timeline.civil-period-timeline--surfaced {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.page-content--dashboard-modern .movements-toolbar {
+    margin: 0;
+    padding: 0;
+}

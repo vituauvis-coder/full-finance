@@ -56,6 +56,8 @@ import { ensureTasksSchema } from './migrations/ensure-tasks-schema.js';
 import { ensureCofrinhoMonthlyBalancesTable } from './migrations/cofrinho-monthly-balances.js';
 import { ensureAccountWalletColumns } from './migrations/account-wallet-columns.js';
 import { ensureAgentIntegration } from './migrations/agent-integration.js';
+import { ensurePluggyOpenFinance } from './migrations/pluggy-open-finance.js';
+import { registerOpenFinanceRoutes } from './routes/open-finance.routes.js';
 import { requireAuth, requireAdmin } from './middleware/auth.js';
 import { agentBearerMiddleware, agentScopeGuard } from './middleware/agent-auth.js';
 import { createSessionMiddleware } from './session-middleware.js';
@@ -208,6 +210,12 @@ function normalizeMovement(t) {
     }
     if (t.referenceOnly != null) out.referenceOnly = Boolean(t.referenceOnly);
     if (t.isFixed != null) out.isFixed = Boolean(t.isFixed);
+    const src = String(t.source ?? '').trim().toLowerCase();
+    const ext = String(t.externalRef ?? t.external_ref ?? '').trim();
+    if (src === 'pluggy' || ext.startsWith('pluggy:')) {
+        const n = parseInt(String(t.installmentCount ?? t.installment_count ?? '1'), 10);
+        if (Number.isFinite(n) && n > 1) out.installmentCount = 1;
+    }
     return out;
 }
 
@@ -249,6 +257,10 @@ void ensureCofrinhoMonthlyBalancesTable().catch((e) => {
 
 void ensureAgentIntegration().catch((e) => {
     console.error('[migration] agent integration (boot):', e?.message || e);
+});
+
+void ensurePluggyOpenFinance().catch((e) => {
+    console.error('[migration] pluggy open finance (boot):', e?.message || e);
 });
 
 /** Data URLs em Base64 excedem VARCHAR curtos; sem TEXT a foto não persiste após F5. */
@@ -364,7 +376,9 @@ app.get('/api/data', requireAuth, async (req, res) => {
                     e.is_fixed AS "isFixed",
                     e.trip_id AS "tripId",
                     e.trip_expense_id AS "tripExpenseId",
-                    e.paid_from_cofrinho AS "paidFromCofrinho"
+                    e.paid_from_cofrinho AS "paidFromCofrinho",
+                    e.source,
+                    e.external_ref AS "externalRef"
                  FROM expenses e
                  WHERE ${expensesOnHouseholdAccountsSql(1)}`,
                 [uid]
@@ -495,7 +509,9 @@ app.get('/api/data', requireAuth, async (req, res) => {
                 e.is_fixed AS "isFixed",
                 e.trip_id AS "tripId",
                 e.trip_expense_id AS "tripExpenseId",
-                e.paid_from_cofrinho AS "paidFromCofrinho"
+                e.paid_from_cofrinho AS "paidFromCofrinho",
+                e.source,
+                e.external_ref AS "externalRef"
              FROM expenses e
              WHERE ${expensesOnHouseholdAccountsSql(1)}`,
             [uid]
@@ -5331,6 +5347,7 @@ app.delete('/api/kanban-cards/:id', requireAuth, async (req, res) => {
 
 registerAgentTokenRoutes(app);
 registerFinanceAgentRoutes(app, { normalizeMovement });
+registerOpenFinanceRoutes(app);
 registerDomainRoutes(app, { requireAuth });
 
 /** Produção (Railway etc.): API + React (`front/dist`) ou legado (`dist`) + `/admin`. */

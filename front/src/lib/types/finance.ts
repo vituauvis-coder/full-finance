@@ -18,6 +18,9 @@ export type Movement = {
     tripExpenseId?: string | null;
     paidFromCofrinho?: boolean;
     paid_from_cofrinho?: boolean;
+    source?: string | null;
+    externalRef?: string | null;
+    external_ref?: string | null;
 };
 
 export type Account = {
@@ -42,6 +45,9 @@ export type Account = {
     walletFunctions?: string[];
     /** Saldo exibido no dashboard/carteira vem desta conta quando true. */
     isPrimaryCash?: boolean;
+    /** Conta espelhada via Pluggy (Open Finance); sync só para o titular. */
+    pluggyItemId?: string | null;
+    pluggyAccountId?: string | null;
 };
 
 export type SplitUserRef = {

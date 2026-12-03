@@ -34,6 +34,8 @@ export const ACCOUNT_SELECT_FIELDS = `
     a.linked_account_id AS "linkedAccountId",
     COALESCE(a.wallet_functions, '[]'::jsonb) AS "walletFunctions",
     COALESCE(a.is_primary_cash, false) AS "isPrimaryCash",
+    a.pluggy_item_id AS "pluggyItemId",
+    a.pluggy_account_id AS "pluggyAccountId",
     hu.name AS "holderUserName",
     hu.email AS "holderUserEmail"`;
 

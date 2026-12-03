@@ -358,7 +358,7 @@
     border-top: 1px solid var(--shell-border);
 }
 
-/* Rodapé — 3 ícones: ferramentas, tema, sair */
+/* Rodapé — tema e sair */
 .sidebar.sidebar--modern .sidebar-footer.app-sidebar__footer {
     margin-top: auto;
     padding: 0.6rem 0 0.05rem;

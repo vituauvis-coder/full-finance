@@ -33,6 +33,22 @@ test('escopo de edição sem recurrenceGroupId quando há espelhos mensais', () 
     assert.equal(expenseAllowsRecurrenceEditScope({ ...dec, id: 'x', description: 'Outro' }, [dec, jan]), false);
 });
 
+test('Pluggy — mesmo Pix repetido não vira série 2×', () => {
+    const pix = {
+        id: 'a',
+        description: 'Pix enviado Fulano',
+        category: 'Outros',
+        accountId: 'mp',
+        installmentCount: null,
+        source: 'pluggy',
+        externalRef: 'pluggy:tx-1',
+        date: '2025-12-01'
+    };
+    const pix2 = { ...pix, id: 'b', externalRef: 'pluggy:tx-2', date: '2025-12-15' };
+    assert.deepEqual(expenseRecurrenceSeriesPeers(pix, [pix, pix2]), []);
+    assert.equal(expenseAllowsRecurrenceEditScope(pix, [pix, pix2]), false);
+});
+
 test('expenseRecurrenceSeriesPeers ignora contrato com installmentCount ≥ 2', () => {
     const loan = {
         id: 'loan',

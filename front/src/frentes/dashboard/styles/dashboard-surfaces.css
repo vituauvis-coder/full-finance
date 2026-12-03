@@ -1,9 +1,7 @@
 /* Camada 2 — mesma superfície opaca em todos os blocos principais
    (`background` shorthand vence o `background: var(--bg-light)` do legado) */
 
-/* Painel ativo: faixa fica em dashboard-canvas.css (não cartão raised aqui). */
-.page-content--dashboard-modern:not(:has(#dashboard-page.dashboard-page--modern)) > .app-header,
-.page-content--profile-modern > .app-header,
+/* Timeline + header: civil-period-toolbar.css e dashboard-header-chrome.css (--cpt-shell-bg). */
 #dashboard-page.dashboard-page--modern > .summary-cards.movements-summary .movement-summary-card,
 #gains-page.movements-page--modern > .summary-cards.movements-summary .movement-summary-card,
 #expenses-page.movements-page--modern > .summary-cards.movements-summary .movement-summary-card,
@@ -13,8 +11,6 @@
 #dashboard-page.dashboard-page--modern .dashboard-pending-cash-outs--modern,
 #dashboard-page.dashboard-page--modern .dashboard-cash-heatmap.list-container,
 #dashboard-page.dashboard-page--modern .dashboard-reports-section .reports-chart-container.dashboard-flux-chart-card,
-.page-content--dashboard-modern:not(:has(#dashboard-page.dashboard-page--modern))
-    .civil-period-timeline.civil-period-timeline--surfaced,
 .page-content--dashboard-modern .expense-splits-incoming--modern {
     background: var(--dash-canvas-lift-grad, var(--dash-surface-bg));
     border: 1px solid var(--dash-surface-border);
@@ -22,14 +18,7 @@
     box-shadow: var(--dash-canvas-elev-soft, var(--dash-surface-shadow));
 }
 
-[data-theme='dark']
-    .page-content--dashboard-modern:not(:has(#dashboard-page.dashboard-page--modern))
-    > .app-header,
-[data-theme='dark'] .page-content--profile-modern > .app-header,
 [data-theme='dark'] #dashboard-page.dashboard-page--modern .dashboard-reports-section .reports-chart-container.dashboard-flux-chart-card,
-[data-theme='dark']
-    .page-content--dashboard-modern:not(:has(#dashboard-page.dashboard-page--modern))
-    .civil-period-timeline.civil-period-timeline--surfaced,
 [data-theme='dark'] .page-content--dashboard-modern .expense-splits-incoming--modern {
     background: var(--dash-canvas-lift-grad, var(--dash-surface-bg));
     border-color: var(--dash-surface-border);

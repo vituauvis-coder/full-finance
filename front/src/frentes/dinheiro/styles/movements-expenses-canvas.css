@@ -56,7 +56,8 @@
     box-shadow: var(--dash-canvas-inset-highlight);
 }
 
-#expenses-page.movements-page--modern .movements-extrato-panel {
+#expenses-page.movements-page--modern
+    .movements-extrato-panel:not(:has(.movements-ledger-panel)):not(:has(.movements-ledger-tabbed)) {
     background: var(--expenses-canvas-shell-bg);
     border: none;
     border-top: 1px solid var(--expenses-canvas-panel-border);
@@ -64,7 +65,9 @@
     box-shadow: var(--expenses-canvas-shell-shadow);
 }
 
-#expenses-page.movements-page--modern .movements-extrato-panel .movement-filter-ribbon {
+#expenses-page.movements-page--modern
+    .movements-extrato-panel:not(:has(.movements-ledger-panel)):not(:has(.movements-ledger-tabbed))
+    .movement-filter-ribbon {
     background: var(--expenses-canvas-shell-bg);
     border-bottom-color: var(--expenses-canvas-panel-border);
     border-radius: 0;
@@ -102,39 +105,50 @@
     border-color: color-mix(in srgb, var(--expenses-accent, #f43f5e) 32%, var(--expenses-canvas-panel-border));
 }
 
-/* Compartilhamentos — faixa integrada (vence dashboard-surfaces) */
+/* Compartilhamentos — cartão como faixa de filtros do extrato (vence dashboard-surfaces) */
 #expenses-page.movements-page--modern .expense-splits-incoming--modern,
 [data-theme='dark'] #expenses-page.movements-page--modern .expense-splits-incoming--modern {
-    padding: 0.65rem 0 0.55rem;
-    background: var(--expenses-canvas-shell-bg);
-    border: none;
-    border-top: 1px solid var(--expenses-canvas-panel-border);
-    border-radius: 0;
-    box-shadow: none;
+    width: 100%;
+    margin-top: 0.65rem;
+    padding: 0.6rem var(--movements-ledger-inset-x, 0.85rem) 0.55rem;
+    background: var(--movements-ledger-filter-bg, var(--expenses-canvas-inset-bg)) !important;
+    border: 1px solid var(--expenses-canvas-panel-border) !important;
+    border-radius: var(--movements-ledger-radius, 12px) !important;
+    box-shadow: var(--expenses-canvas-panel-elev) !important;
+    box-sizing: border-box;
 }
 
 #expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__head {
-    border-bottom-color: var(--expenses-canvas-panel-border);
+    border-bottom: 1px solid var(--expenses-canvas-panel-border);
 }
 
 #expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__icon-wrap {
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    width: auto;
-    height: auto;
+    background: var(--expenses-canvas-inset-bg);
+    border: 1px solid var(--expenses-canvas-panel-border);
+    border-radius: 10px;
+    box-shadow: var(--dash-canvas-inset-highlight);
+    width: 1.75rem;
+    height: 1.75rem;
     color: var(--expenses-accent, #ff5a36);
 }
 
 #expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__item {
-    background: transparent;
-    border-color: var(--expenses-canvas-panel-border);
-    box-shadow: none;
+    background: var(--expenses-canvas-inset-bg);
+    border: 1px solid var(--expenses-canvas-panel-border);
+    border-radius: 10px;
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__item:hover {
-    background: color-mix(in srgb, var(--dash-text-primary) 5%, transparent);
+    background: var(--expenses-canvas-panel-hover-bg);
     border-color: var(--dash-border-strong, var(--dash-border));
+    box-shadow: var(--dash-canvas-inset-highlight);
+}
+
+#expenses-page.movements-page--modern .expense-splits-incoming--modern .expense-splits-incoming__btn {
+    background: var(--expenses-canvas-inset-bg);
+    border-color: var(--expenses-canvas-panel-border);
+    box-shadow: var(--dash-canvas-inset-highlight);
 }
 
 #expenses-page.movements-page--modern .skeleton-movement-summary-card {

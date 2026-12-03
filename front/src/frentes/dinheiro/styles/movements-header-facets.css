@@ -57,6 +57,16 @@
     color: var(--expenses-accent, #ff5a36);
 }
 
+.page-content--dashboard-modern .app-header--expenses #expenses-header-actions .movements-header-btn--open-finance-sync {
+    color: var(--expenses-accent, #ff5a36);
+}
+
+.page-content--dashboard-modern .app-header--expenses #expenses-header-actions .movements-header-btn--open-finance-sync:hover,
+.page-content--dashboard-modern .app-header--expenses #expenses-header-actions .movements-header-btn--open-finance-sync:focus-visible {
+    color: color-mix(in srgb, var(--expenses-accent, #ff5a36) 88%, #fff);
+    background: color-mix(in srgb, var(--expenses-accent, #ff5a36) 14%, transparent);
+}
+
 .page-content--dashboard-modern .app-header--gains #gains-header-actions .btn-primary.movements-header-btn--ghost:hover,
 .page-content--dashboard-modern .app-header--expenses #expenses-header-actions .btn-primary.movements-header-btn--ghost:hover {
     background: color-mix(in srgb, var(--dash-text-primary) 7%, transparent);

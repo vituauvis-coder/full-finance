@@ -3,6 +3,15 @@ function truthyFixed(expense) {
     return f === true || f === 'true' || f === 1 || f === '1';
 }
 
+/** Saídas importadas do banco (Pluggy) — cada transação é avulsa, não série mensal. */
+export function expenseIsImportedBankMovement(expense) {
+    if (!expense) return false;
+    const src = String(expense.source ?? '').trim().toLowerCase();
+    if (src === 'pluggy') return true;
+    const ext = String(expense.externalRef ?? expense.external_ref ?? '').trim();
+    return ext.startsWith('pluggy:');
+}
+
 export function expenseInstallmentCountOne(expense) {
     const n = Math.max(1, parseInt(String(expense?.installmentCount ?? expense?.installment_count ?? '1'), 10) || 1);
     return n;
@@ -11,6 +20,7 @@ export function expenseInstallmentCountOne(expense) {
 /** Identifica lançamentos «espelho» mensais sem `recurrence_group_id` (ex. divisões antigas, fixas manuais). */
 export function expenseLegacySeriesFingerprint(expense) {
     if (!expense) return '';
+    if (expenseIsImportedBankMovement(expense)) return '';
     if (expenseInstallmentCountOne(expense) >= 2) return '';
     return [
         String(expense.description ?? '').trim(),
@@ -37,6 +47,7 @@ export function expenseHasRecurrenceGroup(expense) {
  */
 export function expenseRecurrenceSeriesPeers(expense, peerExpenses) {
     if (!expense || !Array.isArray(peerExpenses) || peerExpenses.length === 0) return [];
+    if (expenseIsImportedBankMovement(expense)) return [];
     if (expenseInstallmentCountOne(expense) >= 2) return [];
 
     let peers;
@@ -51,7 +62,9 @@ export function expenseRecurrenceSeriesPeers(expense, peerExpenses) {
     } else {
         const fp = expenseLegacySeriesFingerprint(expense);
         if (!fp) return [];
-        peers = peerExpenses.filter((row) => row && expenseLegacySeriesFingerprint(row) === fp);
+        peers = peerExpenses.filter(
+            (row) => row && !expenseIsImportedBankMovement(row) && expenseLegacySeriesFingerprint(row) === fp
+        );
     }
     if (peers.length < 2) return [];
     peers.sort((a, b) => {
@@ -64,6 +77,7 @@ export function expenseRecurrenceSeriesPeers(expense, peerExpenses) {
 
 export function expenseAllowsRecurrenceEditScope(expense, peerExpenses) {
     if (!expense) return false;
+    if (expenseIsImportedBankMovement(expense)) return false;
     if (expenseInstallmentCountOne(expense) >= 2) return false;
     if (expenseHasRecurrenceGroup(expense)) return true;
     if (expense.recurringMonthly === true) return true;
@@ -73,6 +87,7 @@ export function expenseAllowsRecurrenceEditScope(expense, peerExpenses) {
     let others = 0;
     for (const row of peerExpenses || []) {
         if (!row || String(row.id) === String(expense.id)) continue;
+        if (expenseIsImportedBankMovement(row)) continue;
         if (expenseLegacySeriesFingerprint(row) === fp) others += 1;
     }
     return others >= 1;

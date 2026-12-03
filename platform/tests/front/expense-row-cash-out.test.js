@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    firstInstallmentDueInListPeriod,
     getInstallmentDueDates,
+    getInstallmentState,
     isInstallmentDuePaidForCashOut
 } from '../../../motor/dinheiro/credit-installments.js';
 
@@ -24,4 +26,36 @@ test('cartão parcelado: parcela de mês futuro sem cashOut não está paga', ()
         isInstallmentDuePaidForCashOut(expense, account, decDue, null, now),
         false
     );
+});
+
+test('firstInstallmentDueInListPeriod: vencimento no mês civil do filtro', () => {
+    const purchase = new Date(2026, 8, 12);
+    const dues = getInstallmentDueDates(purchase, 4, 1, 10);
+    const st = {
+        applies: true,
+        total: 4,
+        dueDates: dues
+    };
+    const listPeriod = {
+        startDate: new Date(2026, 11, 1),
+        endDate: new Date(2026, 11, 31, 23, 59, 59, 999)
+    };
+    const due = firstInstallmentDueInListPeriod(st, listPeriod);
+    assert.ok(due);
+    assert.equal(due.getFullYear(), 2026);
+    assert.equal(due.getMonth(), 11);
+});
+
+test('cartão parcelado pendente: estado com vencimentos no contrato', () => {
+    const purchase = new Date(2026, 8, 12);
+    const expense = {
+        date: purchase.toISOString(),
+        installmentCount: 4,
+        isPaid: true,
+        cashOutConfirmedPeriods: JSON.stringify([])
+    };
+    const account = { type: 'credit', closeDay: 1, dueDay: 10 };
+    const st = getInstallmentState(expense, account, new Date(2026, 10, 15));
+    assert.ok(st.applies);
+    assert.ok(st.dueDates.length >= 4);
 });

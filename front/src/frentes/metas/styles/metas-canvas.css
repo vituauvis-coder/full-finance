@@ -10,14 +10,6 @@
     --metas-canvas-inset: var(--finance-canvas-inset, var(--dash-canvas-inset-fill));
 }
 
-.page-content--dashboard-modern > .app-header.app-header--metas .header-page-emoji .app-icon {
-    color: var(--metas-accent-muted, var(--metas-accent));
-}
-
-.page-content--dashboard-modern > .app-header.app-header--metas .header-page-title {
-    color: var(--metas-accent-muted, var(--metas-accent));
-}
-
 #metas-page.metas-page--modern .movement-summary-card {
     background: var(--metas-canvas-panel);
     border-color: var(--metas-canvas-border);

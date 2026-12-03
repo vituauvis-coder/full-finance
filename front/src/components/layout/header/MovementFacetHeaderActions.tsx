@@ -67,6 +67,24 @@ export function MovementFacetHeaderActions({
                 </div>
             ) : null}
             <div className="page-toolbar__tools">
+                {ctx?.headerSyncAction ? (
+                    <button
+                        type="button"
+                        id={ctx.headerSyncAction.id}
+                        className={`page-toolbar__icon btn-secondary header-action-btn header-action-btn--icon movements-header-btn--ghost${
+                            tone === 'expenses' ? ' movements-header-btn--open-finance-sync' : ''
+                        }`}
+                        title={ctx.headerSyncAction.title}
+                        aria-label={ctx.headerSyncAction.title}
+                        disabled={ctx.headerSyncAction.busy}
+                        onClick={ctx.headerSyncAction.onClick}
+                    >
+                        <MaterialIcon
+                            name={ctx.headerSyncAction.busy ? 'progress_activity' : 'sync'}
+                            variant="app"
+                        />
+                    </button>
+                ) : null}
                 {ctx?.headerIconAction ? (
                     <button
                         type="button"

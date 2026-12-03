@@ -3,8 +3,10 @@ import {
     getDueDatesForExpenseListPeriod,
     getInstallmentState,
     getParcelNumberInFullSchedule,
-    isInstallmentDuePaidForCashOut
+    isInstallmentDuePaidForCashOut,
+    scopeInstallmentStateToListPeriod
 } from '@motor/dinheiro/credit-installments.js';
+import { expenseAnchorDueInListPeriod } from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
 import type { Account, Movement, UserProfile } from '../../../lib/types/finance';
@@ -31,7 +33,16 @@ export type InstallmentLabelParts = {
     remaining: number;
     allPaid: boolean;
     monthParcel: InstallmentMonthParcel | null;
+    sliceMode?: 'month' | 'contract';
 };
+
+export function expenseInstallmentLabelSliceMode(listPeriod: InstallmentListPeriod | null): 'month' | 'contract' {
+    if (!listPeriod) return 'contract';
+    const s = listPeriod.startDate;
+    const e = listPeriod.endDate;
+    if (s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth()) return 'month';
+    return 'contract';
+}
 
 /**
  * Parcela visível no mês/período do filtro — paridade com
@@ -66,7 +77,17 @@ export function resolveExpenseInstallmentMonthParcel(
             userProfile,
             listPeriod
         ) as Date[];
-        if (dues.length >= 1) due = dues[0];
+        if (dues.length >= 1) due = dues[0]!;
+        if (!due) {
+            due = expenseAnchorDueInListPeriod(
+                expense,
+                account,
+                listPeriod.startDate,
+                listPeriod.endDate,
+                userProfile,
+                now
+            );
+        }
     } else {
         const meta = getCurrentMonthInstallmentMeta(expense, account, userProfile, now);
         if (meta.hasCurrentMonth && meta.currentDue) due = meta.currentDue as Date;
@@ -108,14 +129,21 @@ export function getExpenseInstallmentLabelParts(
         (Number.isFinite(nParc) && nParc >= 2);
     if (!cardOrLoan && nField < 2) return null;
 
-    const st = getInstallmentState(expense, account, now, userProfile);
-    if (!st.applies || st.total < 2) return null;
+    const st0 = getInstallmentState(expense, account, now, userProfile);
+    if (!st0.applies || st0.total < 2) return null;
+
+    const sliceMode = expenseInstallmentLabelSliceMode(listPeriod);
+    const st =
+        listPeriod && sliceMode === 'contract'
+            ? scopeInstallmentStateToListPeriod(st0, expense, account, now, userProfile, listPeriod)
+            : st0;
 
     return {
-        total: st.total,
+        total: st0.total,
         paidCount: st.paidCount,
         remaining: st.remaining,
-        allPaid: !!st.allPaid,
+        allPaid: sliceMode === 'month' ? !!st0.allPaid : !!st.allPaid,
+        sliceMode,
         monthParcel: resolveExpenseInstallmentMonthParcel(
             expense,
             account,

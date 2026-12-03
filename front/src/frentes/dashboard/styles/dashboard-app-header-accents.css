@@ -1,0 +1,64 @@
+/**
+ * App header — só cor de acento por módulo (shell em dashboard-header-chrome.css).
+ * Cada .app-header--* define --app-header-accent; título e ícone Material herdam.
+ */
+
+.page-content--dashboard-modern > .app-header,
+.page-content--profile-modern > .app-header {
+    --app-header-accent: var(--dash-text-primary);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--dashboard {
+    /* Perfil → screenAccents.dashboard → --dashboard-accent (:root via FinanceDataProvider) */
+    --app-header-accent: var(--dashboard-accent, var(--dash-text-primary));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--gains {
+    --app-header-accent: var(--gains-accent, #2ec4b6);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--expenses {
+    --app-header-accent: var(--expenses-accent, #f43f5e);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--zero-budget {
+    --app-header-accent: var(--warning-color, #f59e0b);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--wallet {
+    --app-header-accent: var(--wallet-blue, #2563eb);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--cofrinhos {
+    --app-header-accent: var(--cofrinhos-accent, #8b5cf6);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--debts {
+    --app-header-accent: var(--debts-accent, #ef4444);
+}
+
+.page-content--dashboard-modern > .app-header.app-header--estudos {
+    --app-header-accent: var(--estudos-accent-muted, var(--estudos-accent));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--tarefas {
+    --app-header-accent: var(--tarefas-accent-muted, var(--tarefas-accent, #c9a84c));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--viagens {
+    --app-header-accent: var(--viagens-accent, var(--dash-v-turquesa, #2ec4b6));
+}
+
+.page-content--dashboard-modern > .app-header.app-header--metas {
+    --app-header-accent: var(--metas-accent-muted, var(--metas-accent, var(--dash-v-turquesa, #2ec4b6)));
+}
+
+.page-content--dashboard-modern > .app-header .header-page-title {
+    color: var(--app-header-accent);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+.page-content--dashboard-modern > .app-header .header-page-emoji .app-icon {
+    color: var(--app-header-accent);
+}

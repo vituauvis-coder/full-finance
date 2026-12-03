@@ -30,7 +30,6 @@ export function Sidebar() {
             <NavLink to="/viagens" end>
                 Viagens
             </NavLink>
-            <NavLink to="/ferramentas">Ferramentas</NavLink>
             <Button onClick={() => void logout()}>Sair</Button>
         </aside>
     );

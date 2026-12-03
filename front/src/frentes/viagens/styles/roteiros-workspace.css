@@ -2684,7 +2684,7 @@
     border: 1px solid color-mix(in srgb, var(--v-borda) 55%, transparent);
 }
 
-#viagens-page .rote-journal__aviso-icon .material-symbols-outlined,
+#viagens-page .rote-journal__aviso-icon .material-symbols-rounded,
 #viagens-page .rote-journal__aviso-icon .material-icons {
     font-size: 0.85rem !important;
     opacity: 0.9;

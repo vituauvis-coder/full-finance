@@ -1,37 +1,91 @@
 .ui-confirm-dialog.ui-dialog__panel {
-    width: min(100%, 22.5rem);
+    width: min(100%, 20.5rem);
 }
 
 .ui-confirm-dialog .ui-dialog__header {
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.25rem;
 }
 
 .ui-confirm-dialog .ui-dialog__body {
-    padding-top: 0;
-    padding-bottom: 0.85rem;
+    padding-top: 0.15rem;
+    padding-bottom: 0.65rem;
 }
 
-.ui-confirm-dialog__title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.05rem;
-    font-weight: 600;
-    line-height: 1.35;
+.ui-confirm-dialog__content {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
 }
 
-.ui-confirm-dialog__icon {
+.ui-confirm-dialog__icon-well {
     flex-shrink: 0;
-    color: var(--dash-text-secondary, var(--text-light));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 10px;
+    border: 1px solid var(--dash-border);
+    background: transparent;
+    color: var(--dash-text-secondary);
 }
 
-.ui-confirm-dialog--danger .ui-confirm-dialog__icon {
+.ui-confirm-dialog--accent .ui-confirm-dialog__icon-well {
+    border-color: color-mix(in srgb, var(--finance-dialog-accent, var(--expenses-accent, #ff5a36)) 35%, var(--dash-border));
+    background: color-mix(in srgb, var(--finance-dialog-accent, var(--expenses-accent, #ff5a36)) 12%, transparent);
+    color: var(--finance-dialog-accent, var(--expenses-accent, #ff5a36));
+}
+
+.ui-confirm-dialog--danger .ui-confirm-dialog__icon-well {
+    border-color: color-mix(in srgb, #ff453a 35%, var(--dash-border));
+    background: color-mix(in srgb, #ff453a 12%, transparent);
     color: #ff453a;
 }
 
 .ui-confirm-dialog__message {
-    margin: 0;
+    margin: 0.15rem 0 0;
     font-size: 0.875rem;
-    line-height: 1.45;
-    color: var(--dash-text-secondary, var(--text-light));
+    line-height: 1.5;
+    color: var(--dash-text-secondary);
+}
+
+.ui-confirm-dialog .ui-dialog__footer {
+    gap: 0.65rem;
+}
+
+.ui-confirm-dialog .ui-confirm-dialog__cancel {
+    min-width: 0;
+    padding-inline: 0.65rem;
+}
+
+/* Finanças — título neutro, rodapé mais limpo */
+.ui-dialog--finance .ui-confirm-dialog .ui-dialog__title {
+    color: var(--dash-text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.ui-dialog--finance .ui-confirm-dialog .ui-dialog__header {
+    background: transparent;
+    border-bottom: none;
+    padding: 1rem 1.1rem 0.25rem;
+}
+
+.ui-dialog--finance .ui-confirm-dialog .ui-dialog__footer {
+    background: transparent;
+    border-top: 1px solid color-mix(in srgb, var(--dash-border) 92%, transparent);
+    padding-top: 0.75rem;
+}
+
+.ui-dialog--finance .ui-confirm-dialog .ui-confirm-dialog__cancel {
+    border: none;
+    background: transparent;
+    color: var(--dash-text-secondary);
+    font-weight: 500;
+}
+
+.ui-dialog--finance .ui-confirm-dialog .ui-confirm-dialog__cancel:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dash-text-primary) 6%, transparent);
+    color: var(--dash-text-primary);
 }

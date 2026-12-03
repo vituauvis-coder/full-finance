@@ -10,22 +10,6 @@
     --zb-canvas-elev: var(--finance-canvas-elev, var(--dash-canvas-elev-soft));
 }
 
-.page-content--dashboard-modern:has(#zero-budget-page.zero-budget-page) > .app-header.app-header--zero-budget {
-    background: var(--zb-canvas-shell);
-    border: none;
-    border-bottom: 1px solid var(--zb-canvas-border);
-    border-radius: 0;
-    box-shadow: none;
-}
-
-#zero-budget-page.zero-budget-page .civil-period-timeline.civil-period-timeline--surfaced {
-    background: var(--zb-canvas-shell) !important;
-    border: none !important;
-    border-bottom: 1px solid var(--zb-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
-
 #zero-budget-page.zero-budget-page
     .civil-period-timeline--surfaced
     .civil-period-timeline__year-stepper {
@@ -87,10 +71,3 @@
     box-shadow: var(--zb-canvas-elev);
 }
 
-#zero-budget-page.zero-budget-page .skeleton-timeline.civil-period-timeline--surfaced {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 1px solid var(--zb-canvas-border) !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-}
