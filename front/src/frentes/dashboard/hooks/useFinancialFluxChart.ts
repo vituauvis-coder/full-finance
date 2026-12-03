@@ -56,11 +56,11 @@ export function useFinancialFluxChart(params: {
     const [balanceData, setBalanceData] = useState<(number | null)[]>([]);
     const [balanceLoading, setBalanceLoading] = useState(false);
 
+    const yearChart = params.chartType === 'year';
+    const fluxGainsPeriod = yearChart ? FLUX_CHART_SYNTHETIC_PERIOD : params.period;
     const gainsForFlux = useMemo(() => {
-        const synthPeriod =
-            params.chartType === 'year' ? FLUX_CHART_SYNTHETIC_PERIOD : params.period;
         return gainsWithSyntheticExpectedSplits({
-            period: synthPeriod,
+            period: fluxGainsPeriod,
             civilYear: params.civilYear,
             gains: params.gains,
             expenses: params.expenses,
@@ -68,8 +68,7 @@ export function useFinancialFluxChart(params: {
             splitBundle: params.splitBundle
         });
     }, [
-        params.chartType,
-        params.period,
+        fluxGainsPeriod,
         params.civilYear,
         params.gains,
         params.expenses,
@@ -104,7 +103,17 @@ export function useFinancialFluxChart(params: {
             expenseSplits,
             params.expenseCategories
         );
-    }, [gainsForFlux, expenseSplits, params]);
+    }, [
+        gainsForFlux,
+        expenseSplits,
+        params.chartType,
+        params.period,
+        params.civilYear,
+        params.facets,
+        params.expenseCategories,
+        params.expenses,
+        params.accounts
+    ]);
 
     useEffect(() => {
         if (!showSaldoTotal || params.chartType !== 'year') {

@@ -2,7 +2,10 @@ import { gainTopLevelCategory } from '../../../lib/gainTreemap';
 import { gainCountsAsIncome } from './gainIncome';
 import type { Movement } from '../../../lib/types/finance';
 import { computeMomVariation, type MomVariationState } from '../../dashboard/domain/momVariation';
-import { filterMovementsInPeriod, type ListFilter } from '../../../lib/movementList';
+import { filterGainsInPeriod } from '../../../lib/filterGainsInPeriod';
+import type { ListFilter } from '../../../lib/movementList';
+import type { FinanceData } from '../../../lib/types/finance';
+import { filterGainsAsIncome } from './gainIncome';
 import { isSingleMonthPeriod, listFilterForMomCompare, previousCivilMonth } from './movementPeriodMom';
 
 export type GainSummaryTotals = {
@@ -73,7 +76,7 @@ export function gainSummaryFromRows(rows: Movement[], statusFilterActive: boolea
 }
 
 export function gainSummaryMomStates(
-    allRows: Movement[],
+    data: FinanceData,
     period: string,
     civilYear: number,
     current: GainSummaryTotals,
@@ -88,11 +91,12 @@ export function gainSummaryMomStates(
         return { total: need, fixed: need, extra: need };
     }
 
-    const prevRows = filterMovementsInPeriod(
-        allRows,
-        prev.period,
-        prev.year,
-        listFilterForMomCompare(listFilter)
+    const prevRows = filterGainsAsIncome(
+        filterGainsInPeriod(data.userGains, prev.period, prev.year, listFilterForMomCompare(listFilter), {
+            expenses: data.userExpenses,
+            accounts: data.userAccounts,
+            outgoingSplits: data.expenseSplitRequests?.outgoing
+        })
     );
     const prevAgg = aggregateGainTotals(prevRows);
 

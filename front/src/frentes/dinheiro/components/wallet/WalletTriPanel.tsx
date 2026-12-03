@@ -15,6 +15,7 @@ import {
     computeDashboardMetrics,
     type DashboardMetricsDisplay
 } from '../../../dashboard/domain/dashboardMetrics';
+import { gainsWithSyntheticExpectedSplits } from '../../../dashboard/domain/syntheticSplitGains';
 
 type Props = {
     period: string;
@@ -66,36 +67,45 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
         }
     }
 
+    const walletGains = useMemo(
+        () =>
+            gainsWithSyntheticExpectedSplits({
+                period,
+                civilYear,
+                gains: data.userGains,
+                expenses: data.userExpenses,
+                accounts: data.userAccounts,
+                splitBundle: data.expenseSplitRequests
+            }),
+        [data, period, civilYear]
+    );
+
     useEffect(() => {
-        let cancelled = false;
-        void computeDashboardMetrics({
-            period,
-            civilYear,
-            facets,
-            gains: data.userGains,
-            expenses: data.userExpenses,
-            accounts: data.userAccounts,
-            currency,
-            splitBundle: data.expenseSplitRequests,
-            financeData: data,
-            userProfile: data.userProfile,
-            expenseTotalSource: 'saidas-list'
-        }).then((next) => {
-            if (!cancelled) setMetrics(next);
-        });
-        return () => {
-            cancelled = true;
-        };
+        setMetrics(
+            computeDashboardMetrics({
+                period,
+                civilYear,
+                facets,
+                gains: data.userGains,
+                expenses: data.userExpenses,
+                accounts: data.userAccounts,
+                currency,
+                splitBundle: data.expenseSplitRequests,
+                financeData: data,
+                userProfile: data.userProfile,
+                expenseTotalSource: 'saidas-list'
+            })
+        );
     }, [data, period, civilYear, currency, facets]);
 
     const dayMap = useMemo(
-        () => buildMonthDayMapTyped(data.userExpenses, data.userGains, data.userAccounts, year, monthIndex),
-        [data.userExpenses, data.userGains, data.userAccounts, year, monthIndex]
+        () => buildMonthDayMapTyped(data.userExpenses, walletGains, data.userAccounts, year, monthIndex),
+        [data.userExpenses, walletGains, data.userAccounts, year, monthIndex]
     );
 
     const yearMonthMap = useMemo(
-        () => buildYearMonthMapTyped(data.userExpenses, data.userGains, data.userAccounts, year),
-        [data.userExpenses, data.userGains, data.userAccounts, year]
+        () => buildYearMonthMapTyped(data.userExpenses, walletGains, data.userAccounts, year),
+        [data.userExpenses, walletGains, data.userAccounts, year]
     );
 
     const onSelectHeatmapMonth = (mi: number) => {
@@ -111,6 +121,7 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 currency={currency}
                 metrics={metrics}
                 showCta={false}
+                gainsInPeriod={walletGains}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 {yearScope ? (
@@ -141,7 +152,7 @@ export function WalletTriPanel({ period, civilYear, data, currency, onPeriodChan
                 scope={ledgerScope}
                 onScopeChange={onLedgerScopeChange}
                 expenses={data.userExpenses}
-                gains={data.userGains}
+                gains={walletGains}
                 accounts={data.userAccounts}
                 currency={currency}
                 userProfile={data.userProfile}

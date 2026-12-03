@@ -49,19 +49,29 @@ export function expenseCountsAsFixedEssential(m: Movement, accountById: Map<stri
     return expenseIsFiniteFixedCommitment(m, acc);
 }
 
+function expenseBelongsInFixedLedgerTabCore(
+    m: Movement,
+    acc: Account | undefined
+): boolean {
+    if (expenseIsMarkedEssential(m)) return true;
+    if (m.recurringMonthly === true && acc && !isCreditCardType(acc.type)) return true;
+    return expenseIsFiniteFixedCommitment(m, acc);
+}
+
 /**
  * Aba «Despesas fixas» — débito em conta: aluguel (Fixa), empréstimo, mensalidade N× (ex. PUC).
- * Cartão → só Faturas; linhas virtuais de parcela na tabela não duplicam o pai.
+ * Cartão → só Faturas. Fora do mês atual a lista vira linhas `__instRow` (só a parcela do período).
  */
 export function expenseBelongsInFixedLedgerTab(
     m: Movement,
     accountById: Map<string, Account>
 ): boolean {
     if (isExpenseFaturaLine(m, accountById)) return false;
-    if (isExpenseInstallmentTableRow(m)) return false;
     const acc = movementAccount(m, accountById);
-    if (expenseIsMarkedEssential(m)) return true;
-    return expenseIsFiniteFixedCommitment(m, acc);
+    if (isExpenseInstallmentTableRow(m)) {
+        return expenseBelongsInFixedLedgerTabCore(m, acc);
+    }
+    return expenseBelongsInFixedLedgerTabCore(m, acc);
 }
 
 export function expenseIsMarkedCofrinho(m: Movement): boolean {

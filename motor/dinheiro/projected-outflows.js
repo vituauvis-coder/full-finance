@@ -7,6 +7,7 @@ import {
 } from './credit-installments.js';
 import { isLoanExpense } from './loan-expense.js';
 import { applySplitNetToContribution } from './split-net.js';
+import { expenseIndefiniteMonthlyRepeat } from './expense-list-period.js';
 
 export function sumOutflowsProjectedForCalendarMonth(
     mo,
@@ -46,7 +47,7 @@ export function sumOutflowsProjectedForCalendarMonth(
             const d = movementDateToJsDate(t.date);
             if (Number.isNaN(d.getTime())) continue;
 
-            if (t.recurringMonthly === true) {
+            if (expenseIndefiniteMonthlyRepeat(t, acc)) {
                 const baseMonthOrdinal = d.getFullYear() * 12 + d.getMonth();
                 if (targetMonthOrdinal >= baseMonthOrdinal && expenseCountsAsCashOut(t, acc)) {
                     sum += applySplitNetToContribution(t, mk, Number(t.amount) || 0, splitRequests, userExpenses);

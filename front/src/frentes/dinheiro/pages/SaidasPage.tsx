@@ -49,16 +49,24 @@ import { MovementsLedgerPanel } from '../components/MovementsLedgerPanel';
 import { usePeriodSyncedDrawerDates } from '../../../hooks/usePeriodSyncedDrawerDates';
 import { ExpenseBatchModal } from '../../../components/finance/ExpenseBatchModal';
 import {
+    cashOutRemovalKeysForDueDate,
     expenseCashOutPeriodKey,
     expenseDueInListPeriod,
     expenseRowAppearsPaid,
-    expenseRowCanConfirmCashOut
+    expenseRowCanConfirmCashOut,
+    filterCashOutConfirmedAfterRemoval
 } from '../../../lib/expenseRowCashOut';
 import { MovementsPageSkeleton } from '../../../components/skeleton/MovementsPageSkeleton';
 import { useFinanceShellVeil } from '../../../hooks/useFinanceShellVeil';
 import { movementDate } from '../../../lib/period';
 import { useMovementListFilters } from '../context/MovementListFiltersContext';
-import { confirmExpenseCashOut, deleteExpense, patchExpensesBatch } from '../api/movements';
+import {
+    confirmExpenseCashOut,
+    deleteExpense,
+    movementFromFormDate,
+    patchExpensesBatch,
+    updateExpense
+} from '../api/movements';
 import { playPingSound } from '../../../app/uiSounds';
 import { MovementBatchBar } from '../../../components/finance/MovementBatchBar';
 import { ExpenseSplitsBanner } from '../components/ExpenseSplitsBanner';
@@ -99,9 +107,11 @@ import {
     expensesSummaryTitles
 } from '../../../lib/movementSummaryCopy';
 import { SummaryMomVariation } from '../../../components/finance/SummaryMomVariation';
-import type { ExpenseSplitSeed, Movement } from '../../../lib/types/finance';
+import type { ExpenseSplitSeed, FinanceData, Movement } from '../../../lib/types/finance';
 import { useConfirm } from '../../../components/ui/confirm';
 import { isCreditCardType } from '../../../lib/accounts';
+import { shouldDeferCashOutForMonthlyFixedSeries } from '@motor/dinheiro/credit-installments.js';
+import { expenseIndefiniteMonthlyRepeat } from '@motor/dinheiro/expense-list-period.js';
 import { getExpenseListRowDisplayAmount } from '@motor/dinheiro/expense-list-display-amount.js';
 import { expenseIdForSplitLookup } from '@motor/dinheiro/split-net.js';
 import {
@@ -118,9 +128,34 @@ function resolveExpenseForSplit(row: Movement, userExpenses: Movement[] | undefi
 }
 
 export function SaidasPage() {
-    const { confirm } = useConfirm();
-    const { data, loading, error, refresh } = useFinanceData();
+    const { data, error, refresh } = useFinanceData();
     const showSkeleton = useFinanceShellVeil('expenses');
+
+    if (showSkeleton) {
+        return (
+            <MovementsPageSkeleton
+                pageId="expenses-page"
+                label="Carregando saídas"
+                summaryGroup="expenses"
+                summaryAriaLabel="Resumo de saídas"
+                cardCount={4}
+            />
+        );
+    }
+
+    if (error || !data) {
+        return (
+            <section className="page active">
+                <p role="alert">{error ?? 'Sem dados'}</p>
+            </section>
+        );
+    }
+
+    return <SaidasPageContent data={data} refresh={refresh} />;
+}
+
+function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () => Promise<void> }) {
+    const { confirm } = useConfirm();
     const listFilters = useMovementListFilters();
     const { period, year, onPeriodChange, onYearChange } = useCivilPeriodState();
     const [modalOpen, setModalOpen] = useState(false);
@@ -485,6 +520,8 @@ export function SaidasPage() {
     const [statusBusy, setStatusBusy] = useState<Set<string>>(() => new Set());
     const statusToggleBusy = useCallback((id: string) => statusBusy.has(id), [statusBusy]);
 
+    const statusListPeriod = installmentListPeriod ?? listPeriod;
+
     const onToggleStatus = useCallback(
         async (m: Movement) => {
             if (statusBusy.has(m.id)) return;
@@ -495,7 +532,7 @@ export function SaidasPage() {
             const appearsPaid =
                 instPaid != null
                     ? instPaid
-                    : expenseRowAppearsPaid(m, acc, userProfile, listPeriod);
+                    : expenseRowAppearsPaid(m, acc, userProfile, statusListPeriod);
 
             setStatusBusy((prev) => new Set(prev).add(m.id));
             try {
@@ -509,32 +546,60 @@ export function SaidasPage() {
                     const baseAcc = resolveExpenseMovementAccount(base, data?.userAccounts);
                     const due = inst.__instDueDate;
                     const periodKey = inst.__instPeriodKey;
-                    if (
-                        !appearsPaid &&
-                        due &&
-                        periodKey &&
-                        expenseRowCanConfirmCashOut(base, baseAcc, userProfile, {
-                            startDate: due,
-                            endDate: due
-                        })
-                    ) {
-                        const label = due.toLocaleDateString('pt-BR');
-                        const ok = await confirm({
-                            title: 'Confirmar débito no saldo?',
-                            message: `Marcar a parcela de ${label} como paga.`,
-                            confirmLabel: 'Confirmar',
-                            tone: 'default'
-                        });
-                        if (!ok) return;
-                        await confirmExpenseCashOut(baseId, periodKey);
-                        playPingSound();
-                        await refresh();
-                        return;
-                    }
                     const nInst = Math.max(
                         1,
                         parseInt(String(base.installmentCount ?? '1'), 10) || 1
                     );
+                    const bankParcelContract =
+                        !!(baseAcc && !isCreditCardType(baseAcc.type) && nInst >= 2);
+                    const instPeriod = due
+                        ? { startDate: due, endDate: due }
+                        : statusListPeriod;
+
+                    if (!appearsPaid && due && periodKey) {
+                        if (
+                            bankParcelContract ||
+                            expenseRowCanConfirmCashOut(base, baseAcc, userProfile, instPeriod)
+                        ) {
+                            const label = due.toLocaleDateString('pt-BR');
+                            const ok = await confirm({
+                                title: 'Confirmar débito no saldo?',
+                                message: `Marcar a parcela de ${label} como paga.`,
+                                confirmLabel: 'Confirmar',
+                                tone: 'default'
+                            });
+                            if (!ok) return;
+                            await confirmExpenseCashOut(baseId, periodKey);
+                            playPingSound();
+                            await refresh();
+                            return;
+                        }
+                    }
+
+                    if (appearsPaid && due && periodKey && bankParcelContract) {
+                        const nextJson = filterCashOutConfirmedAfterRemoval(
+                            base,
+                            cashOutRemovalKeysForDueDate(due)
+                        );
+                        await updateExpense(baseId, {
+                            description: String(base.description ?? ''),
+                            amount: Number(base.amount) || 0,
+                            accountId: String(base.accountId ?? ''),
+                            category: String(base.category ?? ''),
+                            subcategory: base.subcategory ?? null,
+                            date: movementFromFormDate(base),
+                            isPaid: base.isPaid !== false,
+                            installmentCount: nInst,
+                            isFixed:
+                                base.isFixed === true ||
+                                base.isFixed === 'true' ||
+                                base.isFixed === 1,
+                            cashOutConfirmedPeriods: nextJson
+                        });
+                        await refresh();
+                        return;
+                    }
+
                     if (baseAcc && isCreditCardType(baseAcc.type) && nInst >= 2) {
                         return;
                     }
@@ -545,9 +610,9 @@ export function SaidasPage() {
                     return;
                 }
 
-                if (!appearsPaid && expenseRowCanConfirmCashOut(m, acc, userProfile, listPeriod)) {
-                    const key = expenseCashOutPeriodKey(m, acc, userProfile, listPeriod);
-                    const due = expenseDueInListPeriod(m, acc, userProfile, listPeriod);
+                if (!appearsPaid && expenseRowCanConfirmCashOut(m, acc, userProfile, statusListPeriod)) {
+                    const key = expenseCashOutPeriodKey(m, acc, userProfile, statusListPeriod);
+                    const due = expenseDueInListPeriod(m, acc, userProfile, statusListPeriod);
                     const label = (due ?? movementDate(m)).toLocaleDateString('pt-BR');
                     const ok = await confirm({
                         title: 'Confirmar débito no saldo?',
@@ -560,6 +625,39 @@ export function SaidasPage() {
                     playPingSound();
                     await refresh();
                     return;
+                }
+
+                if (
+                    appearsPaid &&
+                    acc &&
+                    !isCreditCardType(acc.type) &&
+                    (expenseIndefiniteMonthlyRepeat(m, acc) ||
+                        shouldDeferCashOutForMonthlyFixedSeries(m, acc, userProfile))
+                ) {
+                    const due = expenseDueInListPeriod(m, acc, userProfile, statusListPeriod);
+                    if (due) {
+                        const nextJson = filterCashOutConfirmedAfterRemoval(
+                            m,
+                            cashOutRemovalKeysForDueDate(due)
+                        );
+                        await updateExpense(m.id, {
+                            description: String(m.description ?? ''),
+                            amount: Number(m.amount) || 0,
+                            accountId: String(m.accountId ?? ''),
+                            category: String(m.category ?? ''),
+                            subcategory: m.subcategory ?? null,
+                            date: String(m.date ?? '').slice(0, 10),
+                            isPaid: false,
+                            cashOutConfirmedPeriods: nextJson,
+                            installmentCount: Math.max(
+                                1,
+                                parseInt(String(m.installmentCount ?? '1'), 10) || 1
+                            ),
+                            isFixed: m.isFixed === true
+                        });
+                        await refresh();
+                        return;
+                    }
                 }
 
                 // Parcelado no período: não alternar isPaid global (evita «Pago» em mês futuro).
@@ -583,7 +681,16 @@ export function SaidasPage() {
                 });
             }
         },
-        [accountById, confirm, data?.userAccounts, data?.userExpenses, userProfile, listPeriod, refresh, statusBusy]
+        [
+            accountById,
+            confirm,
+            data?.userAccounts,
+            data?.userExpenses,
+            userProfile,
+            statusListPeriod,
+            refresh,
+            statusBusy
+        ]
     );
 
     const openAddModal = useCallback(() => {
@@ -647,26 +754,6 @@ export function SaidasPage() {
         if (pendingOutgoingCount === 0) setOutgoingSplitsOpen(false);
     }, [pendingOutgoingCount]);
     useOpenCreateFromNavigation(openAddModal);
-
-    if (showSkeleton) {
-        return (
-            <MovementsPageSkeleton
-                pageId="expenses-page"
-                label="Carregando saídas"
-                summaryGroup="expenses"
-                summaryAriaLabel="Resumo de saídas"
-                cardCount={4}
-            />
-        );
-    }
-
-    if (error || !data) {
-        return (
-            <section className="page active">
-                <p role="alert">{error ?? 'Sem dados'}</p>
-            </section>
-        );
-    }
 
     return (
         <section id="expenses-page" className="page active movements-page--modern movements-page--compact">

@@ -83,6 +83,8 @@ import {
     recurrenceSeriesNeedsRepair,
     reconcileRecurrenceSeriesPeersForDisplay
 } from '../motor/dinheiro/recurrence-series-reconcile.js';
+import { isCreditCardType } from '../motor/dinheiro/account-type.js';
+import { isCardFaturaLinkedSubscription } from '../motor/dinheiro/credit-installments.js';
 import { buildPendingCashOutItems } from '../legacy-web/js/features/finance/pending-cash-outs.js';
 import { isCashBalanceAccountType } from '../legacy-web/js/core/utils.js';
 
@@ -461,7 +463,11 @@ app.get('/api/data', requireAuth, async (req, res) => {
         if (!gid || seenRepairGid.has(gid)) continue;
         seenRepairGid.add(gid);
         try {
-            if (await repairRecurrenceGroupSchedule(uid, gid)) anySeriesRepaired = true;
+            if (await repairRecurrenceGroupSchedule(uid, gid)) {
+                anySeriesRepaired = true;
+            } else if (await consolidateCardSubscriptionRecurrenceGroup(uid, gid)) {
+                anySeriesRepaired = true;
+            }
         } catch (e) {
             console.error('repairRecurrenceGroupSchedule', gid, e);
         }
@@ -915,7 +921,7 @@ async function consolidateLegacySeriesToInstallmentContract(uid, existing, keepE
            AND account_id = $5
            AND is_fixed = $6
            AND COALESCE(installment_count, 1) = 1
-           AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+           AND recurrence_group_id IS NULL
          ORDER BY date ASC`,
         [
             uid,
@@ -958,7 +964,7 @@ async function consolidateLegacySeriesToInstallmentContract(uid, existing, keepE
            AND account_id = $5
            AND is_fixed = $6
            AND COALESCE(installment_count, 1) = 1
-           AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+           AND recurrence_group_id IS NULL
            AND id <> $7`,
         [
             uid,
@@ -1071,6 +1077,52 @@ async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId) {
     return true;
 }
 
+/** Série 1×/mês no cartão (assinatura) → um lançamento `recurring_monthly` infinito. */
+async function consolidateCardSubscriptionRecurrenceGroup(uid, recurrenceGroupId) {
+    const gid = String(recurrenceGroupId ?? '').trim();
+    if (!gid) return false;
+    const { rows: siblings } = await query(
+        `SELECT
+            id,
+            user_id AS "userId",
+            account_id AS "accountId",
+            category,
+            subcategory,
+            amount,
+            description,
+            date,
+            installment_count AS "installmentCount",
+            recurring_monthly AS "recurringMonthly",
+            recurrence_group_id AS "recurrenceGroupId",
+            is_fixed AS "isFixed"
+         FROM expenses
+         WHERE user_id = $1 AND recurrence_group_id = $2
+         ORDER BY date`,
+        [uid, gid]
+    );
+    if (siblings.length < 2) return false;
+    if (recurrenceSeriesNeedsRepair(siblings)) return false;
+
+    const account = await fetchAccountByIdForUser(uid, siblings[0].accountId);
+    if (!account || !isCreditCardType(account.type)) return false;
+    if (!siblings.every((s) => isCardFaturaLinkedSubscription(s))) return false;
+    if (
+        siblings.some((s) => {
+            const n = Math.max(1, parseInt(String(s.installmentCount ?? '1'), 10) || 1);
+            return n >= 2;
+        })
+    ) {
+        return false;
+    }
+
+    const keep =
+        [...siblings].sort(
+            (a, b) => movementCivilDate(a.date).getTime() - movementCivilDate(b.date).getTime()
+        )[0] ?? siblings[0];
+    await consolidateRecurrenceGroupToRecurringMonthly(uid, gid, keep.id, keep.date);
+    return true;
+}
+
 /** Série «um mês por linha» → um template `recurring_monthly` (aluguel / conta fixa). */
 async function consolidateRecurrenceGroupToRecurringMonthly(uid, recurrenceGroupId, keepId, anchorDate) {
     const gid = String(recurrenceGroupId ?? '').trim();
@@ -1087,7 +1139,19 @@ async function consolidateRecurrenceGroupToRecurringMonthly(uid, recurrenceGroup
          ORDER BY date`,
         [uid, gid]
     );
-    if (siblings.length < 2) return;
+    if (siblings.length < 1) return;
+    if (siblings.length < 2) {
+        await query(
+            `UPDATE expenses
+             SET recurrence_group_id = NULL,
+                 recurring_monthly = true,
+                 installment_count = 1,
+                 date = COALESCE($1, date)
+             WHERE user_id = $2 AND id = $3`,
+            [movementCivilDate(anchorDate), uid, keep]
+        );
+        return;
+    }
 
     const confirmed = new Set();
     let anchor = movementCivilDate(anchorDate);
@@ -2293,7 +2357,7 @@ const putExpenseHandler = async (req, res) => {
                 paid_from_cofrinho AS "paidFromCofrinho"`,
             params
         );
-        const updated = updatedRows[0] || null;
+        let updated = updatedRows[0] || null;
         if (updated && !updated.paidFromCofrinho) {
             await addLedgerEntryForMovement(uid, updated, 'expense');
         }
@@ -2436,7 +2500,12 @@ const putExpenseHandler = async (req, res) => {
                     anchorDate
                 );
             }
-        } else if (!installmentContractApplied && updated && recurrenceScope !== 'one') {
+        } else if (
+            !recurrenceGroupConsolidated &&
+            !installmentContractApplied &&
+            updated &&
+            recurrenceScope !== 'one'
+        ) {
             const nInst = Math.max(
                 1,
                 parseInt(String(existing.installmentCount ?? '1'), 10) || 1
@@ -2503,7 +2572,7 @@ const putExpenseHandler = async (req, res) => {
                        AND account_id = $${accIdx}
                        AND is_fixed = $${fixedIdx}
                        AND COALESCE(installment_count, 1) = 1
-                       AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+                       AND recurrence_group_id IS NULL
                        AND id <> $${anchorIdIdx}${dateClause}`,
                     siblingParams
                 );
@@ -3351,7 +3420,7 @@ app.post('/api/gains', requireAuth, async (req, res) => {
                 base.description,
                 base.date,
                 base.isPaid,
-                null,
+                base.recurrenceGroupId ?? null,
                 base.relatedExpenseId ?? null,
                 refGainMain,
                 trace.source,
@@ -3522,7 +3591,7 @@ const putGainHandler = async (req, res) => {
                    AND category = $${catIdx}
                    AND COALESCE(subcategory, '') = $${subIdx}
                    AND account_id = $${accIdx}
-                   AND (recurrence_group_id IS NULL OR recurrence_group_id = '')
+                   AND recurrence_group_id IS NULL
                    AND id <> $${anchorIdIdx}${dateClause}`,
                 siblingParams
             );

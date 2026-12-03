@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FinanceData } from '../../../lib/types/finance';
+import type { FinanceData, Movement } from '../../../lib/types/finance';
 import { buildMonthDayMapTyped, resolveHeatmapMonth } from '../domain/cashHeatmap';
 import type { DashboardMetricsDisplay } from '../domain/dashboardMetrics';
 import { CashHeatmapCalendar } from './CashHeatmapCalendar';
@@ -12,9 +12,10 @@ type Props = {
     data: FinanceData;
     currency: string;
     metrics: DashboardMetricsDisplay;
+    gains: Movement[];
 };
 
-export function DashboardTriColumn({ period, civilYear, data, currency, metrics }: Props) {
+export function DashboardTriColumn({ period, civilYear, data, currency, metrics, gains }: Props) {
     const { year, monthIndex } = resolveHeatmapMonth(period, civilYear);
     const [ledgerScope, setLedgerScope] = useState<'day' | 'month'>('month');
     const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -25,8 +26,8 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
     }, [year, monthIndex]);
 
     const dayMap = useMemo(
-        () => buildMonthDayMapTyped(data.userExpenses, data.userGains, data.userAccounts, year, monthIndex),
-        [data.userExpenses, data.userGains, data.userAccounts, year, monthIndex]
+        () => buildMonthDayMapTyped(data.userExpenses, gains, data.userAccounts, year, monthIndex),
+        [data.userExpenses, gains, data.userAccounts, year, monthIndex]
     );
 
     function onSelectDay(day: number) {
@@ -53,6 +54,7 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 civilYear={civilYear}
                 currency={currency}
                 metrics={metrics}
+                gainsInPeriod={gains}
             />
             <section className="dashboard-tri-col dashboard-tri-col--heatmap">
                 <CashHeatmapCalendar
@@ -73,7 +75,7 @@ export function DashboardTriColumn({ period, civilYear, data, currency, metrics 
                 scope={ledgerScope}
                 onScopeChange={onLedgerScopeChange}
                 expenses={data.userExpenses}
-                gains={data.userGains}
+                gains={gains}
                 accounts={data.userAccounts}
                 currency={currency}
                 userProfile={data.userProfile}

@@ -86,6 +86,22 @@ test('cartão: série mensal (recurrenceGroupId) aparece no mês da cobrança', 
 
     assert.equal(expenseMatchesListPeriod(cloud, card, dezStart, dezEnd), true);
     assert.equal(expenseMatchesListPeriod(cloud, card, janStart, janEnd), false);
+
+    const janRows = filterExpenseRowsForListPeriod(
+        [
+            cloud,
+            {
+                ...cloud,
+                id: 'e-cloud-jan',
+                date: '2026-01-07T12:00:00'
+            }
+        ],
+        [card],
+        janStart,
+        janEnd
+    );
+    assert.equal(janRows.length, 1);
+    assert.equal(janRows[0].recurringMonthly, true);
 });
 
 test('coluna Data: compra avulsa no cartão mostra dia da compra (fatura lista pelo vencimento)', () => {
@@ -141,6 +157,38 @@ test('Saídas: referenceOnly (pré-âncora) ainda aparece no mês da competênci
     const matched = filterExpenseRowsForListPeriod([expense], [bank], janStart, janEnd, {});
     assert.equal(matched.length, 1);
     assert.equal(matched[0].id, 'e-ref');
+});
+
+test('conta: só Fixa (sem Recorrente mensal) NÃO projeta em 2027', () => {
+    const bank = { id: 'b1', type: 'conta_corrente' };
+    const row = {
+        id: 'e-rent',
+        amount: 200,
+        installmentCount: 1,
+        isFixed: true,
+        description: 'Bruna',
+        date: '2025-01-02T12:00:00',
+        accountId: 'b1'
+    };
+    const jan27 = new Date(2027, 0, 1);
+    const jan27End = new Date(2027, 0, 31, 23, 59, 59, 999);
+    assert.equal(expenseMatchesListPeriod(row, bank, jan27, jan27End), false);
+});
+
+test('conta: série mensal (recurrenceGroupId) NÃO repete em 2027 — só o mês da linha', () => {
+    const bank = { id: 'b1', type: 'conta_corrente' };
+    const row = {
+        id: 'e-serie',
+        amount: 200,
+        installmentCount: 1,
+        isFixed: true,
+        recurrenceGroupId: 'grp',
+        date: '2026-12-02T12:00:00',
+        accountId: 'b1'
+    };
+    const jan27 = new Date(2027, 0, 1);
+    const jan27End = new Date(2027, 0, 31, 23, 59, 59, 999);
+    assert.equal(expenseMatchesListPeriod(row, bank, jan27, jan27End), false);
 });
 
 test('conta: recurringMonthly (aluguel) aparece em todo mês a partir da 1ª cobrança', () => {

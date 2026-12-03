@@ -1,14 +1,16 @@
 import type { Account, Movement } from '../../../lib/types/finance';
 import type { DayDetailItem } from '../types/cashHeatmap';
-import { buildDayDetailItemsTyped, type BuildDayDetailOptions } from './cashHeatmap';
+import { buildMonthDayDetailItemsMap } from '@motor/dinheiro/cash-heatmap.js';
+import type { BuildDayDetailOptions } from './cashHeatmap';
 import { resolveCashBalanceMonthAsOfDay } from './cashBalanceMonthHistory';
 import { compareExtratoLedgerItems } from './ledgerItemSort';
 import { walletMonthReceivesCarryFromPreviousMonth } from './walletMonthFlowSaldo';
 
-/** Dias exibidos no extrato (visão mês): até hoje no mês corrente; mês passado inteiro; mês futuro vazio. */
+/** Dias exibidos no extrato: passado inteiro; corrente até hoje; futuro = mês inteiro (planejamento). */
 export function ledgerMonthDayNumbers(year: number, monthIndex: number, now = new Date()): number[] {
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     if (year > now.getFullYear() || (year === now.getFullYear() && monthIndex > now.getMonth())) {
-        return [];
+        return Array.from({ length: daysInMonth }, (_, i) => i + 1);
     }
     const through = resolveCashBalanceMonthAsOfDay(year, monthIndex, now);
     return Array.from({ length: through }, (_, i) => i + 1);
@@ -84,17 +86,26 @@ export function buildMonthLedgerItems(
 ): LedgerItem[] {
     const days =
         filterDay != null ? [filterDay] : ledgerMonthDayNumbers(year, monthIndex, new Date());
+    const extrato = Boolean(dayDetailOptions?.extrato);
+    const cashSaldo = Boolean(dayDetailOptions?.cashSaldo);
+    const useSplits =
+        (extrato || cashSaldo) && (dayDetailOptions?.splitRequests?.length ?? 0) > 0;
+    const byDay = buildMonthDayDetailItemsMap(
+        expenses,
+        gains,
+        accounts,
+        year,
+        monthIndex,
+        {
+            includeCofrinhoOutflows: extrato,
+            splitRequests: useSplits ? dayDetailOptions?.splitRequests : undefined,
+            allExpenses: expenses
+        },
+        days
+    );
     const out: LedgerItem[] = [];
-    for (const day of days) {
-        for (const it of buildDayDetailItemsTyped(
-            expenses,
-            gains,
-            accounts,
-            year,
-            monthIndex,
-            day,
-            dayDetailOptions
-        )) {
+    for (const [day, rowItems] of byDay) {
+        for (const it of rowItems) {
             out.push({ ...it, id: `${day}:${it.id}`, day });
         }
     }

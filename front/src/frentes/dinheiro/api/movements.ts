@@ -24,15 +24,19 @@ export type GainFormPayload = {
     isPaid: boolean;
     isRecurring?: boolean;
     recurrenceEditScope?: 'one' | 'future' | 'all';
+    /** Ao gravar linha prevista, manter a série existente. */
+    recurrenceGroupId?: string | null;
 };
 
 export async function createGain(payload: GainFormPayload) {
+    const { recurrenceGroupId, ...rest } = payload;
     return apiFetch('/api/gains', {
         method: 'POST',
         body: JSON.stringify({
-            ...payload,
+            ...rest,
             date: movementToApiDate(payload.date),
-            isRecurring: payload.isRecurring ? true : undefined
+            isRecurring: payload.isRecurring ? true : undefined,
+            ...(recurrenceGroupId ? { recurrenceGroupId } : {})
         })
     });
 }

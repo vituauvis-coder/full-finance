@@ -323,6 +323,7 @@ export function DashboardMonthLedger({
                     day={selectedDay}
                     currency={currency}
                     variant="hint"
+                    gainsInPeriod={gains}
                 />
             ) : null}
             <div className={scrollClass}>
@@ -355,6 +356,7 @@ export function DashboardMonthLedger({
                                             day={it.day}
                                             currency={currency}
                                             withRule={index > 0}
+                                            gainsInPeriod={gains}
                                         />
                                     ) : null}
                                     <LedgerExtratoRow

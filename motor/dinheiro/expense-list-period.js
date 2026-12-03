@@ -1,4 +1,5 @@
 import { isCreditCardType } from './account-type.js';
+import { calendarDayKeyFromDate } from './cash-out-periods.js';
 import {
     getInstallmentDueDates,
     getLoanInstallmentDueDates,
@@ -11,15 +12,29 @@ function monthOrdinal(d) {
     return d.getFullYear() * 12 + d.getMonth();
 }
 
-/** Um lançamento `recurringMonthly` na conta/cofre: dia do mês repetido a partir da 1ª cobrança. */
-export function recurringMonthlyOccurrenceInPeriod(expense, periodStart, periodEnd) {
-    if (expense?.recurringMonthly !== true) return null;
+/**
+ * Um lançamento que repete todo mês sem fim (lista + totais).
+ * Só `recurringMonthly` (1 linha, sem série formal).
+ * Fixa sem Recorrente não projeta — evita inflar totais.
+ */
+export function expenseIndefiniteMonthlyRepeat(expense, account = null) {
+    if (!expense) return false;
+    const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    if (n >= 2) return false;
+    const gid = expense.recurrenceGroupId ?? expense.recurrence_group_id;
+    if (gid != null && String(gid).trim() !== '') return false;
+    return expense.recurringMonthly === true;
+}
+
+/** Cobrança mensal contínua: dia do mês repetido a partir da 1ª data. */
+export function recurringMonthlyOccurrenceInPeriod(expense, periodStart, periodEnd, account = null) {
+    if (!expenseIndefiniteMonthlyRepeat(expense, account)) return null;
     const purchase = movementCivilDate(expense?.date);
     if (Number.isNaN(purchase.getTime())) return null;
     const start = periodStart instanceof Date ? periodStart : new Date(periodStart);
     const end = periodEnd instanceof Date ? periodEnd : new Date(periodEnd);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
-  const baseOrd = monthOrdinal(purchase);
+    const baseOrd = monthOrdinal(purchase);
     const startOrd = monthOrdinal(start);
     const endOrd = monthOrdinal(end);
     if (endOrd < baseOrd) return null;
@@ -68,6 +83,9 @@ export function creditInstallmentDueDatesForList(expense, account) {
  * O filtro do mês continua em {@link expenseMatchesListPeriod} (vencimento da parcela).
  */
 export function expenseListDisplayLabelDate(expense, account, periodStart, periodEnd) {
+    const recurringOcc = recurringMonthlyOccurrenceInPeriod(expense, periodStart, periodEnd, account);
+    if (recurringOcc) return recurringOcc;
+
     if (account && isCreditCardType(account.type)) {
         if (expenseCardSubscriptionListedByChargeMonth(expense, account)) {
             const purchase = movementCivilDate(expense?.date);
@@ -90,8 +108,6 @@ export function expenseListDisplayLabelDate(expense, account, periodStart, perio
         const raw = movementDateToJsDate(expense?.date);
         return Number.isNaN(raw.getTime()) ? null : raw;
     }
-    const recurringOcc = recurringMonthlyOccurrenceInPeriod(expense, periodStart, periodEnd);
-    if (recurringOcc) return recurringOcc;
     const due = expenseListDisplayDueDate(expense, account, periodStart, periodEnd);
     if (due) return due;
     const purchase = movementCivilDate(expense?.date);
@@ -164,6 +180,9 @@ export function expenseMatchesListPeriod(expense, account, periodStart, periodEn
 
     if (account && isCreditCardType(account.type)) {
         if (expenseCardSubscriptionListedByChargeMonth(expense, account)) {
+            if (expenseIndefiniteMonthlyRepeat(expense, account)) {
+                return recurringMonthlyOccurrenceInPeriod(expense, start, end, account) != null;
+            }
             return purchase >= start && purchase <= end;
         }
         const dueDates = creditInstallmentDueDatesForList(expense, account);
@@ -178,8 +197,8 @@ export function expenseMatchesListPeriod(expense, account, periodStart, periodEn
         if (dueDates.some((d) => d >= start && d <= end)) return true;
     }
 
-    if (n < 2 && expense?.recurringMonthly === true && (!account || !isCreditCardType(account.type))) {
-        return recurringMonthlyOccurrenceInPeriod(expense, start, end) != null;
+    if (expenseIndefiniteMonthlyRepeat(expense, account) && (!account || !isCreditCardType(account.type))) {
+        return recurringMonthlyOccurrenceInPeriod(expense, start, end, account) != null;
     }
 
     return purchase >= start && purchase <= end;
@@ -203,6 +222,42 @@ export function resolveExpenseListBounds(periodStart, periodEnd, dateFrom, dateT
     return { start, end };
 }
 
+/** Âncora (1ª cobrança) e linha modelo de cada série de assinatura no cartão (recurrenceGroupId). */
+function cardSubscriptionSeriesAnchorIndex(rows, byId) {
+    const anchorDateByGid = new Map();
+    const templateByGid = new Map();
+    for (const m of rows || []) {
+        const acc = m.accountId ? byId.get(m.accountId) : undefined;
+        if (!acc || !isCreditCardType(acc.type)) continue;
+        if (!isCardFaturaLinkedSubscription(m)) continue;
+        if (expenseIndefiniteMonthlyRepeat(m, acc)) continue;
+        const gid = String(m.recurrenceGroupId ?? m.recurrence_group_id ?? '').trim();
+        if (!gid) continue;
+        const n = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
+        if (n >= 2) continue;
+        const d = movementCivilDate(m.date);
+        if (Number.isNaN(d.getTime())) continue;
+        const prev = anchorDateByGid.get(gid);
+        if (prev == null || d < prev) {
+            anchorDateByGid.set(gid, d);
+            templateByGid.set(gid, m);
+        }
+    }
+    return { anchorDateByGid, templateByGid };
+}
+
+/** Trata série «1 linha por mês» no cartão como assinatura contínua na lista. */
+export function cardSubscriptionSeriesAsRecurringTemplate(expense, anchorDate) {
+    if (!expense || !anchorDate || Number.isNaN(anchorDate.getTime())) return null;
+    return {
+        ...expense,
+        date: calendarDayKeyFromDate(anchorDate),
+        recurringMonthly: true,
+        recurrenceGroupId: null,
+        recurrence_group_id: null
+    };
+}
+
 /**
  * Filtra saídas pelo período da lista (vencimento da fatura no cartão).
  * Aceita dateFrom/dateTo sincronizados do drawer sem cair no filtro por data da compra.
@@ -215,11 +270,27 @@ export function filterExpenseRowsForListPeriod(rows, accounts, periodStart, peri
         opts.dateTo
     );
     const byId = new Map((accounts || []).map((a) => [a.id, a]));
-    return (rows || []).filter((m) => {
-        // referenceOnly (pré-âncora) continua na lista de Saídas — como no legacy.
-        // Dashboard/ledger oficiais é que ignoram; aqui o usuário precisa ver jan–mar e
-        // parcelas de cartão cuja compra foi antes do âncora mas o vencimento cai no mês.
+    const { anchorDateByGid, templateByGid } = cardSubscriptionSeriesAnchorIndex(rows, byId);
+    const periodOrd = start.getFullYear() * 12 + start.getMonth();
+    const projectedGidInPeriod = new Set();
+    const out = [];
+
+    for (const m of rows || []) {
         const acc = m.accountId ? byId.get(m.accountId) : undefined;
-        return expenseMatchesListPeriod(m, acc, start, end);
-    });
+        if (expenseMatchesListPeriod(m, acc, start, end)) {
+            out.push(m);
+            continue;
+        }
+        const gid = String(m.recurrenceGroupId ?? m.recurrence_group_id ?? '').trim();
+        if (!gid || !templateByGid.has(gid)) continue;
+        if (String(templateByGid.get(gid).id) !== String(m.id)) continue;
+        const anchor = anchorDateByGid.get(gid);
+        const virtual = cardSubscriptionSeriesAsRecurringTemplate(m, anchor);
+        if (!virtual || !expenseMatchesListPeriod(virtual, acc, start, end)) continue;
+        const periodKey = `${gid}::${periodOrd}`;
+        if (projectedGidInPeriod.has(periodKey)) continue;
+        projectedGidInPeriod.add(periodKey);
+        out.push(virtual);
+    }
+    return out;
 }

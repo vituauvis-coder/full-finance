@@ -37,6 +37,9 @@ type Props = {
     tableId?: string;
     onRowClick?: (m: Movement) => void;
     rowClassName?: string | ((m: Movement) => string | undefined);
+    allowGainRowActions?: (m: Movement) => boolean;
+    allowGainRowEdit?: (m: Movement) => boolean;
+    allowGainRowDelete?: (m: Movement) => boolean;
 };
 
 const SPLIT_GAIN_COLUMNS = new Set(['date', 'description', 'amount', 'status', 'actions']);
@@ -69,7 +72,10 @@ export function MovementsTable({
     layout = 'default',
     tableId,
     onRowClick,
-    rowClassName
+    rowClassName,
+    allowGainRowActions,
+    allowGainRowEdit,
+    allowGainRowDelete
 }: Props) {
     const columns = buildMovementTableColumns(
         idPrefix === 'gains'
@@ -82,7 +88,10 @@ export function MovementsTable({
                   onToggleStatus,
                   statusToggleBusy,
                   onEdit,
-                  onDelete
+                  onDelete,
+                  allowRowActions: allowGainRowActions,
+                  allowRowEdit: allowGainRowEdit,
+                  allowRowDelete: allowGainRowDelete
               }
             : {
                   kind: 'expense',

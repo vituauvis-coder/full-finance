@@ -34,6 +34,9 @@ type GainsOpts = BaseOpts & {
     statusToggleBusy?: (id: string) => boolean;
     onEdit?: (m: Movement) => void;
     onDelete?: (m: Movement) => void;
+    allowRowActions?: (m: Movement) => boolean;
+    allowRowEdit?: (m: Movement) => boolean;
+    allowRowDelete?: (m: Movement) => boolean;
 };
 
 type ExpensesOpts = BaseOpts & {
@@ -227,44 +230,63 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
             align: 'center',
             headerClassName: 'data-table__th--actions',
             cellClassName: 'transaction-actions',
-            render: (m) => (
-                <DataTableActionsInner>
-                    {opts.kind === 'expense' && opts.onSplit ? (
-                        <button
-                            type="button"
-                            className="table-action-btn"
-                            aria-label="Dividir com outro usuário"
-                            title="Dividir com outro usuário"
-                            onClick={() => opts.onSplit?.(m)}
-                        >
-                            <SplitIcon size="sm" />
-                        </button>
-                    ) : null}
-                    {opts.kind === 'expense' ? opts.extraActions?.(m) : null}
-                    {onEdit ? (
-                        <button
-                            type="button"
-                            className="table-action-btn"
-                            aria-label="Editar lançamento"
-                            title="Editar"
-                            onClick={() => onEdit(m)}
-                        >
-                            <EditIcon size="sm" />
-                        </button>
-                    ) : null}
-                    {onDelete ? (
-                        <button
-                            type="button"
-                            className="table-action-btn table-action-btn--delete"
-                            aria-label="Excluir lançamento"
-                            title="Excluir"
-                            onClick={() => onDelete(m)}
-                        >
-                            <DeleteIcon size="sm" />
-                        </button>
-                    ) : null}
-                </DataTableActionsInner>
-            )
+            render: (m) => {
+                const allowEdit =
+                    opts.kind === 'gain'
+                        ? (opts.allowRowEdit?.(m) ?? opts.allowRowActions?.(m) ?? true)
+                        : true;
+                const allowDelete =
+                    opts.kind === 'gain'
+                        ? (opts.allowRowDelete?.(m) ?? opts.allowRowActions?.(m) ?? true)
+                        : true;
+                return (
+                    <DataTableActionsInner>
+                        {opts.kind === 'expense' && opts.onSplit ? (
+                            <button
+                                type="button"
+                                className="table-action-btn"
+                                aria-label="Dividir com outro usuário"
+                                title="Dividir com outro usuário"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    opts.onSplit?.(m);
+                                }}
+                            >
+                                <SplitIcon size="sm" />
+                            </button>
+                        ) : null}
+                        {opts.kind === 'expense' ? opts.extraActions?.(m) : null}
+                        {onEdit && allowEdit ? (
+                            <button
+                                type="button"
+                                className="table-action-btn"
+                                aria-label="Editar lançamento"
+                                title="Editar"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEdit(m);
+                                }}
+                            >
+                                <EditIcon size="sm" />
+                            </button>
+                        ) : null}
+                        {onDelete && allowDelete ? (
+                            <button
+                                type="button"
+                                className="table-action-btn table-action-btn--delete"
+                                aria-label="Excluir lançamento"
+                                title="Excluir"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onDelete(m);
+                                }}
+                            >
+                                <DeleteIcon size="sm" />
+                            </button>
+                        ) : null}
+                    </DataTableActionsInner>
+                );
+            }
         }
     );
 

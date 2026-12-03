@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { formatBRL } from '../../../lib/format';
-import type { FinanceData } from '../../../lib/types/finance';
+import type { FinanceData, Movement } from '../../../lib/types/finance';
+import { isFutureCivilMonth } from '../domain/walletMonthFlowSaldo';
+import { computeWalletSaldoThroughCivilDay } from '../domain/walletSaldoByAccount';
 import { getCashBalanceDaySnapshot } from '../domain/cashBalanceMonthHistory';
 
 type Props = {
@@ -9,6 +11,7 @@ type Props = {
     monthIndex: number;
     day: number;
     currency: string;
+    gainsInPeriod?: Movement[];
     /** Linha separadora acima do bloco do dia (não no primeiro dia visível). */
     withRule?: boolean;
     variant?: 'divider' | 'hint';
@@ -22,12 +25,19 @@ export function LedgerExtratoDayBalanceLine({
     day,
     currency,
     withRule = false,
-    variant = 'divider'
+    variant = 'divider',
+    gainsInPeriod
 }: Props) {
-    const balanceEnd = useMemo(
-        () => getCashBalanceDaySnapshot(data, year, monthIndex, day).balanceEnd,
-        [data, year, monthIndex, day]
-    );
+    const balanceEnd = useMemo(() => {
+        const now = new Date();
+        if (isFutureCivilMonth(year, monthIndex, now)) {
+            return computeWalletSaldoThroughCivilDay(data, year, monthIndex, day, {
+                gainsInPeriod,
+                now
+            });
+        }
+        return getCashBalanceDaySnapshot(data, year, monthIndex, day).balanceEnd;
+    }, [data, year, monthIndex, day, gainsInPeriod]);
 
     const amount = formatBRL(balanceEnd, currency);
     const line = (

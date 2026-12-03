@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { CivilPeriodToolbar } from '../../../components/finance/CivilPeriodToolbar';
 import { DashboardTriColumn } from '../components/DashboardTriColumn';
 import { useFinanceData } from '../../../app/FinanceDataProvider';
@@ -6,6 +6,7 @@ import { useCivilPeriodState } from '../../../hooks/useCivilPeriodState';
 import { FinancialFluxChart } from '../components/FinancialFluxChart';
 import { useDashboardFacets } from '../context/DashboardFacetsContext';
 import { computeDashboardMetrics, type DashboardMetricsDisplay } from '../domain/dashboardMetrics';
+import { gainsWithSyntheticExpectedSplits } from '../domain/syntheticSplitGains';
 import { acceptedOutgoingSplits } from '../domain/splitRequestsForBalance';
 import { DashboardPageSkeleton } from '../../../components/skeleton/DashboardPageSkeleton';
 import { useFinanceShellVeil } from '../../../hooks/useFinanceShellVeil';
@@ -29,8 +30,6 @@ export function DashboardPage() {
     const showSkeleton = useFinanceShellVeil('dashboard');
     const facetsCtx = useDashboardFacets();
     const { period, year, onPeriodChange, onYearChange, selectChartMonth } = useCivilPeriodState();
-    const [cards, setCards] = useState<DashboardMetricsDisplay>(EMPTY_METRICS);
-
     const currency = data?.userProfile?.currency ?? 'BRL';
     const facets = facetsCtx?.facets ?? { gains: new Set<'paid' | 'unpaid'>(), expenses: new Set() };
     const expenseCategories = facetsCtx?.expenseCategories ?? new Set<string>();
@@ -42,14 +41,26 @@ export function DashboardPage() {
         '|' +
         expenseCategoriesKey;
 
-    useEffect(() => {
-        if (!data) return;
-        let cancelled = false;
-        void computeDashboardMetrics({
+    const dashboardGains = useMemo(() => {
+        if (!data) return [];
+        return gainsWithSyntheticExpectedSplits({
+            period,
+            civilYear: year,
+            gains: data.userGains,
+            expenses: data.userExpenses,
+            accounts: data.userAccounts,
+            splitBundle: data.expenseSplitRequests
+        });
+    }, [data, period, year]);
+
+    const cards = useMemo((): DashboardMetricsDisplay => {
+        if (!data) return EMPTY_METRICS;
+        return computeDashboardMetrics({
             period,
             civilYear: year,
             facets,
             gains: data.userGains,
+            gainsForIncome: dashboardGains,
             expenses: data.userExpenses,
             accounts: data.userAccounts,
             currency,
@@ -57,13 +68,8 @@ export function DashboardPage() {
             splitBundle: data.expenseSplitRequests,
             financeData: data,
             userProfile: data.userProfile
-        }).then((next) => {
-            if (!cancelled) setCards(next);
         });
-        return () => {
-            cancelled = true;
-        };
-    }, [data, period, year, facetKey, currency, facets]);
+    }, [data, period, year, facetKey, currency, facets, expenseCategories, dashboardGains]);
 
     if (showSkeleton) {
         return <DashboardPageSkeleton />;
@@ -86,7 +92,14 @@ export function DashboardPage() {
                 onYearChange={onYearChange}
                 accent="dashboard"
             />
-            <DashboardTriColumn period={period} civilYear={year} data={data} currency={currency} metrics={cards} />
+            <DashboardTriColumn
+                period={period}
+                civilYear={year}
+                data={data}
+                currency={currency}
+                metrics={cards}
+                gains={dashboardGains}
+            />
             <FinancialFluxChart
                 period={period}
                 civilYear={year}

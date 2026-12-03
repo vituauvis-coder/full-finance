@@ -277,6 +277,10 @@ export function isInstallmentDuePaidForCashOut(expense, account, dueDate, userPr
     if (shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile)) {
         return isPeriodConfirmedForDebit(confirmed, dueDate);
     }
+    const nBank = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    if (nBank >= 2 && account && !isCreditCardType(account.type) && !isLoanExpense(expense)) {
+        return isPeriodConfirmedForDebit(confirmed, dueDate);
+    }
     return startOfDay(dueDate).getTime() <= startOfDay(now).getTime();
 }
 
@@ -315,6 +319,10 @@ export function canConfirmInstallmentPeriodForCashOut(expense, account, dueDate,
         return true;
     }
     if (shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile) && dueOk) {
+        return true;
+    }
+    const nBank = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    if (nBank >= 2 && account && !isCreditCardType(account.type) && !isLoanExpense(expense)) {
         return true;
     }
     return false;

@@ -16,7 +16,12 @@ import { useFinanceData } from '../../../app/FinanceDataProvider';
 import { formatBRL } from '../../../lib/format';
 import { getPeriodDateBounds, MONTH_NAMES } from '../../../lib/period';
 import { useCivilPeriodState } from '../../../hooks/useCivilPeriodState';
-import { accountName, filterMovementsInPeriod, type ListFilter } from '../../../lib/movementList';
+import { accountName, type ListFilter } from '../../../lib/movementList';
+import { filterGainsInPeriod, gainRowDisplayDate } from '../../../lib/filterGainsInPeriod';
+import { isProjectedGainRow } from '@motor/dinheiro/gain-list-period.js';
+import { isPersistedGainRow, resolveStoredGain } from '../domain/gainRowMutations';
+import { createGain } from '../api/movements';
+import { toLocalDateInputValue } from '../../../lib/period';
 import { useGainsTreemapPalette } from '../../../lib/treemapAccentPalette';
 import { buildGainTreemapBlocks } from '../../../lib/gainTreemap';
 import { useTablePagination } from '../../../hooks/useTablePagination';
@@ -42,7 +47,7 @@ import { GAINS_SUMMARY_COPY, gainsSummaryTitles } from '../../../lib/movementSum
 import { SummaryMomVariation } from '../../../components/finance/SummaryMomVariation';
 import type { Movement } from '../../../lib/types/finance';
 import { useConfirm } from '../../../components/ui/confirm';
-import { filterGainsAsIncome } from '../domain/gainIncome';
+import { filterGainsAsIncome, gainCountsAsIncome } from '../domain/gainIncome';
 import { MovementsLedgerPanel } from '../components/MovementsLedgerPanel';
 
 export function EntradasPage() {
@@ -53,6 +58,7 @@ export function EntradasPage() {
     const { period, year, onPeriodChange, onYearChange } = useCivilPeriodState();
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<Movement | null>(null);
+    const [createSeed, setCreateSeed] = useState<Movement | null>(null);
     const [selected, setSelected] = useState<Set<string>>(() => new Set());
     const [batchModalOpen, setBatchModalOpen] = useState(false);
 
@@ -80,26 +86,45 @@ export function EntradasPage() {
         () => listFilters?.clearDateManual()
     );
 
-    const filtered = useMemo(() => {
+    const listFilter = useMemo<ListFilter>(
+        () => ({
+            q: listFilters?.searchQ ?? '',
+            paymentStatus,
+            accountId: drawer?.accountId || undefined,
+            category: drawer?.category || undefined,
+            amountMin: Number.isFinite(amountMin) ? amountMin : null,
+            amountMax: Number.isFinite(amountMax) ? amountMax : null,
+            dateFrom: drawer?.dateFrom || undefined,
+            dateTo: drawer?.dateTo || undefined
+        }),
+        [
+            listFilters?.searchQ,
+            paymentStatus,
+            drawer?.accountId,
+            drawer?.category,
+            drawer?.dateFrom,
+            drawer?.dateTo,
+            amountMin,
+            amountMax
+        ]
+    );
+
+    const inPeriod = useMemo(() => {
         if (!data) return [];
-        const inPeriod = filterMovementsInPeriod(
-            data.userGains,
-            period,
-            year,
-            {
-                q: listFilters?.searchQ ?? '',
-                paymentStatus,
-                accountId: drawer?.accountId || undefined,
-                category: drawer?.category || undefined,
-                amountMin: Number.isFinite(amountMin) ? amountMin : null,
-                amountMax: Number.isFinite(amountMax) ? amountMax : null,
-                dateFrom: drawer?.dateFrom || undefined,
-                dateTo: drawer?.dateTo || undefined
-            },
-            data.userAccounts
+        return filterGainsInPeriod(data.userGains, period, year, listFilter, {
+            expenses: data.userExpenses,
+            accounts: data.userAccounts,
+            outgoingSplits: data.expenseSplitRequests?.outgoing
+        });
+    }, [data, period, year, listFilter]);
+
+    const displayRows = useMemo(() => {
+        return inPeriod.filter(
+            (m) => gainCountsAsIncome(m) || Boolean((m as Movement & { __syntheticExpectedSplit?: boolean }).__syntheticExpectedSplit)
         );
-        return filterGainsAsIncome(inPeriod);
-    }, [data, period, year, listFilters?.searchQ, paymentStatus, drawer, amountMin, amountMax]);
+    }, [inPeriod]);
+
+    const filtered = useMemo(() => filterGainsAsIncome(inPeriod), [inPeriod]);
 
     const accountLabelFn = useMemo(
         () => (id?: string) => (data ? accountName(data.userAccounts, id) : '—'),
@@ -107,7 +132,7 @@ export function EntradasPage() {
     );
 
     const { sortKey, sortDir, toggleSort, sortRows } = useMovementSort<GainSortKey>(
-        filtered,
+        displayRows,
         'date',
         compareGainRows,
         GAINS_LEDGER_SORT_STORAGE_KEY,
@@ -145,40 +170,25 @@ export function EntradasPage() {
     const treemapBlocks = useMemo(() => buildGainTreemapBlocks(filtered), [filtered]);
 
     const statusFilterActive = Boolean(listFilters?.gainsStatus.paid || listFilters?.gainsStatus.unpaid);
-    const listFilter = useMemo<ListFilter>(
-        () => ({
-            q: listFilters?.searchQ ?? '',
-            paymentStatus,
-            accountId: drawer?.accountId || undefined,
-            category: drawer?.category || undefined,
-            amountMin: Number.isFinite(amountMin) ? amountMin : null,
-            amountMax: Number.isFinite(amountMax) ? amountMax : null,
-            dateFrom: drawer?.dateFrom || undefined,
-            dateTo: drawer?.dateTo || undefined
-        }),
-        [
-            listFilters?.searchQ,
-            paymentStatus,
-            drawer?.accountId,
-            drawer?.category,
-            drawer?.dateFrom,
-            drawer?.dateTo,
-            amountMin,
-            amountMax
-        ]
-    );
     const gainSummary = useMemo(
         () => gainSummaryFromRows(filtered, statusFilterActive),
         [filtered, statusFilterActive]
     );
     const gainMom = useMemo(() => {
         if (!data || gainSummary.showHint) return gainSummaryMomWhenHint();
-        return gainSummaryMomStates(data.userGains, period, year, gainSummary, listFilter);
+        return gainSummaryMomStates(data, period, year, gainSummary, listFilter);
     }, [data, gainSummary, period, year, listFilter]);
     const gainTitles = gainsSummaryTitles();
     const gainHint = GAINS_SUMMARY_COPY.filterRequiredHint;
 
-    async function onDelete(m: { id: string }) {
+    const closeGainModal = useCallback(() => {
+        setModalOpen(false);
+        setEditing(null);
+        setCreateSeed(null);
+    }, []);
+
+    async function onDelete(m: Movement) {
+        if (!isPersistedGainRow(m)) return;
         const ok = await confirm({
             title: 'Excluir esta entrada?',
             message: 'O lançamento será removido permanentemente.',
@@ -191,7 +201,10 @@ export function EntradasPage() {
     }
 
     async function batchPatch(patch: { isPaid: boolean }) {
-        const ids = [...selected];
+        const ids = [...selected].filter((id) => {
+            const row = sorted.find((r) => r.id === id);
+            return row && isPersistedGainRow(row);
+        });
         if (ids.length === 0) return;
         await patchGainsBatch(ids, patch);
         setSelected(new Set());
@@ -204,10 +217,49 @@ export function EntradasPage() {
     );
     const { onToggleStatus, statusToggleBusy } = useMovementStatusToggle(patchGainPaid, refresh);
 
+    const onGainToggleStatus = useCallback(
+        async (m: Movement) => {
+            if (!isProjectedGainRow(m)) {
+                await onToggleStatus(m);
+                return;
+            }
+            const d = gainRowDisplayDate(m, period, year);
+            await createGain({
+                description: String(m.description ?? '').trim(),
+                amount: Number(m.amount) || 0,
+                accountId: String(m.accountId ?? ''),
+                category: String(m.category ?? ''),
+                subcategory: m.subcategory ?? null,
+                date: toLocalDateInputValue(d),
+                isPaid: true
+            });
+            await refresh();
+        },
+        [onToggleStatus, period, year, refresh]
+    );
+
     const openAddModal = useCallback(() => {
         setEditing(null);
+        setCreateSeed(null);
         setModalOpen(true);
     }, []);
+
+    const onGainEdit = useCallback(
+        (m: Movement) => {
+            if (!data) return;
+            if (isProjectedGainRow(m)) {
+                setEditing(null);
+                setCreateSeed(m);
+                setModalOpen(true);
+                return;
+            }
+            if (!isPersistedGainRow(m)) return;
+            setCreateSeed(null);
+            setEditing(resolveStoredGain(data, m));
+            setModalOpen(true);
+        },
+        [data]
+    );
     useMovementHeaderAdd('add-gain-btn', openAddModal);
     useOpenCreateFromNavigation(openAddModal);
 
@@ -375,7 +427,7 @@ export function EntradasPage() {
                         currency={currency}
                         accountLabel={(id) => accountName(data.userAccounts, id)}
                         statusLabel={(m) => (m.isPaid === false ? 'Pendente' : 'Recebido')}
-                        onToggleStatus={(m) => void onToggleStatus(m)}
+                        onToggleStatus={(m) => void onGainToggleStatus(m)}
                         statusToggleBusy={statusToggleBusy}
                         selectedIds={selected}
                         onToggleRow={(id) =>
@@ -396,10 +448,9 @@ export function EntradasPage() {
                                 return next;
                             })
                         }
-                        onEdit={(m) => {
-                            setEditing(m);
-                            setModalOpen(true);
-                        }}
+                        allowGainRowEdit={(m) => isPersistedGainRow(m) || isProjectedGainRow(m)}
+                        allowGainRowDelete={isPersistedGainRow}
+                        onEdit={onGainEdit}
                         onDelete={(m) => void onDelete(m)}
                         sortKey={sortKey === 'received' ? 'status' : sortKey}
                         sortDir={sortDir}
@@ -413,12 +464,16 @@ export function EntradasPage() {
             <GainFormModal
                 open={modalOpen}
                 editing={editing}
+                createSeed={createSeed}
                 accounts={data.userAccounts}
-                allGains={data.gains}
+                allGains={data.userGains}
                 period={period}
                 civilYear={year}
-                onClose={() => setModalOpen(false)}
-                onSaved={refresh}
+                onClose={closeGainModal}
+                onSaved={async () => {
+                    closeGainModal();
+                    await refresh();
+                }}
             />
             <GainBatchModal
                 open={batchModalOpen}

@@ -3,6 +3,14 @@ import type { DashboardFacets, FinanceData } from '../../../lib/types/finance';
 import { loadDashboardFacetsFromStorage } from './dashboardFacetStorage';
 import { confirmedNetFlowThroughCivilDay } from './confirmedCashSaldo';
 
+function monthFlowThroughDay(year: number, monthIndex: number, now = new Date()): number {
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    if (year === now.getFullYear() && monthIndex === now.getMonth()) {
+        return Math.min(Math.max(1, now.getDate()), daysInMonth);
+    }
+    return daysInMonth;
+}
+
 /**
  * Herdado do mês anterior vale a partir de jan/2027 (dez/2026 fecha sem levar saldo ao mês seguinte).
  * Meses até dez/2026 inclusive começam o saldo do mês do zero no caixa.
@@ -16,27 +24,58 @@ export function walletMonthReceivesCarryFromPreviousMonth(year: number, monthInd
     return year > anchor.year || (year === anchor.year && monthIndex >= anchor.monthIndex);
 }
 
+/** Mês civil ainda não começou na data real. */
+export function civilMonthIsAfter(year: number, monthIndex: number, now = new Date()): boolean {
+    return year > now.getFullYear() || (year === now.getFullYear() && monthIndex > now.getMonth());
+}
+
+/** Mês civil no futuro em relação a hoje (planejamento). */
+export function isFutureCivilMonth(year: number, monthIndex: number, now = new Date()): boolean {
+    return civilMonthIsAfter(year, monthIndex, now);
+}
+
+/** Mês civil encerrado (só meses anteriores ao corrente na vida real). */
+export function civilMonthIsClosed(year: number, monthIndex: number, now = new Date()): boolean {
+    if (year < now.getFullYear()) return true;
+    if (year > now.getFullYear()) return false;
+    return monthIndex < now.getMonth();
+}
+
+function immediatePreviousCivilMonth(year: number, monthIndex: number) {
+    if (monthIndex <= 0) return { year: year - 1, monthIndex: 11 };
+    return { year, monthIndex: monthIndex - 1 };
+}
+
 export function walletMonthFlowCarryPolicyLabel(): string {
     return 'A partir de jan/2027; dez/2026 e anteriores começam sem herdado (controle novo).';
 }
 
 /**
- * Saldo herdado ao abrir o mês: soma dos fechamentos mensais confirmados (entradas − saídas pagas/recebidas).
+ * Saldo herdado ao abrir o mês: fechamento confirmado dos meses anteriores já encerrados na vida real.
+ * Só conta após o mês imediatamente anterior ter fechado (não antecipa dez enquanto dez ainda corre).
  */
 export function walletMonthFlowCarryBeforeCivilMonth(
     data: FinanceData,
     year: number,
     monthIndex: number,
-    _facets?: DashboardFacets
+    _facets?: DashboardFacets,
+    now = new Date()
 ): number {
     if (!walletMonthReceivesCarryFromPreviousMonth(year, monthIndex)) {
+        return 0;
+    }
+    const prev = immediatePreviousCivilMonth(year, monthIndex);
+    if (!civilMonthIsClosed(prev.year, prev.monthIndex, now)) {
         return 0;
     }
     let total = 0;
     let y = WALLET_MONTH_FLOW_CARRY_CHAIN_START.year;
     let m = WALLET_MONTH_FLOW_CARRY_CHAIN_START.monthIndex;
     while (y < year || (y === year && m < monthIndex)) {
-        total += computeWalletMonthFlowSaldoEmConta(data, y, m);
+        if (civilMonthIsAfter(y, m, now) || !civilMonthIsClosed(y, m, now)) {
+            break;
+        }
+        total += computeWalletMonthFlowSaldoEmConta(data, y, m, _facets, now);
         m += 1;
         if (m > 11) {
             m = 0;
@@ -103,11 +142,14 @@ export function computeWalletMonthFlowSaldoEmConta(
     data: FinanceData,
     year: number,
     monthIndex: number,
-    facets?: DashboardFacets
+    facets?: DashboardFacets,
+    now = new Date()
 ): number {
-    const f = facets ?? loadDashboardFacetsFromStorage();
-    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-    const { saldo } = confirmedNetFlowThroughCivilDay(data, year, monthIndex, daysInMonth);
-    void f;
+    void (facets ?? loadDashboardFacetsFromStorage());
+    if (civilMonthIsAfter(year, monthIndex, now)) {
+        return 0;
+    }
+    const throughDay = monthFlowThroughDay(year, monthIndex, now);
+    const { saldo } = confirmedNetFlowThroughCivilDay(data, year, monthIndex, throughDay, now);
     return saldo;
 }

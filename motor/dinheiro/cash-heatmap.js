@@ -149,14 +149,26 @@ function expenseStatusLabel(t) {
     return 'Saída';
 }
 
-export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day, opts = {}) {
-    const target = new Date(year, monthIndex, day);
+function buildMonthDetailContext(expenses, gains, accounts, year, monthIndex) {
+    const periodStart = new Date(year, monthIndex, 1);
+    const periodEnd = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
     const accountById = new Map((accounts || []).map((a) => [String(a.id), a]));
-    const items = [];
     const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    return {
+        periodStart,
+        periodEnd,
+        inPeriod: filterExpenseRowsForListPeriod(expenses, accounts, periodStart, periodEnd),
+        invoicesByDay: buildInvoicesByDueDay(accounts, expenses, year, monthIndex),
+        accountById,
+        monthKey
+    };
+}
 
-    const invoicesByDay = buildInvoicesByDueDay(accounts, expenses, year, monthIndex);
-    for (const inv of invoicesByDay.get(day) || []) {
+function buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts = {}) {
+    const target = new Date(year, monthIndex, day);
+    const items = [];
+
+    for (const inv of ctx.invoicesByDay.get(day) || []) {
         items.push({
             id: `inv-${inv.cardId}`,
             kind: 'invoice',
@@ -169,22 +181,18 @@ export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex,
         });
     }
 
-    const periodStart = new Date(year, monthIndex, 1);
-    const periodEnd = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
-    const inPeriod = filterExpenseRowsForListPeriod(expenses, accounts, periodStart, periodEnd);
-
-    for (const t of inPeriod) {
+    for (const t of ctx.inPeriod) {
         const paidFromCofrinho = movementSkipsAccountCashOut(t);
         if (paidFromCofrinho && !opts.includeCofrinhoOutflows) continue;
-        const acc = accountById.get(String(t.accountId));
+        const acc = ctx.accountById.get(String(t.accountId));
         if (acc && isCreditCardType(acc.type)) continue;
-        const ledgerDate = expenseLedgerDisplayDate(t, acc, periodStart, periodEnd);
+        const ledgerDate = expenseLedgerDisplayDate(t, acc, ctx.periodStart, ctx.periodEnd);
         if (!ledgerDate || !sameCalendarDay(ledgerDate, target)) continue;
         let displayAmt = getExpensePerInstallmentDisplayAmount(t, acc) || Number(t.amount) || 0;
         if (opts.splitRequests?.length) {
             displayAmt = applySplitNetToContribution(
                 t,
-                monthKey,
+                ctx.monthKey,
                 displayAmt,
                 opts.splitRequests,
                 opts.allExpenses ?? expenses
@@ -208,7 +216,7 @@ export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex,
     for (const t of gains || []) {
         const d = movementDate(t);
         if (!sameCalendarDay(d, target)) continue;
-        const acc = accountById.get(String(t.accountId));
+        const acc = ctx.accountById.get(String(t.accountId));
         items.push({
             id: `gain-${t.id}`,
             kind: 'gain',
@@ -223,4 +231,36 @@ export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex,
 
     items.sort((a, b) => b.amount - a.amount);
     return items;
+}
+
+export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day, opts = {}) {
+    const ctx = buildMonthDetailContext(expenses, gains, accounts, year, monthIndex);
+    return buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts);
+}
+
+/**
+ * Um único filtro de saídas no mês — extrato/mapa não repetem `filterExpenseRowsForListPeriod` por dia.
+ * @returns {Map<number, object[]>}
+ */
+export function buildMonthDayDetailItemsMap(
+    expenses,
+    gains,
+    accounts,
+    year,
+    monthIndex,
+    opts = {},
+    dayNumbers = null
+) {
+    const ctx = buildMonthDetailContext(expenses, gains, accounts, year, monthIndex);
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const days =
+        Array.isArray(dayNumbers) && dayNumbers.length > 0
+            ? dayNumbers
+            : Array.from({ length: daysInMonth }, (_, i) => i + 1);
+    const out = new Map();
+    for (const day of days) {
+        if (!Number.isFinite(day) || day < 1 || day > daysInMonth) continue;
+        out.set(day, buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts));
+    }
+    return out;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { startTransition, useCallback, useState } from 'react';
 import { defaultCivilYear, defaultPeriod, periodFromMonthIndex } from '../lib/period';
 
 export type CivilPeriodToolbarBindings = {
@@ -15,15 +15,25 @@ export function useCivilPeriodState(): CivilPeriodToolbarBindings & {
     const [year, setYear] = useState(defaultCivilYear);
 
     const selectChartMonth = useCallback((monthIndex: number, civilYear: number) => {
-        setYear(civilYear);
-        setPeriod(periodFromMonthIndex(monthIndex));
+        startTransition(() => {
+            setYear(civilYear);
+            setPeriod(periodFromMonthIndex(monthIndex));
+        });
+    }, []);
+
+    const onPeriodChange = useCallback((next: string) => {
+        startTransition(() => setPeriod(next));
+    }, []);
+
+    const onYearChange = useCallback((next: number) => {
+        startTransition(() => setYear(next));
     }, []);
 
     return {
         period,
         year,
-        onPeriodChange: setPeriod,
-        onYearChange: setYear,
+        onPeriodChange,
+        onYearChange,
         selectChartMonth
     };
 }

@@ -26,12 +26,34 @@ import {
     type GainFormPayload
 } from '../../frentes/dinheiro/api/movements';
 import { defaultCivilYear, defaultMovementFormDate, defaultPeriod } from '../../lib/period';
-import { gainAllowsRecurrenceEditScope, gainHasRecurrenceGroup } from '@motor/dinheiro/gain-recurrence-siblings.js';
+import { isProjectedGainRow } from '@motor/dinheiro/gain-list-period.js';
+import {
+    gainAllowsRecurrenceEditScope,
+    gainContentFingerprint,
+    gainLegacySeriesFingerprint
+} from '@motor/dinheiro/gain-recurrence-siblings.js';
 import { MovementRecurrenceEditScope, type RecurrenceEditScope } from './MovementRecurrenceEditScope';
+
+function resolveCreateSeedRecurrenceGroupId(seed: Movement | null | undefined, peers: Movement[]): string | null {
+    const fromSeed = String(seed?.recurrenceGroupId ?? '').trim();
+    if (fromSeed) return fromSeed;
+    if (!seed) return null;
+    const legacy = gainLegacySeriesFingerprint(seed);
+    const content = gainContentFingerprint(seed);
+    for (const row of peers) {
+        const gid = String(row?.recurrenceGroupId ?? '').trim();
+        if (!gid) continue;
+        if (legacy && gainLegacySeriesFingerprint(row) === legacy) return gid;
+        if (content && gainContentFingerprint(row) === content) return gid;
+    }
+    return null;
+}
 
 type Props = {
     open: boolean;
     editing: Movement | null;
+    /** Novo lançamento preenchido (ex.: linha prevista do mês). */
+    createSeed?: Movement | null;
     accounts: Account[];
     allGains?: Movement[];
     onClose: () => void | Promise<void>;
@@ -43,6 +65,7 @@ type Props = {
 export function GainFormModal({
     open,
     editing,
+    createSeed = null,
     accounts,
     allGains = [],
     onClose,
@@ -63,16 +86,19 @@ export function GainFormModal({
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
+    const seriesAnchor = editing ?? createSeed;
     const showRecurrenceEditScope = useMemo(
-        () => gainAllowsRecurrenceEditScope(editing, allGains),
-        [editing, allGains]
+        () => gainAllowsRecurrenceEditScope(seriesAnchor, allGains),
+        [seriesAnchor, allGains]
     );
-    const formalRecurrenceSeries = gainHasRecurrenceGroup(editing);
-
     useEffect(() => {
         if (!open) return;
         setError(null);
-        setRecurrenceEditScope('one');
+        if (createSeed && isProjectedGainRow(createSeed) && gainAllowsRecurrenceEditScope(createSeed, allGains)) {
+            setRecurrenceEditScope('future');
+        } else {
+            setRecurrenceEditScope('one');
+        }
         if (editing) {
             setDescription(editing.description ?? '');
             setAmount(String(editing.amount ?? ''));
@@ -81,6 +107,15 @@ export function GainFormModal({
             setSubcategory(editing.subcategory ?? '');
             setDate(movementFromFormDate(editing));
             setIsPaid(editing.isPaid !== false);
+            setRecurring(false);
+        } else if (createSeed) {
+            setDescription(createSeed.description ?? '');
+            setAmount(String(createSeed.amount ?? ''));
+            setAccountId(createSeed.accountId ?? '');
+            setCategory(createSeed.category ?? '');
+            setSubcategory(createSeed.subcategory ?? '');
+            setDate(movementFromFormDate(createSeed));
+            setIsPaid(createSeed.isPaid !== false);
             setRecurring(false);
         } else {
             setDescription('');
@@ -93,7 +128,7 @@ export function GainFormModal({
             setIsPaid(true);
             setRecurring(false);
         }
-    }, [open, editing, accounts, period, civilYear]);
+    }, [open, editing, createSeed, accounts, period, civilYear, allGains]);
 
     const bankOptions = useMemo(() => {
         const banks = sortedBankAccounts(accounts);
@@ -111,8 +146,13 @@ export function GainFormModal({
             subcategory: subcategory || null,
             date,
             isPaid,
-            isRecurring: !editing && recurring,
-            ...(editing && showRecurrenceEditScope ? { recurrenceEditScope } : {})
+            isRecurring: !editing && !createSeed && recurring,
+            ...(showRecurrenceEditScope && (editing || createSeed) ? { recurrenceEditScope } : {}),
+            ...(() => {
+                if (editing) return {};
+                const gid = resolveCreateSeedRecurrenceGroupId(createSeed, allGains);
+                return gid ? { recurrenceGroupId: gid } : {};
+            })()
         };
         if (!payload.description || !payload.category || !payload.accountId) {
             setError('Preencha descrição, categoria e conta.');
@@ -125,8 +165,20 @@ export function GainFormModal({
         setSaving(true);
         setError(null);
         try {
-            if (editing) await updateGain(editing.id, payload);
-            else await createGain(payload);
+            if (editing) {
+                await updateGain(editing.id, payload);
+            } else {
+                const created = (await createGain(payload)) as Movement | { id?: string };
+                const createdId = created && 'id' in created ? created.id : undefined;
+                if (
+                    createSeed &&
+                    showRecurrenceEditScope &&
+                    recurrenceEditScope !== 'one' &&
+                    createdId
+                ) {
+                    await updateGain(String(createdId), payload);
+                }
+            }
             await onSaved();
             onClose();
         } catch (err) {
@@ -140,7 +192,7 @@ export function GainFormModal({
         <DialogFrame
             id="gain-modal"
             open={open}
-            title={editing ? 'Editar entrada' : 'Nova entrada'}
+            title={editing ? 'Editar entrada' : createSeed ? 'Registrar entrada' : 'Nova entrada'}
             onClose={onClose}
             size="md"
             panelClassName="expense-form-modal__panel"
@@ -215,7 +267,7 @@ export function GainFormModal({
                             <MaterialIcon name="account_balance_wallet" variant="app" opticalSize={17} aria-hidden />
                             Já recebi
                         </button>
-                        {!editing ? (
+                        {!editing && !showRecurrenceEditScope ? (
                             <button
                                 type="button"
                                 className={`expense-form-modal__chip${recurring ? ' is-on' : ''}`}
@@ -238,7 +290,7 @@ export function GainFormModal({
                     </div>
                 </FormField>
 
-                {editing && showRecurrenceEditScope ? (
+                {(editing || createSeed) && showRecurrenceEditScope ? (
                     <MovementRecurrenceEditScope
                         movementKind="gain"
                         value={recurrenceEditScope}

@@ -266,6 +266,21 @@
     font-variant-numeric: tabular-nums;
 }
 
+#dashboard-page.dashboard-page--modern .dashboard-wallet__balance-value--planning {
+    opacity: 0.58;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-wallet__balance-label-hint {
+    font-weight: 500;
+    text-transform: lowercase;
+    letter-spacing: 0;
+    opacity: 0.85;
+}
+
+#dashboard-page.dashboard-page--modern .dashboard-wallet__saldo-by-account--planning {
+    opacity: 0.58;
+}
+
 #dashboard-page.dashboard-page--modern .dashboard-wallet__saldo-by-account {
     display: flex;
     flex-wrap: wrap;

@@ -33,6 +33,24 @@ test('fixas: aluguel em conta entra na aba; parcela de cartão não', () => {
     assert.equal(expenseBelongsInFixedLedgerTab(parcel, byId), false);
 });
 
+test('fixas: linha virtual de mensalidade em conta (lista expandida) entra na aba', () => {
+    const pucInst = {
+        id: 'puc::inst-2027-01-02',
+        accountId: 'bank1',
+        category: 'Educação',
+        description: 'PUC',
+        amount: 3120,
+        installmentCount: 12,
+        isFixed: true,
+        __instRow: true,
+        __instParcelAmount: 260
+    };
+    assert.equal(expenseBelongsInFixedLedgerTab(pucInst, byId), true);
+    const split = splitExpenseLedgerRows([pucInst], byId);
+    assert.equal(split.essential.length, 1);
+    assert.equal(split.other.length, 0);
+});
+
 test('empréstimo e mensalidade N× em conta entram em Despesas fixas', () => {
     const loan = {
         id: 'loan',

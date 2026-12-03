@@ -5,8 +5,10 @@ import { ExpenseFormModal } from '../../../components/finance/ExpenseFormModal';
 import { GainFormModal } from '../../../components/finance/GainFormModal';
 import { useFinanceData } from '../../../app/FinanceDataProvider';
 import { formatBRL } from '../../../lib/format';
-import type { FinanceData } from '../../../lib/types/finance';
+import type { FinanceData, Movement } from '../../../lib/types/finance';
 import { acceptedOutgoingSplits } from '../domain/splitRequestsForBalance';
+import { monthIndexFromPeriod } from '../../../lib/period';
+import { isFutureCivilMonth } from '../domain/walletMonthFlowSaldo';
 import {
     computeDashboardWalletBuckets,
     type DashboardWalletBucketKey
@@ -22,6 +24,7 @@ type Props = {
     /** Oculta “Ver carteira” (página Carteira). */
     showCta?: boolean;
     className?: string;
+    gainsInPeriod?: Movement[];
 };
 
 const BUCKET_META: Record<
@@ -41,7 +44,8 @@ export function DashboardVisualWallet({
     currency,
     metrics,
     showCta = true,
-    className = ''
+    className = '',
+    gainsInPeriod
 }: Props) {
     const { refresh } = useFinanceData();
     const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -52,6 +56,8 @@ export function DashboardVisualWallet({
         () => computeDashboardWalletBuckets(data.userExpenses, data.userAccounts, period, civilYear, splits),
         [data.userExpenses, data.userAccounts, period, civilYear, splits]
     );
+    const monthIndex = monthIndexFromPeriod(period);
+    const planningMonth = monthIndex >= 0 && isFutureCivilMonth(civilYear, monthIndex);
 
     return (
         <section
@@ -104,9 +110,16 @@ export function DashboardVisualWallet({
                 <div className="dashboard-wallet__balance-top">
                     <span
                         className="dashboard-wallet__balance-label"
-                        title="Entradas recebidas menos saídas confirmadas no caixa (inclui herdado do mês anterior, se houver)"
+                        title={
+                            planningMonth
+                                ? 'Projeção do que vai entrar no caixa (entradas previstas, sem descontar saídas). No 1º dia do mês: confirmado + herdado.'
+                                : 'Herdado (só após o mês anterior encerrar) + entradas confirmadas − saídas no caixa'
+                        }
                     >
                         Saldo em conta
+                        {planningMonth ? (
+                            <span className="dashboard-wallet__balance-label-hint"> · projeção</span>
+                        ) : null}
                     </span>
                     {metrics.balanceAccountLabel ? (
                         <span
@@ -119,13 +132,21 @@ export function DashboardVisualWallet({
                     ) : null}
                 </div>
                 <div className="dashboard-wallet__balance-row">
-                    <span className="dashboard-wallet__balance-value">{metrics.balance}</span>
+                    <span
+                        className={`dashboard-wallet__balance-value${
+                            planningMonth ? ' dashboard-wallet__balance-value--planning' : ''
+                        }`}
+                    >
+                        {metrics.balance}
+                    </span>
                 </div>
                 <WalletSaldoByAccountStrip
                     data={data}
                     period={period}
                     civilYear={civilYear}
                     currency={currency}
+                    gainsInPeriod={gainsInPeriod}
+                    planningMonth={planningMonth}
                 />
             </div>
 

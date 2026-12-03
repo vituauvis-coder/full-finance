@@ -17,8 +17,10 @@ import {
 import { computeDashboardCashBalanceAsOf } from './dashboardCashBalance';
 import {
     computeWalletMonthFlowSaldoEmConta,
+    isFutureCivilMonth,
     walletMonthFlowCarryBeforeCivilMonth
 } from './walletMonthFlowSaldo';
+import { computeWalletPlanningSaldoEmContaTotal } from './walletSaldoByAccount';
 import { sumInPeriod } from './periodTotals';
 import { computeMomVariation, type MomVariationState } from './momVariation';
 import { gainsWithSyntheticExpectedSplits } from './syntheticSplitGains';
@@ -35,11 +37,27 @@ function monthPeriodFromDate(d: Date) {
     return `month-${d.getMonth() + 1}`;
 }
 
-function sumGains(gains: Movement[], start: Date, end: Date, facets: DashboardFacets) {
-    return sumInPeriod(gains, start, end, (g) => {
+/** `periodListScoped`: lista já veio de `filterGainsInPeriod` — não re-filtra por data civil. */
+function sumGains(
+    gains: Movement[],
+    start: Date,
+    end: Date,
+    facets: DashboardFacets,
+    periodListScoped = false
+) {
+    const match = (g: Movement) => {
         if (!gainCountsAsIncome(g)) return false;
         return gainMatchesDashboardFacet(g, facets.gains);
-    });
+    };
+    if (periodListScoped) {
+        let total = 0;
+        for (const g of gains) {
+            if (!match(g)) continue;
+            total += Number(g.amount) || 0;
+        }
+        return total;
+    }
+    return sumInPeriod(gains, start, end, match);
 }
 
 function sumExpenses(
@@ -74,7 +92,7 @@ export type DashboardMetricsDisplay = {
     balanceAccountHolder?: string | null;
 };
 
-export async function computeDashboardMetrics(params: {
+export function computeDashboardMetrics(params: {
     period: string;
     civilYear: number;
     facets: DashboardFacets;
@@ -94,26 +112,31 @@ export async function computeDashboardMetrics(params: {
     expenseTotalSource?: 'dashboard' | 'saidas-list';
     /** `primary-cash` = saldo calculado da conta principal (Carteira); padrão = fluxo do mês. */
     balanceMode?: 'month-flow' | 'primary-cash';
-}): Promise<DashboardMetricsDisplay> {
+    /** Evita refiltrar entradas quando o painel já montou a lista do período. */
+    gainsForIncome?: Movement[];
+}): DashboardMetricsDisplay {
     const expenseTotalSource = params.expenseTotalSource ?? 'saidas-list';
     const balanceMode = params.balanceMode ?? 'month-flow';
     const { startDate, endDate } = getPeriodDateBounds(params.period, params.civilYear);
-    const gainsForIncome = gainsWithSyntheticExpectedSplits({
-        period: params.period,
-        civilYear: params.civilYear,
-        gains: params.gains,
-        expenses: params.expenses,
-        accounts: params.accounts,
-        splitBundle: params.splitBundle
-    });
+    const gainsForIncome =
+        params.gainsForIncome ??
+        gainsWithSyntheticExpectedSplits({
+            period: params.period,
+            civilYear: params.civilYear,
+            gains: params.gains,
+            expenses: params.expenses,
+            accounts: params.accounts,
+            splitBundle: params.splitBundle
+        });
     const isSingleMonth = /^month-\d+$/.test(params.period || '');
     const useSaidasExpenseTotal = expenseTotalSource === 'saidas-list';
     const incomeReady = params.facets.gains.size > 0;
     const expensesReady = useSaidasExpenseTotal || params.facets.expenses.size > 0;
     const projectionReady = incomeReady && expensesReady;
 
+    const incomeFromPeriodList = isSingleMonth || params.gainsForIncome != null;
     const incomeNum = incomeReady
-        ? sumGains(gainsForIncome, startDate, endDate, params.facets)
+        ? sumGains(gainsForIncome, startDate, endDate, params.facets, incomeFromPeriodList)
         : 0;
     function flowForPeriod(period: string, civilYear: number) {
         return computeMonthWalletFlowTotals(
@@ -195,19 +218,32 @@ export async function computeDashboardMetrics(params: {
     } else if (params.financeData && /^month-\d+$/.test(params.period || '')) {
         const monthIndex = monthIndexFromPeriod(params.period);
         if (monthIndex >= 0) {
+            const now = new Date();
             const carry = walletMonthFlowCarryBeforeCivilMonth(
                 params.financeData,
                 params.civilYear,
                 monthIndex,
-                params.facets
+                params.facets,
+                now
             );
-            const monthSaldo = computeWalletMonthFlowSaldoEmConta(
-                params.financeData,
-                params.civilYear,
-                monthIndex,
-                params.facets
-            );
-            balanceNum = carry + monthSaldo;
+            const futureMonth = isFutureCivilMonth(params.civilYear, monthIndex, now);
+            if (futureMonth) {
+                balanceNum = computeWalletPlanningSaldoEmContaTotal(
+                    params.financeData,
+                    params.civilYear,
+                    monthIndex,
+                    { gainsInPeriod: gainsForIncome, now }
+                );
+            } else {
+                const monthSaldo = computeWalletMonthFlowSaldoEmConta(
+                    params.financeData,
+                    params.civilYear,
+                    monthIndex,
+                    params.facets,
+                    now
+                );
+                balanceNum = carry + monthSaldo;
+            }
         }
     } else if (flowCurrent && useSaidasExpenseTotal) {
         const monthSaldo = monthFlowSaldoEmConta(incomeReady ? incomeNum : 0, flowCurrent);
