@@ -4,11 +4,8 @@ import type { DayDetailItem } from '../types/cashHeatmap';
 import { buildDayDetailItemsTyped } from './cashHeatmap';
 import { cashBalanceHistoryDayLabel } from './cashBalanceOutflowEvents';
 import { isSettledCashMovement } from './confirmedCashSaldo';
-import {
-    computeWalletMonthFlowSaldoThroughCivilDay,
-    computeWalletMonthIncomeAndOut,
-    walletMonthFlowCarryBeforeCivilMonth
-} from './walletMonthFlowSaldo';
+import { computeWalletMonthIncomeAndOut, walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
+import { computeWalletSaldoThroughCivilDay } from './walletSaldoByAccount';
 
 export type CashBalanceHistoryRow = {
     id: string;
@@ -142,7 +139,7 @@ export function buildCashBalanceMonthDaySections(
         sections.push({
             day,
             dayLabel: cashBalanceHistoryDayLabel(year, monthIndex, day),
-            balanceEnd: computeWalletMonthFlowSaldoThroughCivilDay(data, year, monthIndex, day),
+            balanceEnd: computeWalletSaldoThroughCivilDay(data, year, monthIndex, day),
             totalIn,
             totalOut,
             rows
@@ -169,7 +166,7 @@ export function getCashBalanceDaySnapshot(
         };
     }
     return {
-        balanceEnd: computeWalletMonthFlowSaldoThroughCivilDay(data, year, monthIndex, day),
+        balanceEnd: computeWalletSaldoThroughCivilDay(data, year, monthIndex, day),
         totalIn: 0,
         totalOut: 0
     };

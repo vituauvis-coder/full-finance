@@ -38,6 +38,32 @@ function gainSettledInCashAccount(
     return gainCountsAsIncome(gain);
 }
 
+/** Saída espelho do empréstimo no holerite — liquida junto com o estorno no mesmo dia/conta. */
+function payrollLoanExpenseSettledWithEstorno(
+    expense: Movement,
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    day: number,
+    now = new Date()
+): boolean {
+    const desc = String(expense.description ?? '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '');
+    if (!/emprestimo/.test(desc) || desc.startsWith('estorno')) return false;
+    const accountId = expense.accountId != null ? String(expense.accountId) : '';
+    if (!accountId) return false;
+    return (data.userGains ?? []).some((g) => {
+        if (!isPayrollLoanEstornoGain(g)) return false;
+        if (String(g.accountId ?? '') !== accountId) return false;
+        const gd = movementDate(g);
+        if (gd.getFullYear() !== year || gd.getMonth() !== monthIndex || gd.getDate() !== day) return false;
+        return gainSettledInCashAccount(g, data, year, monthIndex, day, now);
+    });
+}
+
 function flowForDayItem(item: DayDetailItem): 'in' | 'out' {
     if (item.kind === 'gain') return 'in';
     if (item.kind === 'rateio' && item.rateioDirection === 'incoming') return 'in';
@@ -71,7 +97,8 @@ export function isSettledCashMovement(
         if (!exp) return false;
         if (movementSkipsAccountCashOut(exp)) return false;
         const acc = exp.accountId ? byId.get(String(exp.accountId)) : undefined;
-        return expenseSettledInCashAccount(exp, acc, profile, listPeriod, now);
+        if (expenseSettledInCashAccount(exp, acc, profile, listPeriod, now)) return true;
+        return payrollLoanExpenseSettledWithEstorno(exp, data, year, monthIndex, day, now);
     }
 
     if (item.kind === 'gain') {

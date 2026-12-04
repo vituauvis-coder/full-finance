@@ -1,9 +1,9 @@
-import { buildMonthDayDetailItemsMap } from '@motor/dinheiro/cash-heatmap.js';
 import { movementCivilDate } from '@motor/dinheiro/movement-date.js';
 import { cashBalanceAccountForDisplay } from '@motor/dinheiro/wallet-institution-functions.js';
 import { isCashBalanceAccountType } from '../../../lib/accounts';
 import type { FinanceData, Movement } from '../../../lib/types/finance';
 import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
+import { buildDayDetailItemsTyped } from './cashHeatmap';
 import { resolveCashBalanceMonthAsOfDay } from './cashBalanceMonthHistory';
 import { isSettledCashMovement } from './confirmedCashSaldo';
 import { acceptedOutgoingSplits } from './splitRequestsForBalance';
@@ -131,7 +131,7 @@ function itemCountsInWalletSaldo(
     return false;
 }
 
-/** Saldo planejado/confirmado até o dia (mesma regra das pílulas por conta). */
+/** Saldo em conta ao fim do dia: soma das instituições com saldo (mesma regra das pílulas e do extrato). */
 export function computeWalletSaldoThroughCivilDay(
     data: FinanceData,
     year: number,
@@ -140,11 +140,6 @@ export function computeWalletSaldoThroughCivilDay(
     opts?: { gainsInPeriod?: Movement[]; now?: Date }
 ): number {
     const slices = computeWalletSaldoByAccount(data, year, monthIndex, throughDay, opts);
-    const focus = walletPrimaryCashFocusAccount(data);
-    if (focus?.id != null) {
-        const hit = slices.find((s) => String(s.accountId) === String(focus.id));
-        if (hit) return hit.amount;
-    }
     return slices.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
 }
 
@@ -187,21 +182,9 @@ export function computeWalletSaldoByAccount(
 
     const expenses = data.userExpenses ?? [];
     const gains = gainsForLookup;
-    const dayNumbers = Array.from({ length: lastDay }, (_, i) => i + 1);
-    const byDay = buildMonthDayDetailItemsMap(
-        expenses,
-        gains,
-        accounts,
-        year,
-        monthIndex,
-        {
-            splitRequests,
-            allExpenses: expenses
-        },
-        dayNumbers
-    );
 
-    for (const [day, items] of byDay) {
+    for (let day = 1; day <= lastDay; day++) {
+        const items = buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day, dayOpts);
         for (const item of items) {
             const settled = isSettledCashMovement(item, data, year, monthIndex, day, now);
             if (!settled && !itemCountsInWalletSaldo(item, planning)) continue;

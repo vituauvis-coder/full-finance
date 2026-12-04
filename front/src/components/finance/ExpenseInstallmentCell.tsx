@@ -15,6 +15,7 @@ type Props = {
     account?: Account;
     userProfile?: UserProfile | null;
     listPeriod?: InstallmentListPeriod | null;
+    allExpenses?: Movement[] | null;
     currency?: string;
     now?: Date;
     onOpenDetail?: (m: Movement) => void;
@@ -29,6 +30,7 @@ export function ExpenseInstallmentCell({
     account,
     userProfile = null,
     listPeriod = null,
+    allExpenses = null,
     currency = 'BRL',
     now,
     onOpenDetail
@@ -42,10 +44,11 @@ export function ExpenseInstallmentCell({
             account,
             userProfile,
             nowDate,
-            listPeriod
+            listPeriod,
+            allExpenses
         );
         return buildExpenseInstallmentCellView(parts);
-    }, [expense, account, userProfile, listPeriod, nowDate]);
+    }, [expense, account, userProfile, listPeriod, allExpenses, nowDate]);
 
     const panelHtml = useMemo(() => {
         if (!view) return '';

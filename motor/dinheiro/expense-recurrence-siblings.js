@@ -37,6 +37,17 @@ export function expenseHasRecurrenceGroup(expense) {
 }
 
 /**
+ * Série formal «1 linha por mês civil» (`recurrence_group_id` + contrato 1×).
+ * Com `installment_count` ≥ 2 no mesmo grupo, trata como parcelado até normalizar — não some empréstimo/PUC.
+ */
+export function expenseIsFormalMonthlySeries(expense, account = null) {
+    if (!expenseHasRecurrenceGroup(expense)) return false;
+    if (expenseInstallmentCountOne(expense) >= 2) return false;
+    void account;
+    return true;
+}
+
+/**
  * Mostrar «Só esta / próximas / todas» na edição?
  * @param {object| null} expense
  * @param {object[] | null | undefined} peerExpenses — mesma lista do usuário (ex. todas as saídas carregadas)
@@ -48,7 +59,8 @@ export function expenseHasRecurrenceGroup(expense) {
 export function expenseRecurrenceSeriesPeers(expense, peerExpenses) {
     if (!expense || !Array.isArray(peerExpenses) || peerExpenses.length === 0) return [];
     if (expenseIsImportedBankMovement(expense)) return [];
-    if (expenseInstallmentCountOne(expense) >= 2) return [];
+    /** Série formal: 1 linha/mês — `installment_count` legado (≥2) não cancela o grupo. */
+    if (expenseInstallmentCountOne(expense) >= 2 && !expenseHasRecurrenceGroup(expense)) return [];
 
     let peers;
     if (expenseHasRecurrenceGroup(expense)) {
@@ -78,7 +90,7 @@ export function expenseRecurrenceSeriesPeers(expense, peerExpenses) {
 export function expenseAllowsRecurrenceEditScope(expense, peerExpenses) {
     if (!expense) return false;
     if (expenseIsImportedBankMovement(expense)) return false;
-    if (expenseInstallmentCountOne(expense) >= 2) return false;
+    if (expenseInstallmentCountOne(expense) >= 2 && !expenseHasRecurrenceGroup(expense)) return false;
     if (expenseHasRecurrenceGroup(expense)) return true;
     if (expense.recurringMonthly === true) return true;
     if (truthyFixed(expense)) return true;

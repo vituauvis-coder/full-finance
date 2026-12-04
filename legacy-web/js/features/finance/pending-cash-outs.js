@@ -43,6 +43,15 @@ export function buildPendingCashOutItems(userAccounts, userExpenses, userProfile
         const acc = byId.get(String(e.accountId));
         if (e.isPaid === true) {
             const isRecSeries = e.recurrenceGroupId != null && String(e.recurrenceGroupId).trim() !== '';
+            if (
+                acc &&
+                !isCreditCardType(acc.type) &&
+                isMonthlyFixedCashAccountExpense(e, acc) &&
+                shouldDeferCashOutForMonthlyFixedSeries(e, acc, userProfile) &&
+                (manualEnabled || isRecSeries)
+            ) {
+                continue;
+            }
             const stillNeedsCashConfirm =
                 acc &&
                 !isCreditCardType(acc.type) &&
@@ -176,6 +185,7 @@ export function buildPendingCashOutItems(userAccounts, userExpenses, userProfile
         ) {
             const d = movementDateToJsDate(e.date);
             if (startOfDay(d).getTime() > t0) continue;
+            if (e.isPaid === true) continue;
             if (isPeriodConfirmedForDebit(confirmed, d)) continue;
             const pk = monthKeyFromDate(d);
             items.push({

@@ -8,6 +8,7 @@ import {
     isInstallmentDuePaidForCashOut
 } from './credit-installments.js';
 import { isLoanExpense } from './loan-expense.js';
+import { expenseHasRecurrenceGroup, expenseIsFormalMonthlySeries } from './expense-recurrence-siblings.js';
 import { movementCivilDate, movementDateToJsDate } from './movement-date.js';
 
 function monthOrdinal(d) {
@@ -132,6 +133,15 @@ export function expenseLedgerDisplayDate(expense, account, periodStart, periodEn
 export function expenseListDisplayDueDate(expense, account, periodStart, periodEnd) {
     const start = periodStart instanceof Date ? periodStart : new Date(periodStart);
     const end = periodEnd instanceof Date ? periodEnd : new Date(periodEnd);
+    if (
+        expenseHasRecurrenceGroup(expense) &&
+        (!account || !isCreditCardType(account.type)) &&
+        !isLoanExpense(expense)
+    ) {
+        const purchase = movementCivilDate(expense?.date);
+        if (Number.isNaN(purchase.getTime()) || purchase < start || purchase > end) return null;
+        return purchase;
+    }
     if (expenseCardSubscriptionListedByChargeMonth(expense, account)) {
         const purchase = movementCivilDate(expense?.date);
         if (Number.isNaN(purchase.getTime()) || purchase < start || purchase > end) return null;
@@ -153,7 +163,12 @@ export function expenseListDisplayDueDate(expense, account, periodStart, periodE
     }
 
     const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
-    if (n >= 2 && account && !isCreditCardType(account.type)) {
+    if (
+        n >= 2 &&
+        account &&
+        !isCreditCardType(account.type) &&
+        (!expenseHasRecurrenceGroup(expense) || isLoanExpense(expense))
+    ) {
         const purchase = movementCivilDate(expense?.date);
         if (!Number.isNaN(purchase.getTime())) {
             const loanDues = getLoanInstallmentDueDates(purchase, n);
@@ -235,6 +250,20 @@ export function expenseMatchesListPeriod(expense, account, periodStart, periodEn
         return purchase >= start && purchase <= end;
     }
 
+    if (isLoanExpense(expense) && (!account || !isCreditCardType(account.type)) && n >= 2) {
+        const dueDates = getLoanInstallmentDueDates(purchase, n);
+        if (dueDates.some((d) => d >= start && d <= end)) return true;
+    }
+
+    /** Série mensal (não empréstimo): só o mês civil da linha — nunca cronograma de parcelas contíguas. */
+    if (
+        expenseHasRecurrenceGroup(expense) &&
+        (!account || !isCreditCardType(account.type)) &&
+        !isLoanExpense(expense)
+    ) {
+        return purchase >= start && purchase <= end;
+    }
+
     if (n >= 2 && (!account || !isCreditCardType(account.type))) {
         const dueDates = getLoanInstallmentDueDates(purchase, n);
         if (dueDates.some((d) => d >= start && d <= end)) return true;
@@ -305,6 +334,36 @@ export function cardSubscriptionSeriesAsRecurringTemplate(expense, anchorDate) {
  * Filtra saídas pelo período da lista (vencimento da fatura no cartão).
  * Aceita dateFrom/dateTo sincronizados do drawer sem cair no filtro por data da compra.
  */
+function normalizeDescKey(expense) {
+    return String(expense?.description ?? '')
+        .trim()
+        .toLowerCase();
+}
+
+/** Contrato N× (valor total) quando já há série `recurrence_group_id` mês a mês — não listar de novo. */
+export function expenseHideShadowContractAmongSeriesPeers(expense, allRows) {
+    const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    if (n < 2) return false;
+    if (expenseHasRecurrenceGroup(expense)) return false;
+    const key = normalizeDescKey(expense);
+    if (!key) return false;
+    const acc = String(expense?.accountId ?? expense?.account_id ?? '');
+    let seriePeers = 0;
+    for (const r of allRows || []) {
+        if (!r || String(r.id) === String(expense.id)) continue;
+        if (normalizeDescKey(r) !== key) continue;
+        if (acc && String(r.accountId ?? r.account_id ?? '') !== acc) continue;
+        if (!expenseHasRecurrenceGroup(r)) continue;
+        if (expenseInstallmentCountOne(r) >= 2) continue;
+        seriePeers += 1;
+    }
+    return seriePeers >= 2;
+}
+
+function expenseInstallmentCountOne(expense) {
+    return Math.max(1, parseInt(String(expense?.installmentCount ?? expense?.installment_count ?? '1'), 10) || 1);
+}
+
 export function filterExpenseRowsForListPeriod(rows, accounts, periodStart, periodEnd, opts = {}) {
     const { start, end } = resolveExpenseListBounds(
         periodStart,
@@ -319,6 +378,7 @@ export function filterExpenseRowsForListPeriod(rows, accounts, periodStart, peri
     const out = [];
 
     for (const m of rows || []) {
+        if (expenseHideShadowContractAmongSeriesPeers(m, rows)) continue;
         const acc = m.accountId ? byId.get(m.accountId) : undefined;
         if (expenseMatchesListPeriod(m, acc, start, end)) {
             out.push(m);

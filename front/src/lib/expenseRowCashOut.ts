@@ -293,9 +293,16 @@ export function expenseSettledInCashAccount(
     }
 
     if (listPeriod && account && !isCreditCardType(account.type)) {
-        const recurringDue = recurringOccurrenceInListPeriod(m, account, listPeriod);
-        if (recurringDue) {
-            return !!isInstallmentDuePaidForCashOut(m, account, recurringDue, userProfile, now);
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (due) {
+            const recurringDue = recurringOccurrenceInListPeriod(m, account, listPeriod);
+            if (recurringDue) {
+                return !!isInstallmentDuePaidForCashOut(m, account, recurringDue, userProfile, now);
+            }
+            if (shouldDeferCashOutForMonthlyFixedSeries(m, account, userProfile)) {
+                return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+            }
+            return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), due);
         }
     }
 
@@ -304,6 +311,12 @@ export function expenseSettledInCashAccount(
     if (m.isPaid === true && !skipGlobalPaidFlag) return true;
     const d = movementDate(m);
     if (Number.isNaN(d.getTime())) return false;
+    const dueFallback = listPeriod
+        ? expenseDueInListPeriod(m, account, userProfile, listPeriod, now)
+        : null;
+    if (dueFallback) {
+        return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), dueFallback);
+    }
     return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), d);
 }
 
@@ -318,14 +331,24 @@ export function expenseRowCanConfirmCashOut(
     listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ) {
-    if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now)) return false;
-
     const st = getInstallmentState(m, account, now, userProfile);
     if (listPeriod && st.applies && st.dueDates?.length) {
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
-        if (!due) return false;
-        return !!canConfirmInstallmentPeriodForCashOut(m, account, due, userProfile, now);
+        if (due && canConfirmInstallmentPeriodForCashOut(m, account, due, userProfile, now)) return true;
     }
+
+    if (
+        listPeriod &&
+        account &&
+        !isCreditCardType(account.type) &&
+        shouldDeferCashOutForMonthlyFixedSeries(m, account, userProfile)
+    ) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (due && canConfirmInstallmentPeriodForCashOut(m, account, due, userProfile, now)) return true;
+        return false;
+    }
+
+    if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now)) return false;
 
     if (!account || isCreditCardType(account.type)) return false;
     if (!accountEligibleForExpensePix(account)) return false;
@@ -344,6 +367,11 @@ export function expenseCashOutPeriodKey(
     now: Date = new Date()
 ) {
     const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
-    if (due) return calendarDayKeyFromDate(due);
+    if (due) {
+        if (account && shouldDeferCashOutForMonthlyFixedSeries(m, account, userProfile)) {
+            return monthKeyFromDate(due);
+        }
+        return calendarDayKeyFromDate(due);
+    }
     return monthKeyFromDate(movementDate(m));
 }

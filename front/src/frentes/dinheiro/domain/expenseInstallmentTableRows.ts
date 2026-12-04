@@ -5,6 +5,7 @@ import {
     isInstallmentDuePaidForCashOut
 } from '@motor/dinheiro/credit-installments.js';
 import {
+    expenseHasRecurrenceGroup,
     expenseIsImportedBankMovement,
     expenseRecurrenceSeriesPeers
 } from '@motor/dinheiro/expense-recurrence-siblings.js';
@@ -48,6 +49,8 @@ export function expenseInstallmentRowDisplayDate(m: Movement): Date {
 
 function isMultiInstallmentExpense(expense: Movement, account: Account | undefined) {
     if (expenseIsImportedBankMovement(expense)) return false;
+    /** Série mensal: uma linha por mês civil — não é contrato com N mensalidades num lançamento. */
+    if (expenseHasRecurrenceGroup(expense)) return false;
     const nParc = parseInt(String(expense.installmentCount ?? ''), 10);
     return (
         (account && isCreditCardType(account.type) && Number.isFinite(nParc) && nParc >= 2) ||

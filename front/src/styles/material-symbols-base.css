@@ -1,6 +1,6 @@
 /* Glifos Material — ligações + fallback local (não depende só do Google Fonts). */
 .material-symbols-rounded {
-    font-family: 'Material Symbols Rounded', sans-serif;
+    font-family: 'Material Symbols Rounded Variable', 'Material Symbols Rounded', sans-serif;
     font-weight: normal;
     font-style: normal;
     line-height: 1;

@@ -9,6 +9,7 @@ import type { ExpenseSortKey, SortDir } from '../../hooks/useMovementSort';
 import { isLoanExpense } from '../../lib/loanExpense';
 import { isCreditCardType } from '../../lib/accounts';
 import { getInstallmentState } from '@motor/dinheiro/credit-installments.js';
+import { expenseHasRecurrenceGroup } from '@motor/dinheiro/expense-recurrence-siblings.js';
 import { resolveExpenseMovementAccount } from '../../lib/expenseMovementAccount';
 import {
     expandExpenseDetailTableRows,
@@ -106,10 +107,11 @@ export function ExpenseDetailModal({
         if (!expense) return '';
         const nField = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
         const rowCount = rows.length;
-        if (nField < 2 && rowCount < 2) return ' · 1 lançamento';
+        const seriesGroup = expenseHasRecurrenceGroup(expense);
+        if (!seriesGroup && nField < 2 && rowCount < 2) return ' · 1 lançamento';
 
         let paidCount = 0;
-        let total = nField >= 2 ? nField : rowCount;
+        let total = seriesGroup || rowCount >= 2 ? rowCount : nField >= 2 ? nField : rowCount;
         if (rowCount >= 2 && rows.every((r) => isExpenseInstallmentTableRow(r))) {
             total = rowCount;
             for (const r of rows) {
@@ -123,14 +125,15 @@ export function ExpenseDetailModal({
         const remaining = Math.max(0, total - paidCount);
         const loan = isLoanExpense(expense);
         const kind =
-            rowCount >= 2 && nField < 2
+            seriesGroup || (rowCount >= 2 && nField < 2)
                 ? 'série mensal'
                 : loan && (!movementAccount || !isCreditCardType(movementAccount.type))
                   ? 'empréstimo'
                   : movementAccount && isCreditCardType(movementAccount.type)
                     ? 'cartão'
                     : 'parcelado';
-        return ` · ${kind} · ${total} mensalidades · ${paidCount} pagas · ${remaining} restantes`;
+        const unit = seriesGroup ? 'cobranças' : 'mensalidades';
+        return ` · ${kind} · ${total} ${unit} · ${paidCount} pagas · ${remaining} restantes`;
     }, [expense, movementAccount, userProfile, rows]);
 
     const detailDisplayDate = useMemo(

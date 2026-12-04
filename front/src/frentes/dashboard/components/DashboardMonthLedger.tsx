@@ -204,8 +204,12 @@ export function DashboardMonthLedger({
             setConfirmBusy(busyKey);
             try {
                 await confirmExpenseCashOut(expenseId, periodKey);
-                playPingSound();
                 await refresh();
+                playPingSound();
+            } catch (err) {
+                console.error('confirmExpenseCashOut', err);
+                const msg = err instanceof Error ? err.message : 'Não foi possível confirmar o pagamento.';
+                window.alert(msg);
             } finally {
                 setConfirmBusy(null);
             }

@@ -118,6 +118,7 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                         account={acc}
                         userProfile={opts.userProfile}
                         listPeriod={opts.listPeriod}
+                        allExpenses={opts.allExpenses}
                         currency={currency}
                         onOpenDetail={opts.onView}
                     />

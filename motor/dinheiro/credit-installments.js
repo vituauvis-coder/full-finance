@@ -15,6 +15,7 @@ import {
     shouldDeferLoanCashOut,
     shouldDeferMonthlyFixedCashOut
 } from './finance-preferences.js';
+import { expenseHasRecurrenceGroup, expenseIsFormalMonthlySeries } from './expense-recurrence-siblings.js';
 import { isLoanExpense } from './loan-expense.js';
 import { movementDateToJsDate } from './movement-date.js';
 import { expenseIsImportedBankMovement } from './expense-recurrence-siblings.js';
@@ -276,6 +277,7 @@ export function isInstallmentDuePaidForCashOut(expense, account, dueDate, userPr
         return startOfDay(dueDate).getTime() <= startOfDay(now).getTime();
     }
     if (shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile)) {
+        if (expense?.isPaid === true || expense?.is_paid === true) return true;
         return isPeriodConfirmedForDebit(confirmed, dueDate);
     }
     const nBank = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
@@ -394,6 +396,9 @@ export function isLoanDueCountedInCashFlow(expense, dueDate) {
  */
 export function getExpensePerInstallmentDisplayAmount(expense, account) {
     const total = Number(expense?.amount) || 0;
+    if (expenseIsFormalMonthlySeries(expense, account) && (!account || !isCreditCardType(account.type))) {
+        return total;
+    }
     const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
     if (n < 2) return total;
     if (account && isCreditCardType(account.type)) return total / n;
@@ -454,6 +459,20 @@ export function getInstallmentState(expense, account, now = new Date(), userProf
         return { applies: false, total: 1, paidCount: 0, remaining: 1, allPaid: false, dueDates: [] };
     }
     const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    if (
+        expenseIsFormalMonthlySeries(expense, account) &&
+        (!account || !isCreditCardType(account.type)) &&
+        !isLoanExpense(expense)
+    ) {
+        return {
+            applies: false,
+            total: 1,
+            paidCount: expense?.isPaid === true || expense?.is_paid === true ? 1 : 0,
+            remaining: expense?.isPaid === true || expense?.is_paid === true ? 0 : 1,
+            allPaid: expense?.isPaid === true || expense?.is_paid === true,
+            dueDates: []
+        };
+    }
     if (
         (isLoanExpense(expense) || n >= 2) &&
         (!account || !isCreditCardType(account.type))

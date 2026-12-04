@@ -9,6 +9,12 @@ import {
 import { expenseAnchorDueInListPeriod } from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
+import {
+    expenseHasRecurrenceGroup,
+    expenseRecurrenceSeriesPeers
+} from '@motor/dinheiro/expense-recurrence-siblings.js';
+import { expenseRowAppearsPaid } from '../../../lib/expenseRowCashOut';
+import { movementDate } from '../../../lib/period';
 import type { Account, Movement, UserProfile } from '../../../lib/types/finance';
 import {
     isExpenseInstallmentTableRow,
@@ -101,6 +107,94 @@ export function resolveExpenseInstallmentMonthParcel(
     return { index, total, paid, scope: 'period' };
 }
 
+function normalizeDescKey(expense: Movement) {
+    return String(expense.description ?? '')
+        .trim()
+        .toLowerCase();
+}
+
+/** Contrato N× «sombra» (valor total) espelhando a série mensal formal. */
+function findShadowInstallmentContract(
+    expense: Movement,
+    allExpenses: Movement[] | null | undefined
+): Movement | null {
+    if (!allExpenses?.length) return null;
+    const key = normalizeDescKey(expense);
+    if (!key) return null;
+    const acc = String(expense.accountId ?? '');
+    for (const e of allExpenses) {
+        if (!e || String(e.id) === String(expense.id)) continue;
+        if (normalizeDescKey(e) !== key) continue;
+        if (acc && String(e.accountId ?? '') !== acc) continue;
+        const n = parseInt(String(e.installmentCount ?? ''), 10);
+        if (!Number.isFinite(n) || n < 2) continue;
+        if (expenseHasRecurrenceGroup(e)) continue;
+        return e;
+    }
+    return null;
+}
+
+/**
+ * Série mensal (empréstimo/aluguel 1 linha/mês): total e «Quitada» a partir das linhas do grupo.
+ */
+function getRecurrenceSeriesInstallmentLabelParts(
+    expense: Movement,
+    account: Account | undefined,
+    userProfile: UserProfile | null | undefined,
+    now: Date,
+    listPeriod: InstallmentListPeriod | null,
+    allExpenses: Movement[] | null | undefined
+): InstallmentLabelParts | null {
+    const peers = expenseRecurrenceSeriesPeers(expense, allExpenses ?? []);
+    const contract = findShadowInstallmentContract(expense, allExpenses);
+    const contractN = contract
+        ? Math.max(2, parseInt(String(contract.installmentCount ?? ''), 10) || 0)
+        : 0;
+
+    if (peers.length < 2) {
+        if (!contract || contractN < 2) return null;
+        const st = getInstallmentState(contract, account, now, userProfile);
+        if (!st.applies || st.total < 2) return null;
+        return {
+            total: st.total,
+            paidCount: st.paidCount,
+            remaining: st.remaining,
+            allPaid: !!st.allPaid,
+            monthParcel: resolveExpenseInstallmentMonthParcel(
+                contract,
+                account,
+                userProfile,
+                now,
+                listPeriod
+            )
+        };
+    }
+
+    const total = Math.max(peers.length, contractN);
+    if (total < 2) return null;
+
+    let paidCount = 0;
+    for (const p of peers) {
+        if (expenseRowAppearsPaid(p, account, userProfile, listPeriod, now)) paidCount += 1;
+    }
+    const remaining = Math.max(0, total - paidCount);
+    const allPaid = paidCount >= total;
+
+    const sorted = [...peers].sort((a, b) => movementDate(a).getTime() - movementDate(b).getTime());
+    const rowIdx = sorted.findIndex((p) => String(p.id) === String(expense.id));
+    let monthParcel: InstallmentMonthParcel | null = null;
+    if (rowIdx >= 0) {
+        monthParcel = {
+            index: rowIdx + 1,
+            total,
+            paid: expenseRowAppearsPaid(expense, account, userProfile, listPeriod, now),
+            scope: 'row'
+        };
+    }
+
+    return { total, paidCount, remaining, allPaid, monthParcel };
+}
+
 /**
  * Dados da coluna «Parcelas» — paridade com `getExpenseInstallmentLabelParts` do legacy.
  */
@@ -109,7 +203,8 @@ export function getExpenseInstallmentLabelParts(
     account: Account | undefined,
     userProfile: UserProfile | null | undefined,
     now: Date = new Date(),
-    listPeriod: InstallmentListPeriod | null = null
+    listPeriod: InstallmentListPeriod | null = null,
+    allExpenses?: Movement[] | null
 ): InstallmentLabelParts | null {
     if (!expense) return null;
     const inst = expense as ExpenseInstallmentTableRow;
@@ -127,29 +222,37 @@ export function getExpenseInstallmentLabelParts(
             Number.isFinite(nParc) &&
             nParc >= 2) ||
         (Number.isFinite(nParc) && nParc >= 2);
-    if (!cardOrLoan && nField < 2) return null;
 
     const st0 = getInstallmentState(expense, account, now, userProfile);
-    if (!st0.applies || st0.total < 2) return null;
+    if (cardOrLoan && st0.applies && st0.total >= 2) {
+        const sliceMode = expenseInstallmentLabelSliceMode(listPeriod);
+        const st =
+            listPeriod && sliceMode === 'contract'
+                ? scopeInstallmentStateToListPeriod(st0, expense, account, now, userProfile, listPeriod)
+                : st0;
 
-    const sliceMode = expenseInstallmentLabelSliceMode(listPeriod);
-    const st =
-        listPeriod && sliceMode === 'contract'
-            ? scopeInstallmentStateToListPeriod(st0, expense, account, now, userProfile, listPeriod)
-            : st0;
+        return {
+            total: st0.total,
+            paidCount: st.paidCount,
+            remaining: st.remaining,
+            allPaid: sliceMode === 'month' ? !!st0.allPaid : !!st.allPaid,
+            sliceMode,
+            monthParcel: resolveExpenseInstallmentMonthParcel(
+                expense,
+                account,
+                userProfile,
+                now,
+                listPeriod
+            )
+        };
+    }
 
-    return {
-        total: st0.total,
-        paidCount: st.paidCount,
-        remaining: st.remaining,
-        allPaid: sliceMode === 'month' ? !!st0.allPaid : !!st.allPaid,
-        sliceMode,
-        monthParcel: resolveExpenseInstallmentMonthParcel(
-            expense,
-            account,
-            userProfile,
-            now,
-            listPeriod
-        )
-    };
+    return getRecurrenceSeriesInstallmentLabelParts(
+        expense,
+        account,
+        userProfile,
+        now,
+        listPeriod,
+        allExpenses
+    );
 }

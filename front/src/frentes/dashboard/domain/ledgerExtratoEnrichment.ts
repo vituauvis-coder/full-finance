@@ -2,10 +2,12 @@ import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-ca
 import { isCreditCardType } from '../../../lib/accounts';
 import {
     expenseCashOutPeriodKey,
+    expenseDueInListPeriod,
     expenseRowCanConfirmCashOut,
     expenseSettledInCashAccount,
     type ExpenseListPeriod
 } from '../../../lib/expenseRowCashOut';
+import { isPeriodConfirmedForDebit, parseCashOutConfirmedPeriods } from '../../../lib/financePreferences';
 import { movementDate } from '../../../lib/period';
 import type { Account, ExpenseSplitRequest, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
 import type { PendingCashOutItem } from '../types/pendingCashOut';
@@ -192,10 +194,23 @@ function resolveLedgerCashOutPaySlot(
 ): LedgerCashOutPaySlot {
     try {
         if (item.ledgerCarryMonth) return 'none';
-        if (item.cashOutConfirm) return 'todo';
         const listPeriod = ledgerListPeriod(year, monthIndex, filterDay);
         const now = new Date();
         const accountById = new Map(accounts.map((a) => [String(a.id), a]));
+
+        if (item.cashOutConfirm && item.kind === 'expense') {
+            const exp = expenseFromLedgerId(item.id, expenses);
+            if (exp) {
+                const acc = accountById.get(String(exp.accountId));
+                const confirmed = parseCashOutConfirmedPeriods(exp);
+                const pk = item.cashOutConfirm.periodKey;
+                if (confirmed.has(pk)) return 'done';
+                const due = expenseDueInListPeriod(exp, acc, userProfile, listPeriod, now);
+                if (due && isPeriodConfirmedForDebit(confirmed, due)) return 'done';
+                if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) return 'done';
+            }
+            return 'todo';
+        }
 
         if (item.kind === 'expense') {
             if (item.paidFromCofrinho) return 'none';
@@ -356,6 +371,8 @@ function enrichLedgerExtratoItemsCore(params: {
             for (const p of plist) {
                 const expPending = expenseById.get(String(p.expenseId));
                 if (!expPending) continue;
+                const confirmed = parseCashOutConfirmedPeriods(expPending);
+                if (confirmed.has(p.periodKey)) continue;
                 if (matchPending(p, expPending) == null) continue;
                 item.cashOutConfirm = { expenseId: p.expenseId, periodKey: p.periodKey };
                 item.pending = true;
@@ -427,6 +444,7 @@ function enrichLedgerExtratoItemsCore(params: {
         const acc = accountById.get(String(exp.accountId));
         if (!acc || isCreditCardType(acc.type)) continue;
         try {
+            if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) continue;
             if (!expenseRowCanConfirmCashOut(exp, acc, userProfile, listPeriod, now)) continue;
             item.cashOutConfirm = {
                 expenseId: String(exp.id),

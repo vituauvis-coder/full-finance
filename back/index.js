@@ -12,6 +12,7 @@ import { query, withTransaction } from './db.js';
 import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { getDashboardBalanceAtPeriodEnd, setManualBalance, addLedgerEntryForMovement } from './balance-ledger.js';
 import { referenceOnlyForUserMovement } from './reference-only.js';
+import { repairUserExpenseSeries } from './repair-expense-series.js';
 import { fetchExpenseSplitBundleForUser } from './expense-splits.js';
 import {
     maybeCreateSplitReimbursementOnAccept,
@@ -318,6 +319,41 @@ registerAuthRoutes(app);
 app.get('/api/data', requireAuth, async (req, res) => {
     const uid = req.session.userId;
     await ensureHouseholdForUser(uid);
+    await query(
+        `UPDATE expenses e
+         SET recurrence_group_id = NULL
+         WHERE e.user_id = $1
+           AND e.recurrence_group_id IS NOT NULL
+           AND COALESCE(e.installment_count, 1) >= 2
+           AND NOT EXISTS (
+             SELECT 1 FROM expenses s
+             WHERE s.user_id = e.user_id
+               AND s.recurrence_group_id = e.recurrence_group_id
+               AND s.id <> e.id
+           )`,
+        [uid]
+    );
+    await query(
+        `UPDATE expenses e
+         SET installment_count = 1, recurring_monthly = false
+         WHERE e.user_id = $1
+           AND e.recurrence_group_id IS NOT NULL
+           AND (e.installment_count IS DISTINCT FROM 1 OR e.recurring_monthly IS TRUE)
+           AND lower(trim(e.category)) NOT LIKE 'empr%'
+           AND lower(trim(COALESCE(e.subcategory, ''))) NOT LIKE 'empr%'
+           AND EXISTS (
+             SELECT 1 FROM expenses s
+             WHERE s.user_id = e.user_id
+               AND s.recurrence_group_id = e.recurrence_group_id
+               AND s.id <> e.id
+           )`,
+        [uid]
+    );
+    try {
+        await repairUserExpenseSeries(uid, query);
+    } catch (e) {
+        console.error('repairUserExpenseSeries', uid, e);
+    }
     const [
         userDocRes,
         accRes,
@@ -686,6 +722,34 @@ async function assertTripAccess(userId, tripId) {
     }
 }
 
+/** Série formal (`recurrence_group_id`): 1 cobrança por linha — nunca `installment_count` ≥ 2. */
+function normalizeMonthlySeriesExpenseFields(row) {
+    const gid = row?.recurrenceGroupId ?? row?.recurrence_group_id;
+    if (gid == null || String(gid).trim() === '') return;
+    row.installmentCount = 1;
+    row.recurringMonthly = false;
+}
+
+async function normalizeRecurrenceGroupInstallmentCounts(uid, recurrenceGroupId) {
+    const gid = String(recurrenceGroupId ?? '').trim();
+    if (!gid) return;
+    await query(
+        `UPDATE expenses e
+         SET installment_count = 1, recurring_monthly = false
+         WHERE e.user_id = $1 AND e.recurrence_group_id = $2
+           AND (e.installment_count IS DISTINCT FROM 1 OR e.recurring_monthly IS TRUE)
+           AND lower(trim(e.category)) NOT LIKE 'empr%'
+           AND lower(trim(COALESCE(e.subcategory, ''))) NOT LIKE 'empr%'
+           AND EXISTS (
+             SELECT 1 FROM expenses s
+             WHERE s.user_id = e.user_id
+               AND s.recurrence_group_id = e.recurrence_group_id
+               AND s.id <> e.id
+           )`,
+        [uid, gid]
+    );
+}
+
 function expensePayloadFromBody(body, uid) {
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || amount <= 0) throw httpMovementError('Valor inválido');
@@ -770,6 +834,10 @@ function expensePayloadFromBody(body, uid) {
     if (rawExt != null && String(rawExt).trim()) out.externalRef = String(rawExt).trim();
     const rawReceipt = body?.receiptUrl ?? body?.receipt_url;
     if (rawReceipt != null && String(rawReceipt).trim()) out.receiptUrl = String(rawReceipt).trim();
+    if (body?.recurrenceGroupId != null && String(body.recurrenceGroupId).trim() !== '') {
+        out.recurrenceGroupId = String(body.recurrenceGroupId).trim();
+    }
+    normalizeMonthlySeriesExpenseFields(out);
     return out;
 }
 
@@ -1747,11 +1815,8 @@ app.post('/api/expenses', requireAuth, async (req, res) => {
                     [base.accountId, uid]
                 );
                 const accType = String(splitAccRows[0]?.type ?? '');
-                const mirrorInstallments =
-                    accType === 'cartao_credito' ||
-                    // Em conta bancária (não cartão): permitir espelhar parcelas mesmo sem categoria "Empréstimo".
-                    (accType !== 'cartao_credito' && accType !== 'cartao_debito');
-                base.installmentCount = mirrorInstallments ? srcInstallmentCountForSplit : null;
+                const mirrorInstallments = accType === 'cartao_credito';
+                base.installmentCount = mirrorInstallments ? srcInstallmentCountForSplit : 1;
             } else {
                 base.installmentCount = null;
             }
@@ -2303,6 +2368,10 @@ const putExpenseHandler = async (req, res) => {
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
         const data = expensePayloadFromBody(req.body, uid);
+        if (existing.recurrenceGroupId != null && String(existing.recurrenceGroupId).trim() !== '') {
+            data.recurrenceGroupId = String(existing.recurrenceGroupId).trim();
+            normalizeMonthlySeriesExpenseFields(data);
+        }
         if (!('cashOutConfirmedPeriods' in (req.body || {}))) {
             delete data.cashOutConfirmedPeriods;
         }
@@ -2624,6 +2693,10 @@ const putExpenseHandler = async (req, res) => {
                 await safeUpsertBalanceSnapshot(gain.userId);
             }
         }
+
+        const gidAfter =
+            updated?.recurrenceGroupId != null ? String(updated.recurrenceGroupId).trim() : '';
+        if (gidAfter) await normalizeRecurrenceGroupInstallmentCounts(uid, gidAfter);
 
         await safeUpsertBalanceSnapshot(uid);
         res.json(normalizeMovement(updated));

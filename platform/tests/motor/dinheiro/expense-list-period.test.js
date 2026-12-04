@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { getInstallmentDueDates } from '../../../../motor/dinheiro/credit-installments.js';
 import { movementDateToJsDate } from '../../../../motor/dinheiro/movement-date.js';
 import {
+    expenseHideShadowContractAmongSeriesPeers,
+    expenseListDisplayDueDate,
     expenseListDisplayLabelDate,
     expenseMatchesListPeriod,
     filterExpenseRowsForListPeriod,
@@ -173,6 +175,63 @@ test('conta: só Fixa (sem Recorrente mensal) NÃO projeta em 2027', () => {
     const jan27 = new Date(2027, 0, 1);
     const jan27End = new Date(2027, 0, 31, 23, 59, 59, 999);
     assert.equal(expenseMatchesListPeriod(row, bank, jan27, jan27End), false);
+});
+
+test('lista: contrato 12× some quando já há série mensal formal com mesma descrição', () => {
+    const bank = { id: 'b1', type: 'conta_corrente' };
+    const gid = 'grp-emp';
+    const anchor = {
+        id: 'anchor',
+        description: 'Emprestimo reforma',
+        accountId: 'b1',
+        installmentCount: 12,
+        amount: 14100,
+        date: '2026-01-01T12:00:00',
+        recurrenceGroupId: null
+    };
+    const monthly = {
+        id: 'm12',
+        description: 'Emprestimo reforma',
+        accountId: 'b1',
+        installmentCount: 1,
+        amount: 1175,
+        date: '2026-12-01T12:00:00',
+        recurrenceGroupId: gid
+    };
+    const peer = { ...monthly, id: 'm11', date: '2026-11-01T12:00:00' };
+    const all = [anchor, peer, monthly];
+    assert.equal(expenseHideShadowContractAmongSeriesPeers(anchor, all), true);
+    assert.equal(expenseHideShadowContractAmongSeriesPeers(monthly, all), false);
+    const decStart = new Date(2026, 11, 1);
+    const decEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const dec = filterExpenseRowsForListPeriod(all, [bank], decStart, decEnd);
+    assert.equal(dec.some((r) => r.id === 'anchor'), false);
+    assert.equal(dec.some((r) => r.id === 'm12'), true);
+});
+
+test('conta: série mensal com installmentCount legado 3 não projeta dez a partir de nov', () => {
+    const bank = { id: 'b1', type: 'conta_corrente' };
+    const novRow = {
+        id: 'e-nov',
+        amount: 1250,
+        installmentCount: 3,
+        isFixed: true,
+        recurrenceGroupId: 'grp-div',
+        date: '2026-11-05T12:00:00',
+        accountId: 'b1',
+        description: 'Divisão'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2026, 0, 1);
+    const janEnd = new Date(2026, 0, 31, 23, 59, 59, 999);
+    assert.equal(expenseMatchesListPeriod(novRow, bank, dezStart, dezEnd), false);
+    assert.equal(expenseMatchesListPeriod(novRow, bank, janStart, janEnd), false);
+    const novStart = new Date(2026, 10, 1);
+    const novEnd = new Date(2026, 10, 30, 23, 59, 59, 999);
+    assert.equal(expenseMatchesListPeriod(novRow, bank, novStart, novEnd), true);
+    const dueDez = expenseListDisplayDueDate(novRow, bank, dezStart, dezEnd);
+    assert.equal(dueDez, null);
 });
 
 test('conta: série mensal (recurrenceGroupId) NÃO repete em 2027 — só o mês da linha', () => {
