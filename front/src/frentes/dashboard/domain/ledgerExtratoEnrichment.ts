@@ -18,6 +18,7 @@ import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { resolveLedgerVisualBucket } from './ledgerItemVisual';
 import { buildMonthCarryLedgerItem, type LedgerItem } from './monthLedger';
 import { walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
+import { payrollLoanExpenseSettledWithEstorno } from './payrollLoanCashSettlement';
 import type { FinanceData } from '../../../lib/types/finance';
 
 export type LedgerCashOutConfirm = {
@@ -186,6 +187,7 @@ function appendRateioPendenteItems(
 function resolveLedgerCashOutPaySlot(
     item: EnrichedLedgerItem,
     expenses: Movement[],
+    gains: Movement[],
     accounts: Account[],
     userProfile: UserProfile | null | undefined,
     year: number,
@@ -198,6 +200,8 @@ function resolveLedgerCashOutPaySlot(
         const now = new Date();
         const accountById = new Map(accounts.map((a) => [String(a.id), a]));
 
+        const settlementCtx = { userGains: gains };
+
         if (item.cashOutConfirm && item.kind === 'expense') {
             const exp = expenseFromLedgerId(item.id, expenses);
             if (exp) {
@@ -208,6 +212,9 @@ function resolveLedgerCashOutPaySlot(
                 const due = expenseDueInListPeriod(exp, acc, userProfile, listPeriod, now);
                 if (due && isPeriodConfirmedForDebit(confirmed, due)) return 'done';
                 if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) return 'done';
+                if (payrollLoanExpenseSettledWithEstorno(exp, settlementCtx, year, monthIndex, item.day)) {
+                    return 'done';
+                }
             }
             return 'todo';
         }
@@ -219,6 +226,9 @@ function resolveLedgerCashOutPaySlot(
             const acc = accountById.get(String(exp.accountId));
             if (!acc) return 'none';
             if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) return 'done';
+            if (payrollLoanExpenseSettledWithEstorno(exp, settlementCtx, year, monthIndex, item.day)) {
+                return 'done';
+            }
             return 'none';
         }
 
@@ -445,6 +455,9 @@ function enrichLedgerExtratoItemsCore(params: {
         if (!acc || isCreditCardType(acc.type)) continue;
         try {
             if (expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now)) continue;
+            if (payrollLoanExpenseSettledWithEstorno(exp, { userGains: gains }, year, monthIndex, item.day)) {
+                continue;
+            }
             if (!expenseRowCanConfirmCashOut(exp, acc, userProfile, listPeriod, now)) continue;
             item.cashOutConfirm = {
                 expenseId: String(exp.id),
@@ -464,6 +477,7 @@ function enrichLedgerExtratoItemsCore(params: {
         item.cashOutPaySlot = resolveLedgerCashOutPaySlot(
             item,
             expenses,
+            gains,
             accounts,
             userProfile,
             year,
