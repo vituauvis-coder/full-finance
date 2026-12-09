@@ -5,6 +5,10 @@ import type { DayDetailItem } from '../types/cashHeatmap';
 import { buildDayDetailItemsTyped } from './cashHeatmap';
 import { ledgerListPeriod } from './ledgerExtratoEnrichment';
 import {
+    collectCardInvoiceCashOutPlans,
+    ledgerInvoiceCardIdFromItemId
+} from './ledgerInvoiceCashOut';
+import {
     gainSettledInCashAccount,
     payrollLoanExpenseSettledWithEstorno
 } from './payrollLoanCashSettlement';
@@ -26,7 +30,22 @@ export function isSettledCashMovement(
     now = new Date()
 ): boolean {
     if (item.ledgerCarryMonth) return false;
-    if (item.kind === 'invoice') return false;
+    if (item.cardInvoicePayment) return false;
+    if (item.kind === 'invoice') {
+        const cardId = ledgerInvoiceCardIdFromItemId(item.id);
+        if (!cardId) return false;
+        if (!(Number(item.amount) > 0)) return false;
+        const state = collectCardInvoiceCashOutPlans(
+            cardId,
+            year,
+            monthIndex,
+            data.userExpenses ?? [],
+            data.userAccounts ?? [],
+            data.userProfile,
+            now
+        );
+        return state.allSettled;
+    }
     if (item.rateioPendente || item.estornoExpectativa) return false;
     if (item.cashOutConfirm) {
         if (item.kind === 'expense') {
@@ -97,7 +116,11 @@ export function confirmedNetFlowThroughCivilDay(
     let income = 0;
     let totalOut = 0;
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
-    const dayOpts = { cashSaldo: true as const, splitRequests };
+    const dayOpts = {
+        cashSaldo: true as const,
+        splitRequests,
+        userProfile: data.userProfile ?? null
+    };
 
     for (let day = 1; day <= lastDay; day++) {
         const items = buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day, dayOpts);

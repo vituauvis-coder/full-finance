@@ -15,6 +15,7 @@ import {
     shouldDeferLoanCashOut,
     shouldDeferMonthlyFixedCashOut
 } from './finance-preferences.js';
+import { parseCashOutPaidOnByPeriod } from './cash-out-periods.js';
 import { expenseHasRecurrenceGroup, expenseIsFormalMonthlySeries } from './expense-recurrence-siblings.js';
 import { isLoanExpense } from './loan-expense.js';
 import { movementDateToJsDate } from './movement-date.js';
@@ -47,13 +48,32 @@ export function startOfDay(d) {
  * `recurringMonthly` (um lançamento) ou série «um por mês até dezembro» (`recurrenceGroupId`).
  * Empréstimos parcelados (≥2) seguem a regra de empréstimo, não esta.
  */
+export function expenseCategoryIsAssinatura(expense) {
+    const cat = String(expense?.category ?? '').trim().toLowerCase();
+    return cat.includes('assinatur');
+}
+
+/**
+ * Assinatura no cartão: sempre 1 cobrança por mês na fatura — nunca contrato N×.
+ * Corrige lançamentos que foram migrados por engano para `installment_count` ≥ 2.
+ */
+export function creditCardAssinaturaEffectiveInstallmentCount(expense, account) {
+    const n = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+    if (!expense || !account || !isCreditCardType(account.type)) return n;
+    if (!expenseCategoryIsAssinatura(expense)) return n;
+    return 1;
+}
+
 /**
  * Assinatura / série mensal no cartão (não o chip Fixa sozinho em compra avulsa).
  * Compra avulsa — inclusive Grok, iPhone 1x — entra na fatura pelo vencimento.
  */
-export function isCardFaturaLinkedSubscription(expense) {
+export function isCardFaturaLinkedSubscription(expense, account = null) {
     if (!expense) return false;
     const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    if (account && isCreditCardType(account.type) && expenseCategoryIsAssinatura(expense)) {
+        return true;
+    }
     if (n >= 2) return false;
     if (expense.recurringMonthly === true) return true;
     const gid = expense.recurrenceGroupId ?? expense.recurrence_group_id;
@@ -202,18 +222,19 @@ function calendarDayKey(d) {
  * — compras à vista (ou sem dados de parcela) feitas entre fechamento e fechamento;
  * — compras parceladas: soma só a parcela cuja data de vencimento coincide com o vencimento desta fatura.
  */
-export function creditCardInvoiceTotalForCycle(card, expenses, now = new Date()) {
-    if (!card || !isCreditCardType(card.type)) return 0;
-    const cycle = getBillingCycle(card);
+function creditCardInvoiceTotalForCycleDueKey(card, expenses, cycleDueKey, opts = {}) {
+    if (!card || !isCreditCardType(card.type) || !cycleDueKey) return 0;
+    const { now = new Date(), omitFullySettled = false, purchaseWindow = null } = opts;
     const closeDay = card.closeDay ?? card.closingDay;
     const dueDay = card.dueDay ?? card.dueDate;
-    const cycleDueKey = calendarDayKey(cycle.due);
     let sum = 0;
 
     for (const e of expenses || []) {
-        if (e.accountId !== card.id) continue;
-        if (e.isPaid === true) continue;
-        if (isCreditInstallmentFullyPaid(e, card, now)) continue;
+        if (String(e.accountId ?? '') !== String(card.id)) continue;
+        if (omitFullySettled) {
+            if (e.isPaid === true) continue;
+            if (isCreditInstallmentFullyPaid(e, card, now)) continue;
+        }
 
         const n = Math.min(99, Math.max(1, parseInt(String(e.installmentCount ?? '1'), 10) || 1));
         const purchase = movementDateToJsDate(e.date);
@@ -221,7 +242,13 @@ export function creditCardInvoiceTotalForCycle(card, expenses, now = new Date())
         const amt = Number(e.amount) || 0;
 
         if (parseCardDay(dueDay) == null) {
-            if (purchase >= cycle.start && purchase <= cycle.end) sum += amt;
+            if (purchaseWindow) {
+                if (purchase < purchaseWindow.start || purchase > purchaseWindow.end) continue;
+                sum += amt;
+                continue;
+            }
+            if (calendarDayKey(purchase) !== cycleDueKey) continue;
+            sum += n >= 2 ? amt / n : amt;
             continue;
         }
 
@@ -235,6 +262,25 @@ export function creditCardInvoiceTotalForCycle(card, expenses, now = new Date())
         }
     }
     return sum;
+}
+
+/** Total da fatura cujo pagamento cai em `dueDate` (vencimento do ciclo), alinhado à aba Faturas. */
+export function creditCardInvoiceTotalForDueDate(card, expenses, dueDate) {
+    if (!dueDate || Number.isNaN(dueDate.getTime())) return 0;
+    return creditCardInvoiceTotalForCycleDueKey(card, expenses, calendarDayKey(dueDate), {
+        omitFullySettled: false
+    });
+}
+
+export function creditCardInvoiceTotalForCycle(card, expenses, now = new Date()) {
+    if (!card || !isCreditCardType(card.type)) return 0;
+    const cycle = getBillingCycle(card);
+    const cycleDueKey = calendarDayKey(cycle.due);
+    return creditCardInvoiceTotalForCycleDueKey(card, expenses, cycleDueKey, {
+        now,
+        omitFullySettled: true,
+        purchaseWindow: { start: cycle.start, end: cycle.end }
+    });
 }
 
 export function countPaidInstallments(dueDates, now = new Date()) {
@@ -258,11 +304,11 @@ export function isInstallmentDuePaidForCashOut(expense, account, dueDate, userPr
     const confirmed = parseCashOutConfirmedPeriods(expense);
 
     if (account && isCreditCardType(account.type)) {
-        const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+        const n = creditCardAssinaturaEffectiveInstallmentCount(expense, account);
         if (n >= 2) {
             return isPeriodConfirmedForDebit(confirmed, dueDate);
         }
-        const subscription = isCardFaturaLinkedSubscription(expense);
+        const subscription = isCardFaturaLinkedSubscription(expense, account);
         const manual = shouldDeferCreditCardCashOut(prefs);
         const explicit = confirmed.size > 0;
         if (subscription || manual || explicit) return isPeriodConfirmedForDebit(confirmed, dueDate);
@@ -288,6 +334,52 @@ export function isInstallmentDuePaidForCashOut(expense, account, dueDate, userPr
 }
 
 /**
+ * Dia civil do débito no extrato / saldo: antecipado → dia da confirmação; senão vencimento oficial.
+ */
+function extratoDebitDayFromPaidOnMap(expense, dueDate, confirmed) {
+    const paidOnMap = parseCashOutPaidOnByPeriod(expense);
+    if (!paidOnMap.size) return null;
+    const dueKey = calendarDayKeyFromDate(dueDate);
+    const monthKey = monthKeyFromDate(dueDate);
+    const lookupKeys = new Set([dueKey, monthKey]);
+    for (const k of confirmed || []) {
+        const s = String(k).trim();
+        if (!s) continue;
+        if (isPeriodConfirmedForDebit(new Set([s]), dueDate)) lookupKeys.add(s);
+    }
+    for (const key of lookupKeys) {
+        const explicit = paidOnMap.get(key);
+        if (explicit && /^\d{4}-\d{2}-\d{2}$/.test(explicit)) {
+            const d = new Date(`${explicit}T12:00:00`);
+            if (!Number.isNaN(d.getTime())) return d;
+        }
+    }
+    for (const [k, v] of paidOnMap.entries()) {
+        if (!String(k).startsWith(dueKey.slice(0, 7))) continue;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+            const d = new Date(`${v}T12:00:00`);
+            if (!Number.isNaN(d.getTime())) return d;
+        }
+    }
+    return null;
+}
+
+export function cashOutExtratoDebitDate(expense, account, dueDate, userProfile, now = new Date()) {
+    if (!dueDate || Number.isNaN(dueDate.getTime())) return null;
+    const confirmed = parseCashOutConfirmedPeriods(expense);
+    const paid =
+        isPeriodConfirmedForDebit(confirmed, dueDate) ||
+        isInstallmentDuePaidForCashOut(expense, account, dueDate, userProfile, now);
+    if (!paid) return null;
+
+    const explicitDay = extratoDebitDayFromPaidOnMap(expense, dueDate, confirmed);
+    if (explicitDay) return explicitDay;
+    if (startOfDay(dueDate).getTime() <= startOfDay(now).getTime()) return dueDate;
+    if (isPeriodConfirmedForDebit(confirmed, dueDate)) return startOfDay(now);
+    return null;
+}
+
+/**
  * Indica se esta parcela pode ser confirmada manualmente no saldo (anel ou tag no tooltip).
  */
 export function canConfirmInstallmentPeriodForCashOut(expense, account, dueDate, userProfile, now = new Date()) {
@@ -295,24 +387,23 @@ export function canConfirmInstallmentPeriodForCashOut(expense, account, dueDate,
     const paid = isInstallmentDuePaidForCashOut(expense, account, dueDate, userProfile, now);
     if (paid) return false;
     const prefs = getFinancePreferences(userProfile);
-    const dueOk = startOfDay(dueDate).getTime() <= startOfDay(now).getTime();
-    if (!dueOk) return false;
     const loanRetro =
         isLoanExpense(expense) &&
         (!account || !isCreditCardType(account.type)) &&
         !isLoanDueEligibleForAutoCashOut(expense, dueDate);
-    const confirmed = parseCashOutConfirmedPeriods(expense);
-    const nCard = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    const nBank = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
+
+    // Qualquer compra do cartão ainda em aberto entra na fatura e pode ser marcada paga.
     if (account && isCreditCardType(account.type)) {
-        if (
-            shouldDeferCreditCardCashOut(prefs) ||
-            confirmed.size > 0 ||
-            isCardFaturaLinkedSubscription(expense)
-        ) {
-            return true;
-        }
-        if (nCard >= 2 && dueOk) return true;
-        return false;
+        return true;
+    }
+
+    /** Conta / série / empréstimo manual — anel no extrato mesmo com vencimento à frente (ex.: dia 7 sendo hoje dia 4). */
+    if (nBank >= 2 && account && !isCreditCardType(account.type) && !isLoanExpense(expense)) {
+        return true;
+    }
+    if (shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile)) {
+        return true;
     }
     if (
         isLoanExpense(expense) &&
@@ -321,13 +412,7 @@ export function canConfirmInstallmentPeriodForCashOut(expense, account, dueDate,
     ) {
         return true;
     }
-    if (shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile) && dueOk) {
-        return true;
-    }
-    const nBank = Math.max(1, parseInt(String(expense?.installmentCount ?? '1'), 10) || 1);
-    if (nBank >= 2 && account && !isCreditCardType(account.type) && !isLoanExpense(expense)) {
-        return true;
-    }
+
     return false;
 }
 
@@ -699,7 +784,7 @@ export function getCreditInstallmentState(expense, account, now = new Date(), us
             dueDates: []
         };
     }
-    const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    const n = creditCardAssinaturaEffectiveInstallmentCount(expense, account);
     const purchase = movementDateToJsDate(expense.date);
     const dueDates = getInstallmentDueDates(purchase, n, closeDay, dueDay);
     let paidCount = 0;
@@ -746,7 +831,7 @@ export function getCreditInstallmentMonthAllocations(expense, account, now = new
     const closeDay = account.closeDay ?? account.closingDay;
     const dueDay = account.dueDay ?? account.dueDate;
     if (parseCardDay(dueDay) == null) return out;
-    const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    const n = creditCardAssinaturaEffectiveInstallmentCount(expense, account);
     const purchase = movementDateToJsDate(expense.date);
     const dueDates = getInstallmentDueDates(purchase, n, closeDay, dueDay);
     const per = expense.amount / n;
@@ -883,16 +968,22 @@ export function getCreditCardCumulativeCashOutThrough(expense, cardAccount, asOf
 
     const closeDay = cardAccount.closeDay ?? cardAccount.closingDay;
     const dueDay = cardAccount.dueDay ?? cardAccount.dueDate;
-    const n = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    const n = creditCardAssinaturaEffectiveInstallmentCount(expense, cardAccount);
     const purchase = movementDateToJsDate(expense.date);
     const amt = Number(expense.amount) || 0;
     const cutoff = startOfDay(asOfEndInclusive).getTime();
 
     if (parseCardDay(dueDay) == null) {
         if (n >= 2) return 0;
-        if (startOfDay(purchase).getTime() > cutoff) return 0;
+        const debitDay = cashOutExtratoDebitDate(
+            expense,
+            cardAccount,
+            purchase,
+            userProfile,
+            asOfEndInclusive
+        );
+        if (!debitDay || startOfDay(debitDay).getTime() > cutoff) return 0;
         if (!isExpenseInstallmentDueCountedInCashFlow(expense, purchase)) return 0;
-        if (!isInstallmentDuePaidForCashOut(expense, cardAccount, purchase, userProfile, asOfEndInclusive)) return 0;
         return amt;
     }
 
@@ -900,9 +991,15 @@ export function getCreditCardCumulativeCashOutThrough(expense, cardAccount, asOf
     const per = amt / n;
     let sum = 0;
     for (const d of dueDates) {
-        if (startOfDay(d).getTime() > cutoff) continue;
         if (!isExpenseInstallmentDueCountedInCashFlow(expense, d)) continue;
-        if (!isInstallmentDuePaidForCashOut(expense, cardAccount, d, userProfile, asOfEndInclusive)) continue;
+        const debitDay = cashOutExtratoDebitDate(
+            expense,
+            cardAccount,
+            d,
+            userProfile,
+            asOfEndInclusive
+        );
+        if (!debitDay || startOfDay(debitDay).getTime() > cutoff) continue;
         sum += per;
     }
     return sum;

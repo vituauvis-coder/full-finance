@@ -1,4 +1,6 @@
 import {
+    creditCardAssinaturaEffectiveInstallmentCount,
+    expenseCategoryIsAssinatura,
     getCurrentMonthInstallmentMeta,
     getDueDatesForExpenseListPeriod,
     getInstallmentState,
@@ -102,7 +104,12 @@ export function resolveExpenseInstallmentMonthParcel(
 
     const index = getParcelNumberInFullSchedule(expense, account, due, now, userProfile);
     if (!index) return null;
-    const total = Math.max(2, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
+    const rawN = parseInt(String(expense.installmentCount ?? '1'), 10) || 1;
+    const effN =
+        account && isCreditCardType(account.type)
+            ? creditCardAssinaturaEffectiveInstallmentCount(expense, account)
+            : rawN;
+    const total = Math.max(2, effN);
     const paid = !!isInstallmentDuePaidForCashOut(expense, account, due, userProfile, now);
     return { index, total, paid, scope: 'period' };
 }
@@ -118,6 +125,7 @@ function findShadowInstallmentContract(
     expense: Movement,
     allExpenses: Movement[] | null | undefined
 ): Movement | null {
+    if (expenseCategoryIsAssinatura(expense)) return null;
     if (!allExpenses?.length) return null;
     const key = normalizeDescKey(expense);
     if (!key) return null;
@@ -215,8 +223,15 @@ export function getExpenseInstallmentLabelParts(
         parseInt(String(expense.installmentCount ?? inst.__instParcelTotal ?? '1'), 10) || 1
     );
     const nParc = parseInt(String(expense.installmentCount ?? ''), 10);
+    const nCardEff =
+        account && isCreditCardType(account.type)
+            ? creditCardAssinaturaEffectiveInstallmentCount(expense, account)
+            : nParc;
+    if (account && isCreditCardType(account.type) && expenseCategoryIsAssinatura(expense) && nCardEff < 2) {
+        return null;
+    }
     const cardOrLoan =
-        (account && isCreditCardType(account.type) && Number.isFinite(nParc) && nParc >= 2) ||
+        (account && isCreditCardType(account.type) && Number.isFinite(nParc) && nCardEff >= 2) ||
         (isLoanExpense(expense) &&
             (!account || !isCreditCardType(account.type)) &&
             Number.isFinite(nParc) &&

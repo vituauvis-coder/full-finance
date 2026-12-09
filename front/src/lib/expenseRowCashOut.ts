@@ -1,7 +1,10 @@
 import {
     canConfirmInstallmentPeriodForCashOut,
+    creditCardAssinaturaEffectiveInstallmentCount,
+    expenseCategoryIsAssinatura,
     firstInstallmentDueInListPeriod,
     getInstallmentState,
+    isCardFaturaLinkedSubscription,
     isInstallmentDuePaidForCashOut,
     shouldDeferCashOutForMonthlyFixedSeries
 } from '@motor/dinheiro/credit-installments.js';
@@ -13,9 +16,11 @@ import {
 } from '@motor/dinheiro/expense-list-period.js';
 import {
     calendarDayKeyFromDate,
+    getFinancePreferences,
     isPeriodConfirmedForDebit,
     monthKeyFromDate,
-    parseCashOutConfirmedPeriods
+    parseCashOutConfirmedPeriods,
+    shouldDeferCreditCardCashOut
 } from './financePreferences';
 import { accountEligibleForExpensePix } from '@motor/dinheiro/expense-payment-accounts.js';
 import { expenseRecurrenceSeriesPeers } from '@motor/dinheiro/expense-recurrence-siblings.js';
@@ -99,6 +104,22 @@ export type ExpenseListPeriod = {
     startDate: Date;
     endDate: Date;
 };
+
+/** Cartão: parcelado, assinatura ou modo confirmação — exige `confirm-cash-out`, não só `isPaid`. */
+export function creditCardExpenseNeedsPeriodCashConfirm(
+    expense: Movement,
+    account: Account | undefined,
+    userProfile?: UserProfile | null
+): boolean {
+    if (!account || !isCreditCardType(account.type)) return false;
+    const n = creditCardAssinaturaEffectiveInstallmentCount(expense, account);
+    if (n >= 2) return true;
+    if (expenseCategoryIsAssinatura(expense)) return true;
+    if (isCardFaturaLinkedSubscription(expense, account)) return true;
+    if (shouldDeferCreditCardCashOut(getFinancePreferences(userProfile))) return true;
+    if (parseCashOutConfirmedPeriods(expense).size > 0) return true;
+    return false;
+}
 
 function startOfDay(d: Date) {
     const x = new Date(d);
@@ -211,8 +232,10 @@ export function expenseRowAppearsPaid(
     listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ) {
-    const nInst = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
     const creditCard = !!(account && isCreditCardType(account.type));
+    const nInst = creditCard
+        ? creditCardAssinaturaEffectiveInstallmentCount(m, account)
+        : Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
     const creditParcelado = !!(creditCard && nInst >= 2);
     const st = getInstallmentState(m, account, now, userProfile);
 
@@ -257,6 +280,11 @@ export function expenseRowAppearsPaid(
         !isCreditCardType(account.type) &&
         (expenseIndefiniteMonthlyRepeat(m, account) || m.recurringMonthly === true)
     );
+    if (creditCard && expenseCategoryIsAssinatura(m)) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod ?? null, now);
+        if (!due) return false;
+        return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
+    }
     if (m.isPaid !== false && !skipGlobalPaidFlag) return true;
     const d = movementDate(m);
     if (Number.isNaN(d.getTime())) return false;
@@ -274,8 +302,10 @@ export function expenseSettledInCashAccount(
     listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ): boolean {
-    const nInst = Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
     const creditCard = !!(account && isCreditCardType(account.type));
+    const nInst = creditCard
+        ? creditCardAssinaturaEffectiveInstallmentCount(m, account)
+        : Math.max(1, parseInt(String(m.installmentCount ?? '1'), 10) || 1);
     const creditParcelado = !!(creditCard && nInst >= 2);
     const st = getInstallmentState(m, account, now, userProfile);
 
@@ -302,6 +332,9 @@ export function expenseSettledInCashAccount(
             if (shouldDeferCashOutForMonthlyFixedSeries(m, account, userProfile)) {
                 return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
             }
+            // PIX/conta à vista: criar o lançamento já marca isPaid. Isso debita o saldo.
+            // Recorrente e fixa mensal continuam exigindo confirmação do período.
+            if (m.isPaid === true) return true;
             return isPeriodConfirmedForDebit(parseCashOutConfirmedPeriods(m), due);
         }
     }

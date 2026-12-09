@@ -39,6 +39,11 @@ export const pool = new Pool({
     ssl: { rejectUnauthorized: false }
 });
 
+/** Conexão ociosa caiu (Supabase fecha o socket). Sem listener o processo inteiro morre. */
+pool.on('error', (err) => {
+    console.error('pg pool', err?.message || err);
+});
+
 export async function query(text, params) {
     return pool.query(text, params);
 }

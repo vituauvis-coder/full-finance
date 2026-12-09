@@ -23,10 +23,11 @@ function flowForDayItem(kind: string, rateioDirection?: string): 'in' | 'out' {
 }
 
 function movementAccountIdFromItem(
-    item: { id: string; kind: string },
+    item: { id: string; kind: string; linkedCashAccountId?: string },
     data: FinanceData,
     gainsForLookup: Movement[]
 ): string | null {
+    if (item.linkedCashAccountId) return String(item.linkedCashAccountId);
     const raw = item.id.includes(':') ? item.id.split(':').slice(-1)[0] : item.id;
     if (item.kind === 'gain') {
         const id = raw.startsWith('gain-') ? raw.slice(5) : raw;
@@ -131,15 +132,31 @@ function itemCountsInWalletSaldo(
     return false;
 }
 
+function resolveWalletSaldoThroughDay(
+    year: number,
+    monthIndex: number,
+    throughDay: number | undefined,
+    now: Date
+): number {
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const planning = isFutureCivilMonth(year, monthIndex, now);
+    return (
+        throughDay ??
+        (planning ? daysInMonth : resolveCashBalanceMonthAsOfDay(year, monthIndex, now))
+    );
+}
+
 /** Saldo em conta ao fim do dia: soma das instituições com saldo (mesma regra das pílulas e do extrato). */
 export function computeWalletSaldoThroughCivilDay(
     data: FinanceData,
     year: number,
     monthIndex: number,
-    throughDay: number,
+    throughDay?: number,
     opts?: { gainsInPeriod?: Movement[]; now?: Date }
 ): number {
-    const slices = computeWalletSaldoByAccount(data, year, monthIndex, throughDay, opts);
+    const now = opts?.now ?? new Date();
+    const lastDay = resolveWalletSaldoThroughDay(year, monthIndex, throughDay, now);
+    const slices = computeWalletSaldoByAccount(data, year, monthIndex, lastDay, opts);
     return slices.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
 }
 
@@ -178,7 +195,11 @@ export function computeWalletSaldoByAccount(
     }
 
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
-    const dayOpts = { cashSaldo: true as const, splitRequests };
+    const dayOpts = {
+        cashSaldo: true as const,
+        splitRequests,
+        userProfile: data.userProfile ?? null
+    };
 
     const expenses = data.userExpenses ?? [];
     const gains = gainsForLookup;
@@ -189,7 +210,13 @@ export function computeWalletSaldoByAccount(
             const settled = isSettledCashMovement(item, data, year, monthIndex, day, now);
             if (!settled && !itemCountsInWalletSaldo(item, planning)) continue;
             if (!settled && planning && item.kind === 'invoice') continue;
-            const movementAccId = movementAccountIdFromItem(item, data, gains);
+            // Fatura paga sai inteira da conta principal. As outras não têm saldo próprio.
+            const movementAccId =
+                item.kind === 'invoice'
+                    ? focus
+                        ? String(focus.id)
+                        : null
+                    : movementAccountIdFromItem(item, data, gains);
             if (!movementAccId) continue;
             const { id, label } = displayInstitutionId(data, movementAccId);
             const amt = Math.abs(Number(item.amount) || 0);

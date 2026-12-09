@@ -198,12 +198,21 @@ export function DashboardMonthLedger({
     );
 
     const onConfirmCashOut = useCallback(
-        async (expenseId: string, periodKey: string) => {
-            const busyKey = `${expenseId}:${periodKey}`;
+        async (
+            expenseId: string,
+            periodKey: string,
+            batch?: { expenseId: string; periodKey: string }[]
+        ) => {
+            const targets = batch?.length ? batch : [{ expenseId, periodKey }];
+            const busyKey = batch?.length
+                ? `batch:${targets.map((t) => `${t.expenseId}:${t.periodKey}`).join('|')}`
+                : `${expenseId}:${periodKey}`;
             if (confirmBusy === busyKey) return;
             setConfirmBusy(busyKey);
             try {
-                await confirmExpenseCashOut(expenseId, periodKey);
+                for (const t of targets) {
+                    await confirmExpenseCashOut(t.expenseId, t.periodKey);
+                }
                 await refresh();
                 playPingSound();
             } catch (err) {
@@ -380,7 +389,8 @@ export function DashboardMonthLedger({
                                                 ? () =>
                                                       void onConfirmCashOut(
                                                           it.cashOutConfirm!.expenseId,
-                                                          it.cashOutConfirm!.periodKey
+                                                          it.cashOutConfirm!.periodKey,
+                                                          it.cashOutConfirm!.batch
                                                       )
                                                 : undefined
                                         }

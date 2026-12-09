@@ -97,9 +97,9 @@ export function computeCashAccountRawBalance(
         });
     (userAccounts || []).forEach((card) => {
         if (!isCreditCardType(card.type)) return;
-        if (card.linkedAccountId !== account.id) return;
+        if (String(card.linkedAccountId ?? '') !== String(account.id ?? '')) return;
         (userExpenses || []).forEach((e) => {
-            if (e.accountId !== card.id) return;
+            if (String(e.accountId ?? '') !== String(card.id ?? '')) return;
             const fullSplit = sumAcceptedSettledFullSplitForRelatedExpense(e, splitRequests, userExpenses);
             const ratioBase = Number(e.amount) || 0;
             const ratio = ratioBase > 0 ? Math.max(0, ratioBase - fullSplit) / ratioBase : 1;

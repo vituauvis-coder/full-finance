@@ -24,6 +24,41 @@ export function isPeriodConfirmedForDebit(confirmedSet, date) {
     return confirmedSet.has(calendarDayKeyFromDate(date)) || confirmedSet.has(monthKeyFromDate(date));
 }
 
+/** Mapa vencimento (YYYY-MM-DD) → dia civil em que o débito entrou no extrato (pagamento antecipado). */
+export function parseCashOutPaidOnByPeriod(expense) {
+    const raw = expense?.cashOutPaidOn ?? expense?.cash_out_paid_on;
+    if (raw == null || raw === '') return new Map();
+    try {
+        const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return new Map();
+        const out = new Map();
+        for (const [k, v] of Object.entries(obj)) {
+            const dk = String(k ?? '').trim();
+            const pv = String(v ?? '').trim();
+            if (dk && pv) out.set(dk, pv);
+        }
+        return out;
+    } catch {
+        return new Map();
+    }
+}
+
+export function mergeCashOutPaidOn(existingRaw, periodKey, paidOnDayKey) {
+    const pk = String(periodKey ?? '').trim();
+    const on = String(paidOnDayKey ?? '').trim();
+    let base = {};
+    if (existingRaw != null && existingRaw !== '') {
+        try {
+            const parsed = typeof existingRaw === 'string' ? JSON.parse(existingRaw) : existingRaw;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = { ...parsed };
+        } catch {
+            base = {};
+        }
+    }
+    if (pk && on) base[pk] = on;
+    return JSON.stringify(base);
+}
+
 /**
  * Mantém/normaliza chaves de `cashOutConfirmedPeriods` para o cronograma atual.
  * Aceita YYYY-MM-DD ou YYYY-MM (legado / confirmação antecipada) e mapeia para o

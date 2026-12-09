@@ -12,18 +12,23 @@ import { movementDate } from '../../../lib/period';
 import type { Account, ExpenseSplitRequest, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
 import type { PendingCashOutItem } from '../types/pendingCashOut';
 import type { DayDetailItem } from '../types/cashHeatmap';
-import { isExpenseFaturaLine } from '../../dinheiro/domain/expenseLedgerBuckets';
 import { isPayrollLoanEstornoGain } from '../../dinheiro/domain/gainEstorno';
 import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { resolveLedgerVisualBucket } from './ledgerItemVisual';
 import { buildMonthCarryLedgerItem, type LedgerItem } from './monthLedger';
 import { walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
 import { payrollLoanExpenseSettledWithEstorno } from './payrollLoanCashSettlement';
+import {
+    collectCardInvoiceCashOutPlans,
+    ledgerInvoiceCardIdFromItemId
+} from './ledgerInvoiceCashOut';
 import type { FinanceData } from '../../../lib/types/finance';
 
 export type LedgerCashOutConfirm = {
     expenseId: string;
     periodKey: string;
+    /** Fatura agregada: confirma todas as parcelas do cartão no mês. */
+    batch?: { expenseId: string; periodKey: string }[];
 };
 
 export type LedgerCashOutPaySlot = 'todo' | 'done' | 'none';
@@ -202,6 +207,24 @@ function resolveLedgerCashOutPaySlot(
 
         const settlementCtx = { userGains: gains };
 
+        if (item.cashOutConfirm && item.kind === 'invoice') {
+            const cardId = ledgerInvoiceCardIdFromItemId(item.id);
+            if (cardId) {
+                const state = collectCardInvoiceCashOutPlans(
+                    cardId,
+                    year,
+                    monthIndex,
+                    expenses,
+                    accounts,
+                    userProfile,
+                    now
+                );
+                if (state.allSettled) return 'done';
+                if (state.plans.length > 0) return 'todo';
+            }
+            return 'none';
+        }
+
         if (item.cashOutConfirm && item.kind === 'expense') {
             const exp = expenseFromLedgerId(item.id, expenses);
             if (exp) {
@@ -233,6 +256,20 @@ function resolveLedgerCashOutPaySlot(
         }
 
         if (item.kind === 'invoice') {
+            if (String(item.status ?? '').trim().toLowerCase() === 'pago') return 'done';
+            const cardId = ledgerInvoiceCardIdFromItemId(item.id);
+            if (!cardId) return 'none';
+            const state = collectCardInvoiceCashOutPlans(
+                cardId,
+                year,
+                monthIndex,
+                expenses,
+                accounts,
+                userProfile,
+                now
+            );
+            if (state.allSettled) return 'done';
+            if (state.plans.length > 0) return 'todo';
             return 'none';
         }
     } catch (err) {
@@ -338,6 +375,7 @@ function enrichLedgerExtratoItemsCore(params: {
     }
 
     const filteredBase = params.items.filter((item) => {
+        if (item.cardInvoicePayment) return false;
         if (item.ledgerCarryMonth) return true;
         if (item.kind !== 'gain') return true;
         const g = gainFromLedgerId(item.id, gains);
@@ -391,21 +429,29 @@ function enrichLedgerExtratoItemsCore(params: {
                 break;
             }
         } else if (item.kind === 'invoice') {
-            const bare = bareId(item.id);
-            const cardId = bare.startsWith('inv-') ? bare.slice(4) : '';
+            const cardId = ledgerInvoiceCardIdFromItemId(item.id);
             if (!cardId) continue;
-            for (const p of pendingInMonth) {
-                const expPending = expenseById.get(String(p.expenseId));
-                if (!expPending) continue;
-                if (!isExpenseFaturaLine(expPending, accountById)) continue;
-                const card = accountById.get(String(expPending.accountId));
-                if (!card || String(card.id) !== cardId) continue;
-                if (matchPending(p, expPending) == null) continue;
-                item.cashOutConfirm = { expenseId: p.expenseId, periodKey: p.periodKey };
-                item.pending = true;
-                item.status = 'Confirmar pagamento';
+            const now = new Date();
+            const state = collectCardInvoiceCashOutPlans(
+                cardId,
+                year,
+                monthIndex,
+                expenses,
+                accounts,
+                userProfile,
+                now
+            );
+            if (state.plans.length === 0) continue;
+            const head = state.plans[0]!;
+            item.cashOutConfirm = {
+                expenseId: head.expenseId,
+                periodKey: head.periodKey,
+                batch: state.plans
+            };
+            item.pending = true;
+            item.status = 'Confirmar pagamento';
+            for (const p of state.plans) {
                 attached.add(`${p.expenseId}:${p.periodKey}`);
-                break;
             }
         }
     }
@@ -472,6 +518,25 @@ function enrichLedgerExtratoItemsCore(params: {
     }
 
     appendRateioPendenteItems(out, splitBundle, expenses, accounts, year, monthIndex, filterDay);
+
+    for (const item of out) {
+        if (item.kind !== 'invoice') continue;
+        const cardId = ledgerInvoiceCardIdFromItemId(item.id);
+        if (!cardId) continue;
+        const state = collectCardInvoiceCashOutPlans(
+            cardId,
+            year,
+            monthIndex,
+            expenses,
+            accounts,
+            userProfile,
+            now
+        );
+        if (!state.allSettled) continue;
+        item.pending = false;
+        item.status = 'Pago';
+        item.cashOutConfirm = undefined;
+    }
 
     for (const item of out) {
         item.cashOutPaySlot = resolveLedgerCashOutPaySlot(

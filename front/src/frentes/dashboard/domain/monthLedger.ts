@@ -98,8 +98,11 @@ export function buildMonthLedgerItems(
         monthIndex,
         {
             includeCofrinhoOutflows: extrato,
+            extrato,
+            cashSaldo,
             splitRequests: useSplits ? dayDetailOptions?.splitRequests : undefined,
-            allExpenses: expenses
+            allExpenses: expenses,
+            userProfile: dayDetailOptions?.userProfile ?? null
         },
         days
     );

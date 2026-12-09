@@ -12,6 +12,8 @@ export type Movement = {
     recurrenceGroupId?: string | null;
     referenceOnly?: boolean;
     cashOutConfirmedPeriods?: string | string[] | null;
+    /** Mapa JSON vencimento → dia civil em que debitou no caixa (pagamento antecipado). */
+    cashOutPaidOn?: string | Record<string, string> | null;
     isCofrinho?: boolean;
     splitRequestId?: string | null;
     tripId?: string | null;

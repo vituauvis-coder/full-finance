@@ -1,5 +1,7 @@
 import { isCreditCardType } from './account-type.js';
 import { getExpensePerInstallmentDisplayAmount } from './credit-installments.js';
+import { listCardCashOutExtratoLinesForCivilDay } from './card-cash-out-extrato.js';
+import { listCardInvoiceBucketsForCivilMonth } from './card-invoice-ledger.js';
 import { movementSkipsAccountCashOut } from './cofrinho-movement-ledger.js';
 import { expenseLedgerDisplayDate, filterExpenseRowsForListPeriod } from './expense-list-period.js';
 import { applySplitNetToContribution } from './split-net.js';
@@ -46,36 +48,18 @@ export function sumCardExpensesInMonth(cardId, expenses, year, monthIndex, accou
 }
 
 /** Totais de fatura por dia de vencimento (mês da fatura, igual à lista de Saídas). */
-export function buildInvoicesByDueDay(accounts, expenses, year, monthIndex) {
-    const start = new Date(year, monthIndex, 1);
-    const end = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
-    const last = end.getDate();
-    const accountById = new Map((accounts || []).map((a) => [String(a.id), a]));
+export function buildInvoicesByDueDay(accounts, expenses, year, monthIndex, opts = {}) {
     const map = new Map();
-
-    const inPeriod = filterExpenseRowsForListPeriod(expenses, accounts, start, end);
-    const totalsByCard = new Map();
-
-    for (const t of inPeriod) {
-        const acc = t.accountId ? accountById.get(String(t.accountId)) : undefined;
-        if (!acc || !isCreditCardType(acc.type)) continue;
-        const cardId = String(acc.id);
-        const amt = getExpensePerInstallmentDisplayAmount(t, acc) || Number(t.amount) || 0;
-        if (!Number.isFinite(amt) || amt <= 0) continue;
-        totalsByCard.set(cardId, (totalsByCard.get(cardId) || 0) + amt);
-    }
-
-    for (const card of accounts || []) {
-        if (!isCreditCardType(card.type)) continue;
-        const cardId = String(card.id);
-        const amount = totalsByCard.get(cardId) ?? 0;
-        if (amount <= 0) continue;
-
-        const dueDayNum = parseInt(String(card.dueDate ?? card.dueDay ?? ''), 10);
-        if (!Number.isFinite(dueDayNum) || dueDayNum < 1) continue;
-        const day = Math.min(last, dueDayNum);
+    const buckets = listCardInvoiceBucketsForCivilMonth(accounts, expenses, year, monthIndex, opts);
+    for (const b of buckets) {
+        const day = b.dueDate.getDate();
         if (!map.has(day)) map.set(day, []);
-        map.get(day).push({ cardId: card.id, cardName: card.name, amount });
+        map.get(day).push({
+            cardId: b.cardId,
+            cardName: b.cardName,
+            amount: b.amount,
+            dueKey: b.dueKey
+        });
     }
     return map;
 }
@@ -149,7 +133,7 @@ function expenseStatusLabel(t) {
     return 'Saída';
 }
 
-function buildMonthDetailContext(expenses, gains, accounts, year, monthIndex) {
+function buildMonthDetailContext(expenses, gains, accounts, year, monthIndex, opts = {}) {
     const periodStart = new Date(year, monthIndex, 1);
     const periodEnd = new Date(year, monthIndex + 1, 0, 23, 59, 59, 999);
     const accountById = new Map((accounts || []).map((a) => [String(a.id), a]));
@@ -158,19 +142,20 @@ function buildMonthDetailContext(expenses, gains, accounts, year, monthIndex) {
         periodStart,
         periodEnd,
         inPeriod: filterExpenseRowsForListPeriod(expenses, accounts, periodStart, periodEnd),
-        invoicesByDay: buildInvoicesByDueDay(accounts, expenses, year, monthIndex),
+        invoicesByDay: buildInvoicesByDueDay(accounts, expenses, year, monthIndex, opts),
         accountById,
         monthKey
     };
 }
 
-function buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts = {}) {
+function buildDayDetailItemsCore(ctx, accounts, expenses, gains, year, monthIndex, day, opts = {}) {
     const target = new Date(year, monthIndex, day);
     const items = [];
 
     for (const inv of ctx.invoicesByDay.get(day) || []) {
+        const invId = inv.dueKey ? `inv-${inv.cardId}--${inv.dueKey}` : `inv-${inv.cardId}`;
         items.push({
-            id: `inv-${inv.cardId}`,
+            id: invId,
             kind: 'invoice',
             title: `Fatura — ${inv.cardName}`,
             amount: inv.amount,
@@ -179,6 +164,31 @@ function buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, op
             status: 'Vencimento',
             pending: false
         });
+    }
+
+    const cardPayOpts = {
+        now: opts.now,
+        userProfile: opts.userProfile,
+        splitRequests: opts.splitRequests,
+        allExpenses: opts.allExpenses ?? expenses
+    };
+    /** Débito no saldo no dia do pagamento; no extrato só a fatura no vencimento (com ✓). */
+    const includeCardInvoicePaymentLines = Boolean(opts.cashSaldo) && !opts.extrato;
+    if (includeCardInvoicePaymentLines) {
+        try {
+            items.push(
+                ...listCardCashOutExtratoLinesForCivilDay(
+                    accounts,
+                    expenses,
+                    year,
+                    monthIndex,
+                    day,
+                    cardPayOpts
+                )
+            );
+        } catch (err) {
+            console.error('listCardCashOutExtratoLinesForCivilDay', year, monthIndex, day, err);
+        }
     }
 
     for (const t of ctx.inPeriod) {
@@ -233,9 +243,25 @@ function buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, op
     return items;
 }
 
+function invoiceLedgerOpts(opts = {}) {
+    return {
+        splitRequests: opts.splitRequests,
+        allExpenses: opts.allExpenses,
+        userProfile: opts.userProfile,
+        now: opts.now
+    };
+}
+
 export function buildDayDetailItems(expenses, gains, accounts, year, monthIndex, day, opts = {}) {
-    const ctx = buildMonthDetailContext(expenses, gains, accounts, year, monthIndex);
-    return buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts);
+    const ctx = buildMonthDetailContext(
+        expenses,
+        gains,
+        accounts,
+        year,
+        monthIndex,
+        invoiceLedgerOpts(opts)
+    );
+    return buildDayDetailItemsCore(ctx, accounts, expenses, gains, year, monthIndex, day, opts);
 }
 
 /**
@@ -251,7 +277,14 @@ export function buildMonthDayDetailItemsMap(
     opts = {},
     dayNumbers = null
 ) {
-    const ctx = buildMonthDetailContext(expenses, gains, accounts, year, monthIndex);
+    const ctx = buildMonthDetailContext(
+        expenses,
+        gains,
+        accounts,
+        year,
+        monthIndex,
+        invoiceLedgerOpts(opts)
+    );
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     const days =
         Array.isArray(dayNumbers) && dayNumbers.length > 0
@@ -260,7 +293,7 @@ export function buildMonthDayDetailItemsMap(
     const out = new Map();
     for (const day of days) {
         if (!Number.isFinite(day) || day < 1 || day > daysInMonth) continue;
-        out.set(day, buildDayDetailItemsCore(ctx, expenses, gains, year, monthIndex, day, opts));
+        out.set(day, buildDayDetailItemsCore(ctx, accounts, expenses, gains, year, monthIndex, day, opts));
     }
     return out;
 }

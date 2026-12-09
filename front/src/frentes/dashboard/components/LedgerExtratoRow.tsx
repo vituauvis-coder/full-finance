@@ -10,7 +10,7 @@ type Props = {
     currency: string;
     day?: number;
     paySlot?: LedgerCashOutPaySlot;
-    onConfirmCashOut?: () => void;
+    onConfirmCashOut?: () => void | Promise<void>;
     confirmBusyKey?: string | null;
     onOpenMovement?: () => void;
     variant?: 'ledger' | 'panel';
@@ -37,7 +37,9 @@ export function LedgerExtratoRow({
     const bucket = item.bucket;
     const icon = ledgerBucketIcon(bucket, item.pending, item.kind);
     const confirmKey = item.cashOutConfirm
-        ? `${item.cashOutConfirm.expenseId}:${item.cashOutConfirm.periodKey}`
+        ? item.cashOutConfirm.batch?.length
+            ? `batch:${item.cashOutConfirm.batch.map((p) => `${p.expenseId}:${p.periodKey}`).join('|')}`
+            : `${item.cashOutConfirm.expenseId}:${item.cashOutConfirm.periodKey}`
         : null;
     const awaitingPay = paySlot === 'todo';
     const showPayColumn = item.kind === 'expense' || item.kind === 'invoice';

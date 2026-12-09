@@ -9,6 +9,12 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { fileURLToPath } from 'url';
 import { query, withTransaction } from './db.js';
+
+/** Queda do Postgres no meio de uma rota async não pode derrubar a API (e o Vite junto). */
+process.on('unhandledRejection', (err) => {
+    const message = err instanceof Error ? err.stack || err.message : String(err);
+    console.error('unhandledRejection', message);
+});
 import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { getDashboardBalanceAtPeriodEnd, setManualBalance, addLedgerEntryForMovement } from './balance-ledger.js';
 import { referenceOnlyForUserMovement } from './reference-only.js';
@@ -80,7 +86,11 @@ import { AppBrand, AppBrandKey } from '../legacy-web/js/core/app-brand.js';
 import { getInstallmentDueDates } from '../legacy-web/js/core/credit-installments.js';
 import { isLoanExpense } from '../motor/dinheiro/loan-expense.js';
 import { mergeFinancePreferences } from '../motor/dinheiro/finance-preferences.js';
-import { calendarDayKeyFromDate, monthKeyFromDate } from '../motor/dinheiro/cash-out-periods.js';
+import {
+    calendarDayKeyFromDate,
+    mergeCashOutPaidOn,
+    monthKeyFromDate
+} from '../motor/dinheiro/cash-out-periods.js';
 import { movementCivilDate } from '../motor/dinheiro/movement-date.js';
 import {
     recurrenceSeriesNeedsRepair,
@@ -230,6 +240,13 @@ function normalizeUserDoc(u) {
 ensureDirs();
 
 query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS balance_offset double precision NOT NULL DEFAULT 0`).catch(e => console.error('Migration error:', e.message));
+
+query(
+    `ALTER TABLE expenses ADD COLUMN IF NOT EXISTS cash_out_paid_on jsonb NOT NULL DEFAULT '{}'::jsonb`
+).catch((e) => {
+    const msg = e?.message || String(e);
+    if (!/already exists|duplicate column/i.test(msg)) console.error('Migration cash_out_paid_on:', msg);
+});
 
 query(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS is_fixed boolean NOT NULL DEFAULT false`).catch((e) => {
     const msg = e?.message || String(e);
@@ -405,6 +422,7 @@ app.get('/api/data', requireAuth, async (req, res) => {
                     e.is_cofrinho AS "isCofrinho",
                     e.installment_count AS "installmentCount",
                     e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                    e.cash_out_paid_on AS "cashOutPaidOn",
                     e.recurring_monthly AS "recurringMonthly",
                     e.recurrence_group_id AS "recurrenceGroupId",
                     e.split_request_id AS "splitRequestId",
@@ -538,6 +556,7 @@ app.get('/api/data', requireAuth, async (req, res) => {
                 e.is_cofrinho AS "isCofrinho",
                 e.installment_count AS "installmentCount",
                 e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                e.cash_out_paid_on AS "cashOutPaidOn",
                 e.recurring_monthly AS "recurringMonthly",
                 e.recurrence_group_id AS "recurrenceGroupId",
                 e.split_request_id AS "splitRequestId",
@@ -2500,12 +2519,26 @@ const putExpenseHandler = async (req, res) => {
             );
             if (refetchRows[0]) updated = refetchRows[0];
         }
-        const contractInst = Math.max(
+        const contractInstRaw = Math.max(
             0,
             parseInt(String(data.installmentCount ?? existing.installmentCount ?? '1'), 10) || 0
         );
+        const contractAccount = await fetchAccountByIdForUser(
+            uid,
+            data.accountId ?? existing.accountId
+        );
+        const contractCategory = String(data.category ?? existing.category ?? '').trim();
+        const blockCardAssinaturaContract =
+            contractAccount &&
+            isCreditCardType(contractAccount.type) &&
+            /assinatur/i.test(contractCategory);
+        if (blockCardAssinaturaContract) {
+            data.installmentCount = 1;
+            data.recurringMonthly = true;
+        }
+        const contractInst = blockCardAssinaturaContract ? 0 : contractInstRaw;
         let installmentContractApplied = false;
-        if (updated && contractInst >= 2) {
+        if (updated && contractInst >= 2 && !blockCardAssinaturaContract) {
             if (recurrenceGroupId) {
                 await consolidateRecurrenceGroupToInstallmentContract(
                     uid,
@@ -2900,9 +2933,11 @@ app.post('/api/expenses/:id/confirm-cash-out', requireAuth, async (req, res) => 
         const { rows: existingRows } = await query(
             `SELECT
                 cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                cash_out_paid_on AS "cashOutPaidOn",
                 split_request_id AS "splitRequestId",
                 account_id AS "accountId",
-                recurrence_group_id AS "recurrenceGroupId"
+                recurrence_group_id AS "recurrenceGroupId",
+                COALESCE(installment_count, 1) AS "installmentCount"
              FROM expenses
              WHERE id = $1 AND user_id = $2`,
             [req.params.id, uid]
@@ -2940,10 +2975,44 @@ app.post('/api/expenses/:id/confirm-cash-out', requireAuth, async (req, res) => 
         let payerExpenseAccountType = '';
         let splitCashOutReimbursementPosted = false;
         let splitCashOutReimbursementAmount = null;
+        const paidTodayKey = calendarDayKeyFromDate(new Date());
+        let paidOnJson =
+            existing.cashOutPaidOn != null
+                ? typeof existing.cashOutPaidOn === 'string'
+                    ? existing.cashOutPaidOn
+                    : JSON.stringify(existing.cashOutPaidOn)
+                : '{}';
+        const needsPaidOnBackfill = (raw) => {
+            try {
+                const obj = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw || {};
+                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return true;
+                const pk = String(periodKey).trim();
+                if (obj[pk]) return false;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(pk) && obj[pk.slice(0, 7)]) return false;
+                if (/^\d{4}-\d{2}$/.test(pk)) return false;
+                return true;
+            } catch {
+                return true;
+            }
+        };
+        if (!alreadyHad || needsPaidOnBackfill(paidOnJson)) {
+            paidOnJson = mergeCashOutPaidOn(existing.cashOutPaidOn ?? paidOnJson, periodKey, paidTodayKey);
+        }
         if (!alreadyHad) arr.push(periodKey);
+        const nInst = Math.max(1, parseInt(String(existing.installmentCount ?? '1'), 10) || 1);
+        let markPurchasePaid = false;
+        if (nInst < 2 && existing.accountId) {
+            const { rows: typeRows } = await query(
+                `SELECT type FROM accounts WHERE id = $1 LIMIT 1`,
+                [existing.accountId]
+            );
+            markPurchasePaid = String(typeRows[0]?.type ?? '') === 'cartao_credito';
+        }
         const { rows: updatedRows } = await query(
             `UPDATE expenses
-             SET cash_out_confirmed_periods = $3
+             SET cash_out_confirmed_periods = $3,
+                 cash_out_paid_on = $4::jsonb,
+                 is_paid = CASE WHEN $5::boolean THEN true ELSE is_paid END
              WHERE id = $1 AND user_id = $2
              RETURNING
                 id,
@@ -2963,8 +3032,9 @@ app.post('/api/expenses/:id/confirm-cash-out', requireAuth, async (req, res) => 
                 recurrence_group_id AS "recurrenceGroupId",
                 split_request_id AS "splitRequestId",
                 reference_only AS "referenceOnly",
-                is_fixed AS "isFixed"`,
-            [req.params.id, uid, JSON.stringify(arr)]
+                is_fixed AS "isFixed",
+                cash_out_paid_on AS "cashOutPaidOn"`,
+            [req.params.id, uid, JSON.stringify(arr), paidOnJson, markPurchasePaid]
         );
         const updated = updatedRows[0] || null;
         if (updated) await addLedgerEntryForMovement(uid, updated, 'expense');

@@ -1,11 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    canConfirmInstallmentPeriodForCashOut,
     firstInstallmentDueInListPeriod,
     getInstallmentDueDates,
     getInstallmentState,
     isInstallmentDuePaidForCashOut
 } from '../../../motor/dinheiro/credit-installments.js';
+
+test('conta parcelada: pode confirmar parcela com vencimento à frente', () => {
+    const due = new Date(2026, 11, 7, 12, 0, 0, 0);
+    const expense = {
+        date: '2026-01-07',
+        installmentCount: 24,
+        cashOutConfirmedPeriods: JSON.stringify([])
+    };
+    const account = { type: 'checking' };
+    const now = new Date(2026, 11, 4, 12, 0, 0, 0);
+    assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, due, null, now), true);
+});
 
 test('cartão parcelado: parcela de mês futuro sem cashOut não está paga', () => {
     const purchase = new Date(2026, 9, 5); // 5 out 2026
@@ -26,6 +39,26 @@ test('cartão parcelado: parcela de mês futuro sem cashOut não está paga', ()
         isInstallmentDuePaidForCashOut(expense, account, decDue, null, now),
         false
     );
+    const futureDue = dues.find((d) => d.getTime() > now.getTime());
+    if (futureDue) {
+        assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, futureDue, null, now), true);
+    }
+    assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, decDue, null, now), true);
+});
+
+test('cartão à vista em aberto pode ser marcado pago com a fatura', () => {
+    const expense = {
+        date: '2026-11-26',
+        installmentCount: 1,
+        category: 'Assinaturas',
+        isPaid: false,
+        cashOutConfirmedPeriods: JSON.stringify([])
+    };
+    const account = { type: 'credit', closeDay: 1, dueDay: 7 };
+    const due = new Date(2026, 11, 7, 12, 0, 0, 0);
+    const now = new Date(2026, 11, 8, 12, 0, 0, 0);
+    assert.equal(isInstallmentDuePaidForCashOut(expense, account, due, null, now), false);
+    assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, due, null, now), true);
 });
 
 test('firstInstallmentDueInListPeriod: vencimento no mês civil do filtro', () => {

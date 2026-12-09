@@ -5,12 +5,38 @@ import { referenceOnlyForUserMovement } from './reference-only.js';
  * Corrige séries quebradas no banco (divisão de aluguel sem grupo, contrato 12× duplicado no meio da série).
  */
 export async function repairUserExpenseSeries(uid, queryFn) {
+    await repairMisclassifiedCardAssinaturaContracts(uid, queryFn);
     await repairLegacySplitRentApartamento906b(uid, queryFn);
     await removeDuplicateInstallmentAnchorInRecurrenceGroup(uid, queryFn);
     await ensureMonthlySeriesThroughCurrentMonth(uid, queryFn, {
         descriptionLike: 'Emprestimo da reforma do apartamento%',
         anchorDay: 1
     });
+}
+
+/**
+ * Apple Cloud–like: categoria Assinaturas no cartão com `installment_count` ≥ 2 (migração série→contrato).
+ */
+async function repairMisclassifiedCardAssinaturaContracts(uid, queryFn) {
+    const { rowCount } = await queryFn(
+        `UPDATE expenses e
+         SET installment_count = 1,
+             recurring_monthly = true,
+             recurrence_group_id = NULL
+         FROM accounts a
+         WHERE e.account_id = a.id
+           AND e.user_id = a.user_id
+           AND e.user_id = $1
+           AND lower(trim(e.category)) LIKE 'assinatur%'
+           AND COALESCE(e.installment_count, 1) >= 2
+           AND (
+             lower(COALESCE(a.type, '')) LIKE '%credito%'
+             OR lower(COALESCE(a.type, '')) LIKE '%crédito%'
+             OR a.type IN ('cartao_credito', 'credit')
+           )`,
+        [uid]
+    );
+    return (rowCount ?? 0) > 0;
 }
 
 /** «Divisão — apartamento 906b»: 1 linha/mês, grupo formal — não `recurring_monthly` infinito. */

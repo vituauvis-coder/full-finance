@@ -54,6 +54,7 @@ import { usePeriodSyncedDrawerDates } from '../../../hooks/usePeriodSyncedDrawer
 import { ExpenseBatchModal } from '../../../components/finance/ExpenseBatchModal';
 import {
     cashOutRemovalKeysForDueDate,
+    creditCardExpenseNeedsPeriodCashConfirm,
     expenseCashOutPeriodKey,
     expenseDueInListPeriod,
     expenseRowAppearsPaid,
@@ -302,7 +303,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 const d = expenseDisplayDate(m);
                 return Number.isNaN(d.getTime()) ? '' : d.toISOString();
             },
-            (m, acc) => getExpenseListRowDisplayAmount(m, acc, acceptedSplitsForDisplay, allExpenses)
+            (m, acc) => getExpenseListRowDisplayAmount(m, acc, acceptedSplitsForDisplay, allExpenses),
+            listPeriod.startDate,
+            listPeriod.endDate
         );
         const invoices = [...bundles.map((b) => b.summary)].sort((a, b) =>
             compareExpenseRows(a, b, sortKey, sortDir, accountLabelFn)
@@ -316,7 +319,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
         sortKey,
         sortDir,
         data?.userExpenses,
-        acceptedSplitsForDisplay
+        acceptedSplitsForDisplay,
+        listPeriod.startDate,
+        listPeriod.endDate
     ]);
 
     const expensesLedgerControls = {
@@ -633,7 +638,12 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         1,
                         parseInt(String(expense.installmentCount ?? '1'), 10) || 1
                     );
-                    if (!isCreditCardType(account.type) || nParc < 2) return false;
+                    if (
+                        !isCreditCardType(account.type) ||
+                        !creditCardExpenseNeedsPeriodCashConfirm(expense, account, userProfile)
+                    ) {
+                        return false;
+                    }
                     const resolvedDue =
                         due ??
                         expenseDueInListPeriod(expense, account, userProfile, statusListPeriod);
@@ -930,7 +940,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                     parseInt(String(rowExpense.installmentCount ?? '1'), 10) || 1
                 );
                 const toggleDue =
-                    rowAcc && nParcRow >= 2
+                    rowAcc &&
+                    (nParcRow >= 2 ||
+                        creditCardExpenseNeedsPeriodCashConfirm(rowExpense, rowAcc, userProfile))
                         ? expenseDueInListPeriod(rowExpense, rowAcc, userProfile, statusListPeriod)
                         : null;
                 if (!appearsPaid && toggleDue) {

@@ -1,4 +1,6 @@
 import {
+    creditCardAssinaturaEffectiveInstallmentCount,
+    expenseCategoryIsAssinatura,
     getDueDatesForExpenseListPeriod,
     getLoanInstallmentDueDates,
     getParcelNumberInFullSchedule,
@@ -51,9 +53,16 @@ function isMultiInstallmentExpense(expense: Movement, account: Account | undefin
     if (expenseIsImportedBankMovement(expense)) return false;
     /** Série mensal: uma linha por mês civil — não é contrato com N mensalidades num lançamento. */
     if (expenseHasRecurrenceGroup(expense)) return false;
+    if (account && isCreditCardType(account.type) && expenseCategoryIsAssinatura(expense)) {
+        return false;
+    }
     const nParc = parseInt(String(expense.installmentCount ?? ''), 10);
+    const nEff =
+        account && isCreditCardType(account.type)
+            ? creditCardAssinaturaEffectiveInstallmentCount(expense, account)
+            : nParc;
     return (
-        (account && isCreditCardType(account.type) && Number.isFinite(nParc) && nParc >= 2) ||
+        (account && isCreditCardType(account.type) && Number.isFinite(nParc) && nParc >= 2 && nEff >= 2) ||
         (isLoanExpense(expense) &&
             (!account || !isCreditCardType(account.type)) &&
             Number.isFinite(nParc) &&
@@ -71,7 +80,14 @@ function buildInstallmentTableRows(
 ): ExpenseInstallmentTableRow[] {
     const nParc = parseInt(String(expense.installmentCount ?? ''), 10);
     const totalAmt = Number(expense.amount) || 0;
-    const nFullTotal = Math.max(1, Number.isFinite(nParc) ? nParc : 1);
+    const nFullTotal = Math.max(
+        1,
+        account && isCreditCardType(account.type)
+            ? creditCardAssinaturaEffectiveInstallmentCount(expense, account)
+            : Number.isFinite(nParc)
+              ? nParc
+              : 1
+    );
     const per = totalAmt / nFullTotal;
     const out: ExpenseInstallmentTableRow[] = [];
 

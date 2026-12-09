@@ -55,6 +55,7 @@ import {
     normalizePaidPeriodKeysToDues,
     parseCashOutConfirmedPeriods
 } from '@motor/dinheiro/cash-out-periods.js';
+import { expenseCategoryIsAssinatura } from '@motor/dinheiro/credit-installments.js';
 import {
     ExpenseInstallmentPreview,
     resolveInstallmentDueDates
@@ -109,14 +110,17 @@ function formatExpenseFormAmount(value: number): string {
 
 function expenseEditIsMonthlySeriesContractMigration(
     editing: Movement | null,
-    allExpenses: Movement[]
+    allExpenses: Movement[],
+    accounts: Account[]
 ): boolean {
     if (!editing) return false;
     if (expenseIsImportedBankMovement(editing)) return false;
+    const editAcc = accounts.find((a) => a.id === editing.accountId);
+    if (editAcc && isCreditCardType(editAcc.type)) return false;
     const rowInst = parseInt(String(editing.installmentCount ?? '1'), 10);
     if (Number.isFinite(rowInst) && rowInst >= 2) return false;
     const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
-    const seriesInst = inferInstallmentFieldCount(editing, allExpenses);
+    const seriesInst = inferInstallmentFieldCount(editing, allExpenses, accounts);
     return peers.length >= 2 && seriesInst >= 2;
 }
 
@@ -133,11 +137,22 @@ function mergedPaidPeriodKeysFromSeriesPeers(
     return [...keys].sort();
 }
 
-function inferInstallmentFieldCount(editing: Movement | null, allExpenses: Movement[]): number {
+function inferInstallmentFieldCount(
+    editing: Movement | null,
+    allExpenses: Movement[],
+    accounts: Account[] = []
+): number {
     if (!editing) return 1;
     if (expenseIsImportedBankMovement(editing)) return 1;
     if (editing.recurringMonthly === true) return 1;
+    const editAcc = accounts.find((a) => a.id === editing.accountId);
+    const onCredit = !!(editAcc && isCreditCardType(editAcc.type));
+    if (onCredit && expenseCategoryIsAssinatura(editing)) return 1;
     const n = parseInt(String(editing.installmentCount ?? '1'), 10);
+    if (onCredit && n < 2) {
+        const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
+        if (peers.length >= 2) return 1;
+    }
     if (Number.isFinite(n) && n >= 2) return n;
     const peers = expenseRecurrenceSeriesPeers(editing, allExpenses);
     if (peers.length >= 2) return peers.length;
@@ -299,7 +314,10 @@ export function ExpenseFormModal({
                 : Math.max(
                       1,
                       parseInt(
-                          String(editing.installmentCount ?? inferInstallmentFieldCount(editing, allExpenses)),
+                          String(
+                              editing.installmentCount ??
+                                  inferInstallmentFieldCount(editing, allExpenses, accounts)
+                          ),
                           10
                       ) || 1
                   );
@@ -321,7 +339,12 @@ export function ExpenseFormModal({
             setCategory(editing.category ?? '');
             setSubcategory(editing.subcategory ?? '');
             const formRowDate = movementFromFormDate(editing);
-            const migrateSeriesContract = expenseEditIsMonthlySeriesContractMigration(editing, allExpenses);
+            const migrateSeriesContract = expenseEditIsMonthlySeriesContractMigration(
+                editing,
+                allExpenses,
+                accounts
+            );
+            const cardAssinaturaEdit = editOnCredit && expenseCategoryIsAssinatura(editing);
             const firstChargeDate = migrateSeriesContract
                 ? inferSeriesStartFromPeers(editing, allExpenses, formRowDate)
                 : formRowDate;
@@ -330,12 +353,15 @@ export function ExpenseFormModal({
             const isRecurringRow = editing.recurringMonthly === true;
             setInstallments(
                 String(
-                    isRecurringRow ? 1 : inferInstallmentFieldCount(editing, allExpenses)
+                    isRecurringRow || cardAssinaturaEdit
+                        ? 1
+                        : inferInstallmentFieldCount(editing, allExpenses, accounts)
                 )
             );
             const editingInstOne = parseInt(String(editing.installmentCount ?? '1'), 10) < 2;
             setRecurringMonthly(
                 isRecurringRow ||
+                    cardAssinaturaEdit ||
                     (!migrateSeriesContract &&
                         formalRecurrenceSeries &&
                         !isRecurringRow &&
@@ -530,15 +556,18 @@ export function ExpenseFormModal({
             return;
         }
         const n = Math.min(99, Math.max(1, parseInt(installments, 10) || 1));
-        const useInstallments = seriesEditMigrateContract
-            ? n
-            : isSeriesCreate || isSeriesEdit
-              ? 1
-              : fromRateio && n >= 2
-                ? n
-                : showInstallmentsField
+        const cardAssinaturaSave = onCreditCard && expenseCategoryIsAssinatura({ category });
+        const useInstallments = cardAssinaturaSave
+            ? 1
+            : seriesEditMigrateContract
+              ? n
+              : isSeriesCreate || isSeriesEdit
+                ? 1
+                : fromRateio && n >= 2
                   ? n
-                  : 1;
+                  : showInstallmentsField
+                    ? n
+                    : 1;
         const contractFirstDate =
             seriesEditMigrateContract && editing
                 ? inferSeriesStartFromPeers(editing, allExpenses, date)
@@ -571,7 +600,10 @@ export function ExpenseFormModal({
             installmentCount: useInstallments,
             isFixed: onCreditCard ? false : isFixed,
             isCofrinho: cofrinhoFlag,
-            recurringMonthly: !fromRateio && recurringMonthly && n < 2 ? true : undefined,
+            recurringMonthly:
+                !fromRateio && (recurringMonthly || cardAssinaturaSave) && useInstallments < 2
+                    ? true
+                    : undefined,
             ...(editing && showRecurrenceEditScope && !seriesEditMigrateContract
                 ? { recurrenceEditScope: effectiveRecurrenceScope }
                 : {}),

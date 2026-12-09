@@ -3,7 +3,7 @@ import { isPayrollLoanEstornoGain } from '../../dinheiro/domain/gainEstorno';
 import { filterGainsAsIncome, gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { isCivilYearPeriod, monthIndexFromPeriod } from '../../../lib/period';
 import { buildYearMonthMap } from '@motor/dinheiro/cash-heatmap.js';
-import type { Account, ExpenseSplitRequest, Movement } from '../../../lib/types/finance';
+import type { Account, ExpenseSplitRequest, Movement, UserProfile } from '../../../lib/types/finance';
 import type { DayAgg, DayDetailItem } from '../types/cashHeatmap';
 
 const MONTH_NAMES_PT = [
@@ -61,6 +61,7 @@ export type BuildDayDetailOptions = {
     /** Saldo em conta: mesmas entradas do extrato no caixa, sem cofrinho viagem. */
     cashSaldo?: boolean;
     splitRequests?: ExpenseSplitRequest[] | null;
+    userProfile?: UserProfile | null;
 };
 
 export function buildDayDetailItemsTyped(
@@ -81,7 +82,10 @@ export function buildDayDetailItemsTyped(
     const useSplits = (extrato || cashSaldo) && options?.splitRequests?.length;
     return buildDayDetailItems(expenses, gainRows, accounts, year, monthIndex, day, {
         includeCofrinhoOutflows: extrato,
+        extrato,
+        cashSaldo,
         splitRequests: useSplits ? options?.splitRequests : undefined,
-        allExpenses: expenses
+        allExpenses: expenses,
+        userProfile: options?.userProfile ?? null
     });
 }

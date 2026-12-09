@@ -106,6 +106,8 @@ export function expenseListDisplayLabelDate(expense, account, periodStart, perio
             }
             return !Number.isNaN(purchase.getTime()) ? purchase : movementDateToJsDate(expense?.date);
         }
+        const due = expenseListDisplayDueDate(expense, account, periodStart, periodEnd);
+        if (due) return due;
         const purchase = movementCivilDate(expense?.date);
         if (!Number.isNaN(purchase.getTime())) return purchase;
         const raw = movementDateToJsDate(expense?.date);

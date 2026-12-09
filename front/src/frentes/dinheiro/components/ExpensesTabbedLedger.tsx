@@ -264,7 +264,8 @@ export function ExpensesTabbedLedger({
     const openInvoice = (m: Movement) => {
         let bundle = bundlesById.get(m.id);
         if (!bundle && m.accountId) {
-            bundle = bundlesById.get(expenseInvoiceRowId(String(m.accountId)));
+            const byAccount = expenseInvoiceRowId(String(m.accountId));
+            bundle = bundlesById.get(byAccount);
         }
         if (!bundle || bundle.lines.length === 0) return;
         setActiveBundle(bundle);

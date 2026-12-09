@@ -1,8 +1,6 @@
-import {
-    getCreditInstallmentState,
-    isInstallmentDuePaidForCashOut
-} from '@motor/dinheiro/credit-installments.js';
+import { isInstallmentDuePaidForCashOut } from '@motor/dinheiro/credit-installments.js';
 import { expenseIsFiniteFixedCommitment } from '@motor/dinheiro/expense-fixed-commitment.js';
+import { expenseListDisplayDueDate } from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { expenseListDisplayAmount } from '../../../lib/filterExpensesInPeriod';
 import { parseCashOutConfirmedPeriods } from '../../../lib/financePreferences';
@@ -152,12 +150,12 @@ export function expenseInvoiceLineAppearsPaid(
     const accountId = String(expense.accountId ?? m.accountId ?? '');
     const acc = accountId ? accountById.get(accountId) : undefined;
     if (acc && isCreditCardType(acc.type)) {
-        const st = getCreditInstallmentState(expense, acc, now, userProfile);
         const iso = displayDateIso(m);
         const due = iso && !Number.isNaN(new Date(iso).getTime()) ? new Date(iso) : null;
-        if (st.applies && st.dueDates?.length && due) {
+        if (due) {
             return !!isInstallmentDuePaidForCashOut(expense, acc, due, userProfile, now);
         }
+        return false;
     }
     return expense.isPaid !== false;
 }
@@ -205,13 +203,32 @@ export function expenseAfterMarkPaid(
     return next;
 }
 
+function invoiceLineDueForBundleDate(
+    m: Movement,
+    acc: Account | undefined,
+    periodStart?: Date,
+    periodEnd?: Date
+): Date | null {
+    const inst = m as ExpenseInstallmentTableRow;
+    if (inst.__instDueDate && !Number.isNaN(inst.__instDueDate.getTime())) {
+        const d = inst.__instDueDate;
+        if (periodStart && periodEnd && (d < periodStart || d > periodEnd)) return null;
+        return d;
+    }
+    if (!acc || !periodStart || !periodEnd) return null;
+    return expenseListDisplayDueDate(m, acc, periodStart, periodEnd);
+}
+
+/** Uma linha de fatura por cartão no período (competência do mês), como antes da divisão por vencimento. */
 export function buildExpenseInvoiceBundles(
     faturaLines: Movement[],
     accountById: Map<string, Account>,
     accountLabel: (id?: string) => string,
     displayDateIso: (m: Movement) => string,
     lineAmount: (m: Movement, account: Account | undefined) => number = (m, account) =>
-        expenseListDisplayAmount(m, account)
+        expenseListDisplayAmount(m, account),
+    periodStart?: Date,
+    periodEnd?: Date
 ): ExpenseInvoiceBundle[] {
     const groups = new Map<string, Movement[]>();
     for (const m of faturaLines) {
@@ -223,18 +240,22 @@ export function buildExpenseInvoiceBundles(
     }
 
     const bundles: ExpenseInvoiceBundle[] = [];
+    const now = new Date();
     for (const [accountId, lines] of groups) {
         let total = 0;
-        let latest = 0;
+        let latestDue = 0;
         let allPaid = true;
-        const now = new Date();
         for (const m of lines) {
             const acc = accountById.get(accountId);
             total += lineAmount(m, acc);
-            const iso = displayDateIso(m);
-            if (!iso) continue;
-            const ts = new Date(iso).getTime();
-            if (!Number.isNaN(ts) && ts > latest) latest = ts;
+            const due = invoiceLineDueForBundleDate(m, acc, periodStart, periodEnd);
+            const ts = due && !Number.isNaN(due.getTime()) ? due.getTime() : 0;
+            if (ts > latestDue) latestDue = ts;
+            if (ts === 0) {
+                const iso = displayDateIso(m);
+                const fallback = iso ? new Date(iso).getTime() : 0;
+                if (!Number.isNaN(fallback) && fallback > latestDue) latestDue = fallback;
+            }
             if (!expenseInvoiceLineAppearsPaid(m, accountById, displayDateIso, null, undefined, undefined, now)) {
                 allPaid = false;
             }
@@ -253,11 +274,15 @@ export function buildExpenseInvoiceBundles(
                 category: 'Cartão de crédito',
                 subcategory: `${lines.length} lançamento${lines.length === 1 ? '' : 's'}`,
                 isPaid: allPaid,
-                date: latest > 0 ? new Date(latest).toISOString() : undefined
+                date: latestDue > 0 ? new Date(latestDue).toISOString() : undefined
             }
         });
     }
 
-    bundles.sort((a, b) => (Number(b.summary.amount) || 0) - (Number(a.summary.amount) || 0));
+    bundles.sort(
+        (a, b) =>
+            new Date(b.summary.date ?? 0).getTime() - new Date(a.summary.date ?? 0).getTime() ||
+            (Number(b.summary.amount) || 0) - (Number(a.summary.amount) || 0)
+    );
     return bundles;
 }
