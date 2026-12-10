@@ -28,7 +28,9 @@ export function suggestedFunding(expense) {
 export function installmentShares(expense) {
     const total = expenseAmount(expense);
     const n = installmentCount(expense);
-    const per = n > 0 ? total / n : total;
+    const totalCents = Math.round(total * 100);
+    const baseCents = n > 0 ? Math.floor(totalCents / n) : totalCents;
+    const lastCents = n > 0 ? totalCents - baseCents * (n - 1) : totalCents;
     const start = String(expense?.spentOn ?? expense?.spent_on ?? '2026-01-01').slice(0, 10);
     const suggested = suggestedFunding(expense);
     const map = expense?.installmentFunding ?? {};
@@ -38,9 +40,10 @@ export function installmentShares(expense) {
         const mapped = map[dueKey];
         const source = sourceOf(mapped, suggested.fundingSource);
         const confirmed = mapped ? true : suggested.fundingConfirmed;
+        const shareCents = i === n - 1 ? lastCents : baseCents;
         shares.push({
             dueKey,
-            amount: Math.round(per * 100) / 100,
+            amount: shareCents / 100,
             source,
             confirmed
         });
