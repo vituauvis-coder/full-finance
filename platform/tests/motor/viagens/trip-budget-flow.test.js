@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     externalConfirmedAmount,
     installmentShares,
+    paidAmount,
     suggestedFunding
 } from '../../../../motor/viagens/trip-budget-flow.js';
 
@@ -57,4 +58,20 @@ test('parcelas somam o valor inteiro da despesa em centavos', () => {
         [33.33, 33.33, 33.34]
     );
     assert.equal(externalConfirmedAmount(expense), 100);
+});
+
+test('sem saída ligada o pago é zero', () => {
+    assert.equal(paidAmount({ amount: 100, spentOn: '2026-12-01' }, null), 0);
+});
+
+test('à vista entra inteiro só quando a saída está paga', () => {
+    const expense = { amount: 512, spentOn: '2026-12-01', installments: 1 };
+    assert.equal(paidAmount(expense, { isPaid: false }), 0);
+    assert.equal(paidAmount(expense, { isPaid: true }), 512);
+});
+
+test('parcelado soma só a parcela quitada e não o valor integral de novo', () => {
+    const expense = { amount: 900, installments: 3, spentOn: '2026-12-07' };
+    const finance = { isPaid: false, cashOutConfirmedPeriods: ['2026-12-07'] };
+    assert.equal(paidAmount(expense, finance), 300);
 });

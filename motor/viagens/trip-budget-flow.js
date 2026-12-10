@@ -1,3 +1,7 @@
+import {
+    isPeriodConfirmedForDebit,
+    parseCashOutConfirmedPeriods
+} from '../dinheiro/cash-out-periods.js';
 import { installmentCount, expenseAmount, paidFromCofrinho } from './trip-expense-payment.js';
 
 const SOURCES = new Set(['cofrinho', 'renda_mensal', 'outra']);
@@ -55,4 +59,19 @@ export function externalConfirmedAmount(expense) {
     return installmentShares(expense)
         .filter((share) => share.confirmed && share.source !== 'cofrinho')
         .reduce((sum, share) => sum + share.amount, 0);
+}
+
+export function paidAmount(expense, financeLine) {
+    if (!financeLine) return 0;
+    const shares = installmentShares(expense);
+    if (shares.length < 2) {
+        return financeLine.isPaid === true ? expenseAmount(expense) : 0;
+    }
+    const confirmed = parseCashOutConfirmedPeriods(financeLine);
+    let paid = 0;
+    for (const share of shares) {
+        const due = new Date(`${share.dueKey}T12:00:00`);
+        if (isPeriodConfirmedForDebit(confirmed, due)) paid += share.amount;
+    }
+    return Math.round(paid * 100) / 100;
 }

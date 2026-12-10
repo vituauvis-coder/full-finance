@@ -68,7 +68,10 @@ export function mergeTripFinanceView({ payloadExpenses = [], householdExpenses =
             ledgerKind,
             category: ex.category ?? null,
             date: financeLineDateIso(ex.date),
-            author: { id: ex.userId, name: ex.authorName || 'Membro' }
+            author: { id: ex.userId, name: ex.authorName || 'Membro' },
+            isPaid: ex.isPaid === true,
+            installmentCount: Number(ex.installmentCount ?? ex.installment_count ?? 1) || 1,
+            cashOutConfirmedPeriods: ex.cashOutConfirmedPeriods ?? ex.cash_out_confirmed_periods ?? []
         });
     }
 

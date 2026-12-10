@@ -2,6 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeTripFinanceView } from '../../../../motor/viagens/trip-finance-household.js';
 
+test('a linha de finanças leva pago e períodos confirmados', () => {
+    const view = mergeTripFinanceView({
+        payloadExpenses: [],
+        householdExpenses: [
+            {
+                id: 'e1',
+                tripExpenseId: 'te1',
+                amount: 900,
+                description: 'Voos',
+                userId: 'u1',
+                authorName: 'Millena',
+                isPaid: false,
+                installmentCount: 3,
+                cashOutConfirmedPeriods: ['2026-12-07']
+            }
+        ]
+    });
+    assert.equal(view.lines[0].isPaid, false);
+    assert.equal(view.lines[0].installmentCount, 3);
+    assert.deepEqual(view.lines[0].cashOutConfirmedPeriods, ['2026-12-07']);
+});
+
 test('deduplica tripExpenseId sem financeExpenseId no payload (mantém o espelho mais antigo)', () => {
     const view = mergeTripFinanceView({
         payloadExpenses: [{ id: 'te1', amount: 100, description: 'Taxa' }],
