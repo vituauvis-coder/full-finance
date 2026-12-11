@@ -77,7 +77,6 @@ export function TripOrcamentoPanel({
     const [expPage, setExpPage] = useState(1);
     const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
     const expenseOrderFrozen = useRef<string[] | null>(null);
-    const [metaEdit, setMetaEdit] = useState(false);
     const destinations = draft.payload.destinations ?? [];
     const [creditAccounts, setCreditAccounts] = useState<{ id: string; name: string }[]>([]);
     const [bankAccounts, setBankAccounts] = useState<{ id: string; name: string }[]>([]);
@@ -129,13 +128,6 @@ export function TripOrcamentoPanel({
         setEditingExpenseId(null);
         expenseOrderFrozen.current = null;
         window.setTimeout(() => void onFlushSave?.(), 80);
-    }
-
-    function setGoal(value: number) {
-        onPatch((d) => ({
-            ...d,
-            payload: { ...d.payload, tripGoal: value, trip_goal: value }
-        }));
     }
 
     function setCap(cat: string, value: number) {
@@ -429,16 +421,6 @@ export function TripOrcamentoPanel({
         <section className="orc-workspace" aria-label="Orçamento da viagem">
             <OrcamentoOverview
                 snap={snap}
-                metaEdit={metaEdit}
-                displayGoal={snap.goal > 0 ? snap.goal : snap.totalCaps}
-                goalFromCaps={snap.goalFromCaps}
-                manualGoal={snap.goal}
-                onStartMetaEdit={() => setMetaEdit(true)}
-                onGoalInput={(value) => {
-                    setGoal(value);
-                    setMetaEdit(false);
-                }}
-                onCancelMetaEdit={() => setMetaEdit(false)}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onOpenAporte={() => setAporteOpen(true)}
             />

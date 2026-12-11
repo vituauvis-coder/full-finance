@@ -241,7 +241,6 @@ export function ViagemFicha({
         </div>
     );
 
-    const goal = Number(draft.payload.tripGoal ?? draft.payload.trip_goal ?? 0) || 0;
     const piggy = Number(draft.payload.piggyBank ?? draft.payload.piggy_bank ?? 0) || 0;
     const budgetRows = useMemo(
         () => budgets({ payload: draft.payload, budgetCaps: draft.budgetCaps }),
@@ -251,23 +250,6 @@ export function ViagemFicha({
     const orcamentoCore = (
         <>
             <div className="viagens-form-grid viagens-form-grid--2">
-                <div className="viagens-form-field">
-                    <label htmlFor="trip-goal">Meta (R$)</label>
-                    <input
-                        id="trip-goal"
-                        type="number"
-                        className="viagens-field"
-                        min={0}
-                        value={goal || ''}
-                        onChange={(e) => {
-                            const v = Number(e.target.value) || 0;
-                            patch((d) => ({
-                                ...d,
-                                payload: { ...d.payload, tripGoal: v, trip_goal: v }
-                            }));
-                        }}
-                    />
-                </div>
                 <div className="viagens-form-field">
                     <span className="viagens-form-field__label">Cofrinho</span>
                     <p className="viagens-muted" style={{ margin: 0, fontSize: '0.9rem' }}>

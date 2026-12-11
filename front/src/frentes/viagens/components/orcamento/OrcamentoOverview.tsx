@@ -1,4 +1,3 @@
-import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { formatBRL } from '../../utils/map-utils';
 import type { buildOrcamentoSnapshot } from './orcamento-model';
 import { depositsByMonthKey, monthShortPt } from './orcamento-model';
@@ -9,58 +8,16 @@ type Snap = ReturnType<typeof buildOrcamentoSnapshot>;
 
 type Props = {
     snap: Snap;
-    metaEdit: boolean;
-    displayGoal: number;
-    goalFromCaps: boolean;
-    manualGoal: number;
-    onStartMetaEdit: () => void;
-    onGoalInput: (value: number) => void;
-    onCancelMetaEdit: () => void;
     onOpenHistory: () => void;
     onOpenAporte: () => void;
 };
 
-export function OrcamentoOverview({
-    snap,
-    metaEdit,
-    displayGoal: _displayGoal,
-    goalFromCaps,
-    manualGoal,
-    onStartMetaEdit,
-    onGoalInput,
-    onCancelMetaEdit,
-    onOpenHistory,
-    onOpenAporte
-}: Props) {
+export function OrcamentoOverview({ snap, onOpenHistory, onOpenAporte }: Props) {
     const depositsByMonth = depositsByMonthKey(snap.deposits);
 
     return (
         <section className="orc-overview" aria-label="Panorama da meta">
             <article className="orc-overview__block orc-overview__block--chart" aria-label="Gráfico da meta">
-                <div className="orc-chart-toolbar">
-                    {metaEdit ? (
-                        <input
-                            type="number"
-                            className="orc-chart-toolbar__input"
-                            min={0}
-                            autoFocus
-                            defaultValue={manualGoal || ''}
-                            onBlur={(e) => onGoalInput(Number(e.target.value) || 0)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                                if (e.key === 'Escape') onCancelMetaEdit();
-                            }}
-                        />
-                    ) : null}
-                    {goalFromCaps ? (
-                        <span className="orc-chart-toolbar__hint" title="Soma dos tetos">
-                            <MaterialIcon name="layers" variant="app" opticalSize={14} aria-hidden />
-                        </span>
-                    ) : null}
-                    <button type="button" className="orc-chart-toolbar__edit" aria-label="Editar meta" onClick={onStartMetaEdit}>
-                        <MaterialIcon name="edit" variant="app" opticalSize={15} />
-                    </button>
-                </div>
                 <OrcamentoGoalDonut
                     effectiveGoal={snap.accumulation.meta}
                     saldoDisponivel={snap.accumulation.saldoDisponivel}
