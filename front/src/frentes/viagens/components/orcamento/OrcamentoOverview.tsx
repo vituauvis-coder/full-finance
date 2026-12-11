@@ -1,3 +1,4 @@
+import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { formatBRL } from '../../utils/map-utils';
 import type { buildOrcamentoSnapshot } from './orcamento-model';
 import { depositsByMonthKey, monthShortPt } from './orcamento-model';
