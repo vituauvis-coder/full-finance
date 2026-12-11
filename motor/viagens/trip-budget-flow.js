@@ -61,6 +61,25 @@ export function externalConfirmedAmount(expense) {
         .reduce((sum, share) => sum + share.amount, 0);
 }
 
+function roundMoney(value) {
+    return Math.round(value * 100) / 100;
+}
+
+export function accumulationFigures({ totalCaps, expenses, saldoDisponivel, usadoViagem }) {
+    const external = (expenses ?? []).reduce((sum, expense) => sum + externalConfirmedAmount(expense), 0);
+    const meta = roundMoney(Math.max(0, Number(totalCaps) - external));
+    const saldo = roundMoney(Number(saldoDisponivel) || 0);
+    const usado = roundMoney(Math.max(0, Number(usadoViagem) || 0));
+    const acumulado = roundMoney(saldo + usado);
+    return {
+        meta,
+        saldoDisponivel: saldo,
+        usadoViagem: usado,
+        acumulado,
+        faltaJuntar: roundMoney(Math.max(0, meta - acumulado))
+    };
+}
+
 export function paidAmount(expense, financeLine) {
     if (!financeLine) return 0;
     const shares = installmentShares(expense);

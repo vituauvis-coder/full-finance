@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    accumulationFigures,
     externalConfirmedAmount,
     installmentShares,
     paidAmount,
@@ -74,4 +75,31 @@ test('parcelado soma só a parcela quitada e não o valor integral de novo', () 
     const expense = { amount: 900, installments: 3, spentOn: '2026-12-07' };
     const finance = { isPaid: false, cashOutConfirmedPeriods: ['2026-12-07'] };
     assert.equal(paidAmount(expense, finance), 300);
+});
+
+test('falta juntar devolve o que já saiu do cofrinho para a viagem', () => {
+    const figures = accumulationFigures({
+        totalCaps: 31600,
+        expenses: [
+            { amount: 1988.88, paidFromCofrinho: true },
+            { amount: 4404, fundingSource: 'renda_mensal', fundingConfirmed: true },
+            { amount: 512, fundingSource: 'renda_mensal' }
+        ],
+        saldoDisponivel: 9282,
+        usadoViagem: 1988.88
+    });
+    assert.equal(figures.meta, 27196);
+    assert.equal(figures.acumulado, 11270.88);
+    assert.equal(figures.faltaJuntar, 15925.12);
+});
+
+test('retirada que não é da viagem não entra no progresso', () => {
+    const figures = accumulationFigures({
+        totalCaps: 1000,
+        expenses: [],
+        saldoDisponivel: 400,
+        usadoViagem: 0
+    });
+    assert.equal(figures.acumulado, 400);
+    assert.equal(figures.faltaJuntar, 600);
 });
