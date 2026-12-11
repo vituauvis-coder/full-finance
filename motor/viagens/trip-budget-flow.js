@@ -2,6 +2,7 @@ import {
     isPeriodConfirmedForDebit,
     parseCashOutConfirmedPeriods
 } from '../dinheiro/cash-out-periods.js';
+import { monthKeyFromDate, monthKeyFromDayKey, monthKeysInclusive } from './trip-reserve-pace-engine.js';
 import { installmentCount, expenseAmount, paidFromCofrinho } from './trip-expense-payment.js';
 
 const SOURCES = new Set(['cofrinho', 'renda_mensal', 'outra']);
@@ -77,6 +78,64 @@ export function accumulationFigures({ totalCaps, expenses, saldoDisponivel, usad
         usadoViagem: usado,
         acumulado,
         faltaJuntar: roundMoney(Math.max(0, meta - acumulado))
+    };
+}
+
+export function availabilityDay(deposits) {
+    const counts = new Map();
+    let latestKey = '';
+    let latestDay = 1;
+    for (const deposit of deposits ?? []) {
+        const key = String(deposit.recordedOn ?? deposit.recorded_on ?? '');
+        const day = Number(key.slice(8, 10));
+        if (day < 1 || day > 31) continue;
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+        if (key >= latestKey) {
+            latestKey = key;
+            latestDay = day;
+        }
+    }
+    if (!counts.size) return 1;
+    let bestDay = latestDay;
+    let bestCount = -1;
+    for (const [day, count] of counts) {
+        if (count > bestCount) {
+            bestDay = day;
+            bestCount = count;
+        }
+    }
+    const tied = [...counts.entries()].filter(([, count]) => count === bestCount);
+    if (tied.length > 1) return latestDay;
+    return bestDay;
+}
+
+export function contributionMonthKeys({ now, startsOn, deposits }) {
+    const from = monthKeyFromDate(now);
+    const tripMonth = monthKeyFromDayKey(startsOn);
+    if (!tripMonth) return [];
+    const day = availabilityDay(deposits);
+    const embarkDay = Number(String(startsOn).slice(8, 10));
+    const lastMonth = embarkDay >= day ? tripMonth : previousMonthKey(tripMonth);
+    if (!lastMonth || lastMonth < from) return [];
+    return monthKeysInclusive(from, lastMonth);
+}
+
+function previousMonthKey(monthKey) {
+    const [year, month] = monthKey.split('-').map(Number);
+    if (month === 1) return `${year - 1}-12`;
+    return `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
+export function monthEffort({ aporteRealizado, aportePrevisto, externalDue, cofrinhoDue }) {
+    const realizado = Math.max(0, Number(aporteRealizado) || 0);
+    const previsto = Math.max(0, Number(aportePrevisto) || 0);
+    const aporte = realizado > 0 ? realizado : previsto;
+    const external = Math.max(0, Number(externalDue) || 0);
+    return {
+        aporte,
+        externalDue: external,
+        cofrinhoDue: Math.max(0, Number(cofrinhoDue) || 0),
+        effort: Math.round((aporte + external) * 100) / 100
     };
 }
 

@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     accumulationFigures,
+    availabilityDay,
+    contributionMonthKeys,
     externalConfirmedAmount,
     installmentShares,
+    monthEffort,
     paidAmount,
     suggestedFunding
 } from '../../../../motor/viagens/trip-budget-flow.js';
@@ -91,6 +94,26 @@ test('falta juntar devolve o que já saiu do cofrinho para a viagem', () => {
     assert.equal(figures.meta, 27196);
     assert.equal(figures.acumulado, 11270.88);
     assert.equal(figures.faltaJuntar, 15925.12);
+});
+
+test('embarque antes do dia do aporte tira esse mês da divisão', () => {
+    const deposits = [{ recordedOn: '2026-01-15' }, { recordedOn: '2026-02-15' }];
+    assert.equal(availabilityDay(deposits), 15);
+    const keys = contributionMonthKeys({
+        now: new Date(2026, 2, 1),
+        startsOn: '2026-04-10',
+        deposits
+    });
+    assert.deepEqual(keys, ['2026-03']);
+});
+
+test('esforço soma aporte e renda e deixa o cofrinho de fora', () => {
+    const open = monthEffort({ aporteRealizado: 0, aportePrevisto: 3082.62, externalDue: 799, cofrinhoDue: 500 });
+    assert.equal(open.aporte, 3082.62);
+    assert.equal(open.effort, 3881.62);
+    const deposited = monthEffort({ aporteRealizado: 2000, aportePrevisto: 3082.62, externalDue: 0, cofrinhoDue: 500 });
+    assert.equal(deposited.aporte, 2000);
+    assert.equal(deposited.effort, 2000);
 });
 
 test('retirada que não é da viagem não entra no progresso', () => {
