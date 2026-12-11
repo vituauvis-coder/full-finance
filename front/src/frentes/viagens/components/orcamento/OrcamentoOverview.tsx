@@ -62,10 +62,10 @@ export function OrcamentoOverview({
                     </button>
                 </div>
                 <OrcamentoGoalDonut
-                    effectiveGoal={snap.effectiveGoal}
-                    cofrinhoRemaining={snap.cofrinhoRemaining}
-                    cofrinhoUsed={snap.cofrinhoUsed}
-                    stillToSave={snap.stillToSave}
+                    effectiveGoal={snap.accumulation.meta}
+                    saldoDisponivel={snap.accumulation.saldoDisponivel}
+                    usadoViagem={snap.accumulation.usadoViagem}
+                    faltaJuntar={snap.accumulation.faltaJuntar}
                 />
             </article>
 
@@ -106,7 +106,9 @@ export function OrcamentoOverview({
                     </li>
                     <li>
                         <em>Meses</em>
-                        <strong>{snap.pace.monthsLeft > 0 ? snap.pace.monthsLeft : '—'}</strong>
+                        <strong>
+                            {snap.contributionMonthKeys.length > 0 ? snap.contributionMonthKeys.length : '—'}
+                        </strong>
                     </li>
                     <li>
                         <em>Este mês</em>
@@ -138,9 +140,9 @@ function PaceMonthCalendar({
     snap: Snap;
     depositsByMonth: Record<string, number>;
 }) {
-    if (snap.pace.remainingMonthKeys.length === 0) return null;
+    if (snap.contributionMonthKeys.length === 0) return null;
 
-    const keys = snap.pace.remainingMonthKeys;
+    const keys = snap.contributionMonthKeys;
     return (
         <div className="orc-month-cal orc-month-cal--aportes" aria-label="Meses até a viagem">
             {keys.map((key) => {

@@ -3,9 +3,9 @@ import { formatBRL } from '../../utils/map-utils';
 
 type Props = {
     effectiveGoal: number;
-    cofrinhoRemaining: number;
-    cofrinhoUsed: number;
-    stillToSave: number;
+    saldoDisponivel: number;
+    usadoViagem: number;
+    faltaJuntar: number;
 };
 
 type SliceKey = 'saved' | 'used' | 'still';
@@ -27,9 +27,9 @@ const LABELS: Record<SliceKey, string> = {
 /** Meta: saldo no cofrinho, o que já saiu de lá e o que falta juntar. */
 export function OrcamentoGoalDonut({
     effectiveGoal,
-    cofrinhoRemaining,
-    cofrinhoUsed,
-    stillToSave
+    saldoDisponivel,
+    usadoViagem,
+    faltaJuntar
 }: Props) {
     const listId = useId();
     const [active, setActive] = useState<SliceKey | null>(null);
@@ -42,9 +42,9 @@ export function OrcamentoGoalDonut({
     const vb = 160;
 
     const slices: { key: SliceKey; value: number }[] = [
-        { key: 'saved', value: Math.max(0, cofrinhoRemaining) },
-        { key: 'used', value: Math.max(0, cofrinhoUsed) },
-        { key: 'still', value: Math.max(0, stillToSave) }
+        { key: 'saved', value: Math.max(0, saldoDisponivel) },
+        { key: 'used', value: Math.max(0, usadoViagem) },
+        { key: 'still', value: Math.max(0, faltaJuntar) }
     ];
 
     const sum = slices.reduce((p, s) => p + s.value, 0);
@@ -66,7 +66,7 @@ export function OrcamentoGoalDonut({
     });
 
     const focus = active ? arcs.find((a) => a.key === active) : null;
-    const savedTotal = cofrinhoRemaining + cofrinhoUsed;
+    const accumulatedTotal = saldoDisponivel + usadoViagem;
 
     return (
         <div className="orc-donut orc-donut--goal" aria-label="Progresso do cofrinho em direção à meta">
@@ -121,9 +121,9 @@ export function OrcamentoGoalDonut({
                             <>
                                 <span className="orc-donut__center-label">{hasGoal ? 'Meta' : 'Sem meta'}</span>
                                 <strong className="orc-donut__center-val">{hasGoal ? formatBRL(effectiveGoal) : '—'}</strong>
-                                {hasGoal && savedTotal > 0 ? (
+                                {hasGoal && accumulatedTotal > 0 ? (
                                     <span className="orc-donut__center-pct">
-                                        {Math.round((savedTotal / effectiveGoal) * 100)}% já no cofrinho
+                                        {Math.round((accumulatedTotal / effectiveGoal) * 100)}% acumulado
                                     </span>
                                 ) : null}
                             </>

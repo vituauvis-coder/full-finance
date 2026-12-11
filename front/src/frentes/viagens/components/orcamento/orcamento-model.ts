@@ -394,7 +394,7 @@ export function buildOrcamentoSnapshot(
     const effectiveGoal = accumulation.meta;
     const stillToSave = accumulation.faltaJuntar;
     const spentVsGoalPct =
-        effectiveGoal > 0 ? Math.min(100, Math.round((spentTotal / effectiveGoal) * 100)) : 0;
+        totalCaps > 0 ? Math.min(100, Math.round((spentTotal / totalCaps) * 100)) : 0;
     const savedPct =
         effectiveGoal > 0 ? Math.min(100, Math.round((cofrinhoTowardGoal / effectiveGoal) * 100)) : 0;
 
@@ -475,6 +475,7 @@ export function buildOrcamentoSnapshot(
                   : '—',
         tripMonthLabel: pace.tripMonthKey ? monthAndYear(pace.tripMonthKey) : '',
         monthlyNeed,
+        contributionMonthKeys: contributionKeys,
         currentMonthTotal: currentMonthDepositTotal(deposits, pace.currentMonthKey),
         cofrinhoRendimento,
         cofrinhoAportesTotal
