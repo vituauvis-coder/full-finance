@@ -100,7 +100,7 @@ test('embarque antes do dia do aporte tira esse mês da divisão', () => {
     const deposits = [{ recordedOn: '2026-01-15' }, { recordedOn: '2026-02-15' }];
     assert.equal(availabilityDay(deposits), 15);
     const keys = contributionMonthKeys({
-        now: new Date(2026, 2, 1),
+        now: new Date('2026-03-01T12:00:00-03:00'),
         startsOn: '2026-04-10',
         deposits
     });
