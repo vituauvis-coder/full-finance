@@ -419,6 +419,9 @@ export interface TripFinanceMovementLine {
     category?: string | null;
     date?: string | null;
     author: { id: string; name: string } | null;
+    isPaid?: boolean;
+    installmentCount?: number;
+    cashOutConfirmedPeriods?: string[];
 }
 
 export type TripCofrinhoMeta = {
