@@ -28,6 +28,7 @@ function moneyCompact(value: number): string {
 
 export function TripResumoOrcamentoViz({ snap }: Props) {
     const spendingCap = snap.totalCaps;
+    const accumulationGoal = snap.effectiveGoal;
     const cofrinho = snap.cofrinhoRemaining;
     const falta = snap.stillToSave;
     const gastos = snap.spentTotal;
@@ -35,29 +36,39 @@ export function TripResumoOrcamentoViz({ snap }: Props) {
 
     const cells: OrcCell[] = useMemo(
         () => [
-            { key: 'meta', label: 'Meta', icon: 'flag', value: spendingCap, tone: 'ouro' },
+            { key: 'meta', label: 'Meta', icon: 'flag', value: accumulationGoal, tone: 'ouro' },
             { key: 'cofrinho', label: 'No cofrinho', icon: 'savings', value: cofrinho, tone: 'turquesa' },
             { key: 'falta', label: 'Falta', icon: 'hourglass_top', value: falta, tone: 'oceano' },
             { key: 'gastos', label: 'Gastos', icon: 'shopping_bag', value: gastos, tone: overBudget ? 'coral' : 'oceano' }
         ],
-        [spendingCap, cofrinho, falta, gastos, overBudget]
+        [accumulationGoal, cofrinho, falta, gastos, overBudget]
     );
 
     return (
         <section
             className="viagens-resumo-orc"
             aria-label={
-                spendingCap > 0
-                    ? `Orçamento: meta ${formatBRL(spendingCap)}, cofrinho ${formatBRL(cofrinho)}, falta ${formatBRL(falta)}, gastos ${formatBRL(gastos)}`
+                accumulationGoal > 0
+                    ? `Orçamento: meta ${formatBRL(accumulationGoal)}, cofrinho ${formatBRL(cofrinho)}, falta ${formatBRL(falta)}, gastos ${formatBRL(gastos)}`
                     : 'Orçamento da viagem'
             }
         >
             <div className="viagens-resumo-orc__grid" role="list">
                 {cells.map((cell) => {
+                    const goalForBars =
+                        cell.key === 'gastos' ? spendingCap : accumulationGoal;
                     const barPct =
-                        cell.key === 'meta' ? (spendingCap > 0 ? 100 : 0) : pctOf(spendingCap, cell.value);
+                        cell.key === 'meta'
+                            ? accumulationGoal > 0
+                                ? 100
+                                : 0
+                            : pctOf(goalForBars, cell.value);
                     const pct =
-                        cell.key === 'meta' ? null : spendingCap > 0 ? pctOf(spendingCap, cell.value) : null;
+                        cell.key === 'meta'
+                            ? null
+                            : goalForBars > 0
+                              ? pctOf(goalForBars, cell.value)
+                              : null;
                     return (
                         <article
                             key={cell.key}
