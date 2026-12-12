@@ -197,11 +197,28 @@ export function ExpenseRow({
             payment_method: method,
             installments: method === 'credit_card' ? Math.max(1, installments) : 1,
             accountId: null,
-            account_id: null,
-            ...(method === 'credit_card'
-                ? { paidFromCofrinho: false, paid_from_cofrinho: false }
-                : {})
+            account_id: null
         });
+    }
+
+    function pruneInstallmentFundingForCount(n: number): TripExpense {
+        if (n <= 1) {
+            const { installmentFunding: _drop, ...rest } = ex;
+            return { ...rest, installments: n };
+        }
+        const draft = { ...ex, installments: n };
+        const dueKeys = new Set(installmentShares(draft).map((share) => share.dueKey));
+        const map = ex.installmentFunding ?? {};
+        const installmentFunding: Record<string, TripExpenseFundingSource> = {};
+        for (const [key, source] of Object.entries(map)) {
+            if (dueKeys.has(key)) installmentFunding[key] = source;
+        }
+        return { ...ex, installments: n, installmentFunding };
+    }
+
+    function paidFromCofrinhoFromShares(expense: TripExpense): boolean {
+        const shares = installmentShares(expense);
+        return shares.length > 0 && shares.every((share) => share.source === 'cofrinho');
     }
 
     const fromCofrinho = expensePaidFromCofrinho(ex);
@@ -258,12 +275,18 @@ export function ExpenseRow({
     }
 
     function setInstallmentFundingSource(dueKey: string, source: TripExpenseFundingSource) {
-        onChange({
+        const next: TripExpense = {
             ...ex,
             installmentFunding: {
                 ...(ex.installmentFunding ?? {}),
                 [dueKey]: source
             }
+        };
+        const allCofrinho = paidFromCofrinhoFromShares(next);
+        onChange({
+            ...next,
+            paidFromCofrinho: allCofrinho,
+            paid_from_cofrinho: allCofrinho
         });
     }
 
@@ -631,11 +654,11 @@ export function ExpenseRow({
                                             onChange={(e) => {
                                                 const raw = e.target.value.replace(/\D/g, '');
                                                 if (!raw) {
-                                                    onChange({ ...ex, installments: 1 });
+                                                    onChange(pruneInstallmentFundingForCount(1));
                                                     return;
                                                 }
                                                 const n = Math.min(48, Math.max(1, Number(raw) || 1));
-                                                onChange({ ...ex, installments: n });
+                                                onChange(pruneInstallmentFundingForCount(n));
                                             }}
                                             aria-label="Número de parcelas"
                                         />
