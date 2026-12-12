@@ -191,20 +191,74 @@ export function ExpenseRow({
     const catLabel = expenseCategoryLabel(ex, tripPayload);
 
     function setPaymentMethod(method: TripExpensePaymentMethod) {
+        if (method === 'credit_card') {
+            onChange({
+                ...ex,
+                paymentMethod: method,
+                payment_method: method,
+                installments: Math.max(1, installments),
+                accountId: null,
+                account_id: null
+            });
+            return;
+        }
         onChange({
-            ...ex,
+            ...pruneInstallmentFundingForCount(1),
             paymentMethod: method,
             payment_method: method,
-            installments: method === 'credit_card' ? Math.max(1, installments) : 1,
             accountId: null,
             account_id: null
         });
     }
 
+    function avistaFundingFromInstallmentMap(expense: TripExpense): Partial<TripExpense> {
+        const map = expense.installmentFunding ?? {};
+        const shares = installmentShares(expense);
+        if (shares.length === 0) {
+            return {
+                fundingConfirmed: false,
+                paidFromCofrinho: false,
+                paid_from_cofrinho: false
+            };
+        }
+        const explicit = shares.map((share) => map[share.dueKey]);
+        const allExplicit = explicit.every((source) => source != null);
+        if (!allExplicit) {
+            return {
+                fundingConfirmed: false,
+                paidFromCofrinho: false,
+                paid_from_cofrinho: false
+            };
+        }
+        if (explicit.every((source) => source === 'cofrinho')) {
+            return {
+                fundingSource: 'cofrinho',
+                fundingConfirmed: true,
+                paidFromCofrinho: true,
+                paid_from_cofrinho: true
+            };
+        }
+        const single = explicit[0];
+        if (explicit.every((source) => source === single)) {
+            return {
+                fundingSource: single,
+                fundingConfirmed: true,
+                paidFromCofrinho: false,
+                paid_from_cofrinho: false
+            };
+        }
+        return {
+            fundingConfirmed: false,
+            paidFromCofrinho: false,
+            paid_from_cofrinho: false
+        };
+    }
+
     function pruneInstallmentFundingForCount(n: number): TripExpense {
         if (n <= 1) {
+            const avista = avistaFundingFromInstallmentMap(ex);
             const { installmentFunding: _drop, ...rest } = ex;
-            return { ...rest, installments: n };
+            return { ...rest, installments: n, ...avista };
         }
         const draft = { ...ex, installments: n };
         const dueKeys = new Set(installmentShares(draft).map((share) => share.dueKey));
@@ -216,9 +270,12 @@ export function ExpenseRow({
         return { ...ex, installments: n, installmentFunding };
     }
 
-    function paidFromCofrinhoFromShares(expense: TripExpense): boolean {
+    function paidFromCofrinhoFromExplicitMap(expense: TripExpense): boolean {
+        const map = expense.installmentFunding ?? {};
         const shares = installmentShares(expense);
-        return shares.length > 0 && shares.every((share) => share.source === 'cofrinho');
+        return (
+            shares.length > 0 && shares.every((share) => map[share.dueKey] === 'cofrinho')
+        );
     }
 
     const fromCofrinho = expensePaidFromCofrinho(ex);
@@ -282,7 +339,7 @@ export function ExpenseRow({
                 [dueKey]: source
             }
         };
-        const allCofrinho = paidFromCofrinhoFromShares(next);
+        const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
         onChange({
             ...next,
             paidFromCofrinho: allCofrinho,
