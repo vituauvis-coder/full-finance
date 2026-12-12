@@ -148,6 +148,69 @@ function ExpenseAmountField({
     );
 }
 
+function ExpenseInstallmentsField({
+    installments,
+    onCommit
+}: {
+    installments: number;
+    onCommit: (n: number) => void;
+}) {
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState('');
+    const cancelRef = useRef(false);
+
+    function beginEdit() {
+        setEditing(true);
+        setDraft(String(installments));
+    }
+
+    function commit() {
+        setEditing(false);
+        const raw = draft.replace(/\D/g, '');
+        if (!raw || Number(raw) === 0) {
+            setDraft(String(installments));
+            return;
+        }
+        const n = Math.min(48, Math.max(1, Number(raw)));
+        onCommit(n);
+    }
+
+    function handleBlur() {
+        if (cancelRef.current) {
+            cancelRef.current = false;
+            setEditing(false);
+            setDraft(String(installments));
+            return;
+        }
+        if (!editing) return;
+        commit();
+    }
+
+    const shown = editing ? draft : String(installments);
+
+    return (
+        <input
+            type="text"
+            inputMode="numeric"
+            className="orc-exp-edit__input orc-exp-edit__input--inst"
+            value={shown}
+            aria-label="Número de parcelas"
+            onFocus={beginEdit}
+            onBlur={handleBlur}
+            onChange={(e) => {
+                if (editing) setDraft(e.target.value.replace(/\D/g, ''));
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') {
+                    cancelRef.current = true;
+                    e.currentTarget.blur();
+                }
+            }}
+        />
+    );
+}
+
 export type TripCreditAccountOption = { id: string; name: string };
 export type TripBankAccountOption = { id: string; name: string };
 
@@ -754,21 +817,13 @@ export function ExpenseRow({
                                     ) : null}
                                     <label className="orc-exp-edit__inst-label">
                                         <span>Parcelas</span>
-                                        <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            className="orc-exp-edit__input orc-exp-edit__input--inst"
-                                            value={String(installments)}
-                                            onChange={(e) => {
-                                                const raw = e.target.value.replace(/\D/g, '');
-                                                if (!raw) {
-                                                    onChange(pruneInstallmentFundingForCount(1));
-                                                    return;
+                                        <ExpenseInstallmentsField
+                                            installments={installments}
+                                            onCommit={(n) => {
+                                                if (n !== installments) {
+                                                    onChange(pruneInstallmentFundingForCount(n));
                                                 }
-                                                const n = Math.min(48, Math.max(1, Number(raw) || 1));
-                                                onChange(pruneInstallmentFundingForCount(n));
                                             }}
-                                            aria-label="Número de parcelas"
                                         />
                                     </label>
                                     {parcelHint ? <span className="orc-exp-edit__pay-hint">{parcelHint}</span> : null}
