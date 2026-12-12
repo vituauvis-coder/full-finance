@@ -266,6 +266,7 @@ export function ExpenseRow({
         const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
         return {
             ...next,
+            ...unanimousFundingSourceFromMap(next),
             paidFromCofrinho: allCofrinho,
             paid_from_cofrinho: allCofrinho
         };
@@ -295,6 +296,7 @@ export function ExpenseRow({
         const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
         return {
             ...next,
+            ...unanimousFundingSourceFromMap(next),
             paidFromCofrinho: allCofrinho,
             paid_from_cofrinho: allCofrinho
         };
@@ -306,6 +308,23 @@ export function ExpenseRow({
         return (
             shares.length > 0 && shares.every((share) => map[share.dueKey] === 'cofrinho')
         );
+    }
+
+    function unanimousFundingSourceFromMap(expense: TripExpense): Partial<TripExpense> {
+        const map = expense.installmentFunding ?? {};
+        const shares = installmentShares(expense);
+        if (shares.length === 0) {
+            return {};
+        }
+        const explicit = shares.map((share) => map[share.dueKey]);
+        if (!explicit.every((source) => source != null)) {
+            return {};
+        }
+        const single = explicit[0]!;
+        if (explicit.every((source) => source === single)) {
+            return { fundingSource: single };
+        }
+        return {};
     }
 
     const fromCofrinho = expensePaidFromCofrinho(ex);
@@ -373,6 +392,7 @@ export function ExpenseRow({
         const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
         onChange({
             ...next,
+            ...unanimousFundingSourceFromMap(next),
             paidFromCofrinho: allCofrinho,
             paid_from_cofrinho: allCofrinho
         });
