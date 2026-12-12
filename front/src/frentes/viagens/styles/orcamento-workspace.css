@@ -3871,6 +3871,89 @@
     max-width: 12rem;
 }
 
+#viagens-page .orc-exp-edit__fund {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    flex: 1 1 100%;
+    min-width: min(100%, 18rem);
+}
+
+#viagens-page .orc-exp-edit__fund .orc-exp-edit__field-label {
+    font-size: 0.625rem;
+}
+
+#viagens-page .orc-exp-fund.orc-exp-pay--inline {
+    max-width: none;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#viagens-page .orc-exp-fund__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+#viagens-page .orc-exp-fund__bar .orc-exp-fund {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+#viagens-page .orc-exp-fund__confirm {
+    flex-shrink: 0;
+    padding: 0.28rem 0.5rem;
+    border-radius: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--v-ouro) 35%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-ouro) 14%, var(--v-janela));
+    color: var(--v-tinta);
+    font-size: 0.625rem;
+    font-weight: 750;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+#viagens-page .orc-exp-fund__confirm:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+#viagens-page .orc-exp-fund__hint {
+    margin: 0;
+}
+
+#viagens-page .orc-exp-fund__opt--active {
+    color: var(--v-tinta);
+    border-color: color-mix(in srgb, var(--v-ouro) 32%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-ouro) 12%, var(--v-janela));
+    box-shadow: inset 3px 0 0 var(--v-ouro);
+}
+
+#viagens-page .orc-exp-fund__shares {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+#viagens-page .orc-exp-fund__share {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+}
+
+#viagens-page .orc-exp-fund__share-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.625rem;
+    font-weight: 650;
+    color: color-mix(in srgb, var(--v-tinta) 62%, transparent);
+    font-variant-numeric: tabular-nums;
+}
+
 #viagens-page .orc-exp-pay--inline {
     width: 100%;
     justify-content: stretch;

@@ -28,6 +28,8 @@ export interface TripDestination {
 
 export type TripExpensePaymentMethod = 'pix' | 'credit_card';
 
+export type TripExpenseFundingSource = 'cofrinho' | 'renda_mensal' | 'outra';
+
 export interface TripExpense {
     id: string;
     amount: number;
@@ -50,6 +52,9 @@ export interface TripExpense {
     /** Valor saiu do cofrinho da viagem (Pix; não confunde com forma de pagamento). */
     paidFromCofrinho?: boolean;
     paid_from_cofrinho?: boolean;
+    fundingSource?: TripExpenseFundingSource;
+    fundingConfirmed?: boolean;
+    installmentFunding?: Record<string, TripExpenseFundingSource>;
 }
 
 export interface TripStay {

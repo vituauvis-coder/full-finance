@@ -6,9 +6,16 @@ import {
     normalizePaymentMethod,
     paidFromCofrinho as expensePaidFromCofrinho
 } from '@motor/viagens/trip-expense-payment.js';
+import { installmentShares, suggestedFunding } from '@motor/viagens/trip-budget-flow.js';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
-import type { TripDestination, TripExpense, TripExpensePaymentMethod, TripPayload } from '../../types';
+import type {
+    TripDestination,
+    TripExpense,
+    TripExpenseFundingSource,
+    TripExpensePaymentMethod,
+    TripPayload
+} from '../../types';
 import { formatBRL } from '../../utils/map-utils';
 import { formatOrcamentoLedgerDate } from '../../utils/trip-dates';
 import { ExpenseDateField } from './ExpenseDateField';
@@ -38,6 +45,43 @@ export function expenseDescriptionValue(ex: TripExpense): string {
     if (ex.description != null && ex.description !== '') return ex.description;
     const legacy = (ex as { title?: string }).title;
     return legacy != null ? legacy : '';
+}
+
+const FUNDING_SOURCES: { id: TripExpenseFundingSource; label: string }[] = [
+    { id: 'cofrinho', label: 'Cofrinho' },
+    { id: 'renda_mensal', label: 'Renda mensal' },
+    { id: 'outra', label: 'Outra fonte' }
+];
+
+function FundingSourcePicker({
+    selected,
+    onSelect,
+    groupLabel
+}: {
+    selected: TripExpenseFundingSource;
+    onSelect: (source: TripExpenseFundingSource) => void;
+    groupLabel: string;
+}) {
+    return (
+        <div
+            className="orc-exp-pay orc-exp-pay--inline orc-exp-fund"
+            role="group"
+            aria-label={groupLabel}
+        >
+            {FUNDING_SOURCES.map((opt) => (
+                <button
+                    key={opt.id}
+                    type="button"
+                    className={`orc-exp-pay__opt orc-exp-fund__opt${
+                        selected === opt.id ? ' orc-exp-fund__opt--active is-active' : ''
+                    }`}
+                    onClick={() => onSelect(opt.id)}
+                >
+                    {opt.label}
+                </button>
+            ))}
+        </div>
+    );
 }
 
 function parseAmountInput(raw: string): number {
@@ -173,6 +217,54 @@ export function ExpenseRow({
     function handleCancel() {
         if (amount <= 0 && !title) onDelete();
         else onEndEdit();
+    }
+
+    const fundingSuggested = suggestedFunding(ex);
+    const selectedFundingSource = ex.fundingSource ?? fundingSuggested.fundingSource;
+    const fundingConfirmed =
+        ex.fundingConfirmed === true ||
+        (fundingSuggested.fundingConfirmed && ex.fundingConfirmed !== false);
+    const installmentShareRows = installments > 1 ? installmentShares(ex) : [];
+
+    function selectFundingSource(source: TripExpenseFundingSource) {
+        onChange({
+            ...ex,
+            fundingSource: source,
+            fundingConfirmed: false,
+            paidFromCofrinho: false,
+            paid_from_cofrinho: false
+        });
+    }
+
+    function confirmFundingSource() {
+        const source = ex.fundingSource ?? fundingSuggested.fundingSource;
+        if (source === 'cofrinho') {
+            onChange({
+                ...ex,
+                fundingSource: 'cofrinho',
+                fundingConfirmed: true,
+                paidFromCofrinho: true,
+                paid_from_cofrinho: true
+            });
+            return;
+        }
+        onChange({
+            ...ex,
+            fundingSource: source,
+            fundingConfirmed: true,
+            paidFromCofrinho: false,
+            paid_from_cofrinho: false
+        });
+    }
+
+    function setInstallmentFundingSource(dueKey: string, source: TripExpenseFundingSource) {
+        onChange({
+            ...ex,
+            installmentFunding: {
+                ...(ex.installmentFunding ?? {}),
+                [dueKey]: source
+            }
+        });
     }
 
     if (layout === 'table' && !isEditing) {
@@ -316,9 +408,7 @@ export function ExpenseRow({
                     </label>
                 </div>
 
-                <div
-                    className={`orc-exp-edit__row orc-exp-edit__row--meta${payMethod === 'pix' ? ' orc-exp-edit__row--meta-cofrinho' : ''}`}
-                >
+                <div className="orc-exp-edit__row orc-exp-edit__row--meta">
                     <label className="orc-exp-edit__field">
                         <span className="orc-exp-edit__field-label">Categoria</span>
                         <select
@@ -386,25 +476,6 @@ export function ExpenseRow({
                             ))}
                         </select>
                     </label>
-                    {payMethod === 'pix' ? (
-                        <div className="orc-exp-edit__field orc-exp-edit__field--cofrinho">
-                            <span className="orc-exp-edit__field-label">Cofrinho</span>
-                            <label className="orc-exp-edit__cofrinho">
-                                <input
-                                    type="checkbox"
-                                    checked={fromCofrinho}
-                                    onChange={(e) =>
-                                        onChange({
-                                            ...ex,
-                                            paidFromCofrinho: e.target.checked,
-                                            paid_from_cofrinho: e.target.checked
-                                        })
-                                    }
-                                />
-                                <span>Debitar da meta</span>
-                            </label>
-                        </div>
-                    ) : null}
                 </div>
 
                 <div className="orc-exp-edit__row orc-exp-edit__row--pay">
@@ -428,6 +499,51 @@ export function ExpenseRow({
                                     <MaterialIcon name="credit_card" variant="app" opticalSize={14} aria-hidden />
                                     Cartão
                                 </button>
+                            </div>
+                            <div className="orc-exp-edit__fund">
+                                <span className="orc-exp-edit__field-label">Origem</span>
+                                {installments > 1 ? (
+                                    <div className="orc-exp-fund__shares">
+                                        {installmentShareRows.map((share) => (
+                                            <div key={share.dueKey} className="orc-exp-fund__share">
+                                                <span className="orc-exp-fund__share-meta">
+                                                    <span>{formatOrcamentoLedgerDate(share.dueKey)}</span>
+                                                    <span>{formatBRL(share.amount)}</span>
+                                                </span>
+                                                <FundingSourcePicker
+                                                    selected={share.source}
+                                                    onSelect={(source) =>
+                                                        setInstallmentFundingSource(share.dueKey, source)
+                                                    }
+                                                    groupLabel={`Origem em ${formatOrcamentoLedgerDate(share.dueKey)}`}
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="orc-exp-fund__bar">
+                                            <FundingSourcePicker
+                                                selected={selectedFundingSource}
+                                                onSelect={selectFundingSource}
+                                                groupLabel="Origem do valor"
+                                            />
+                                            <button
+                                                type="button"
+                                                className="orc-exp-fund__confirm"
+                                                onClick={confirmFundingSource}
+                                                disabled={fundingConfirmed}
+                                            >
+                                                Confirmar origem
+                                            </button>
+                                        </div>
+                                        {!fundingConfirmed ? (
+                                            <p className="orc-exp-edit__pay-hint is-warn orc-exp-fund__hint">
+                                                Confirme a origem para tirar este valor da meta
+                                            </p>
+                                        ) : null}
+                                    </>
+                                )}
                             </div>
                             {payMethod === 'pix' ? (
                                 <div className="orc-exp-edit__inst">
