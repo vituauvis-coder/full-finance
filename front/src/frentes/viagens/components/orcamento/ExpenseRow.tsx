@@ -202,10 +202,12 @@ export function ExpenseRow({
             });
             return;
         }
+        const { installmentFunding: _drop, ...rest } = ex;
         onChange({
-            ...pruneInstallmentFundingForCount(1),
+            ...rest,
             paymentMethod: method,
             payment_method: method,
+            installments: 1,
             accountId: null,
             account_id: null
         });
@@ -215,20 +217,12 @@ export function ExpenseRow({
         const map = expense.installmentFunding ?? {};
         const shares = installmentShares(expense);
         if (shares.length === 0) {
-            return {
-                fundingConfirmed: false,
-                paidFromCofrinho: false,
-                paid_from_cofrinho: false
-            };
+            return {};
         }
         const explicit = shares.map((share) => map[share.dueKey]);
         const allExplicit = explicit.every((source) => source != null);
         if (!allExplicit) {
-            return {
-                fundingConfirmed: false,
-                paidFromCofrinho: false,
-                paid_from_cofrinho: false
-            };
+            return {};
         }
         if (explicit.every((source) => source === 'cofrinho')) {
             return {
@@ -247,11 +241,7 @@ export function ExpenseRow({
                 paid_from_cofrinho: false
             };
         }
-        return {
-            fundingConfirmed: false,
-            paidFromCofrinho: false,
-            paid_from_cofrinho: false
-        };
+        return {};
     }
 
     function pruneInstallmentFundingForCount(n: number): TripExpense {
@@ -267,7 +257,47 @@ export function ExpenseRow({
         for (const [key, source] of Object.entries(map)) {
             if (dueKeys.has(key)) installmentFunding[key] = source;
         }
-        return { ...ex, installments: n, installmentFunding };
+        const next: TripExpense = {
+            ...ex,
+            installments: n,
+            installmentFunding,
+            fundingConfirmed: false
+        };
+        const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
+        return {
+            ...next,
+            paidFromCofrinho: allCofrinho,
+            paid_from_cofrinho: allCofrinho
+        };
+    }
+
+    function applySpentOnChange(spentOn: string): TripExpense {
+        const n = installmentCount(ex);
+        if (n <= 1) {
+            return { ...ex, spentOn };
+        }
+        const oldShares = installmentShares(ex);
+        const draft = { ...ex, spentOn };
+        const newShares = installmentShares(draft);
+        const map = ex.installmentFunding ?? {};
+        const installmentFunding: Record<string, TripExpenseFundingSource> = {};
+        for (let i = 0; i < oldShares.length && i < newShares.length; i += 1) {
+            const source = map[oldShares[i].dueKey];
+            if (source != null) {
+                installmentFunding[newShares[i].dueKey] = source;
+            }
+        }
+        const next: TripExpense = {
+            ...draft,
+            installmentFunding,
+            fundingConfirmed: false
+        };
+        const allCofrinho = paidFromCofrinhoFromExplicitMap(next);
+        return {
+            ...next,
+            paidFromCofrinho: allCofrinho,
+            paid_from_cofrinho: allCofrinho
+        };
     }
 
     function paidFromCofrinhoFromExplicitMap(expense: TripExpense): boolean {
@@ -334,6 +364,7 @@ export function ExpenseRow({
     function setInstallmentFundingSource(dueKey: string, source: TripExpenseFundingSource) {
         const next: TripExpense = {
             ...ex,
+            fundingConfirmed: false,
             installmentFunding: {
                 ...(ex.installmentFunding ?? {}),
                 [dueKey]: source
@@ -483,7 +514,7 @@ export function ExpenseRow({
                         <span className="orc-exp-edit__field-label">Data</span>
                         <ExpenseDateField
                             value={ex.spentOn}
-                            onChange={(spentOn) => onChange({ ...ex, spentOn })}
+                            onChange={(spentOn) => onChange(applySpentOnChange(spentOn))}
                         />
                     </label>
                 </div>
