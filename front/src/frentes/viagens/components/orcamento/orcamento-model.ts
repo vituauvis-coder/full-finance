@@ -305,23 +305,57 @@ export type TripCofrinhoMeta = {
     remaining: number;
 };
 
+export type TripCardCycleAccount = {
+    id?: string | null;
+    closeDay?: number | null;
+    dueDay?: number | null;
+    closingDay?: number | null;
+    dueDate?: number | null;
+};
+
 export type OrcamentoSnapshotOptions = {
     /** Linhas unificadas do Dinheiro (`listTripFinanceMovements`). */
     financeMovements?: TripFinanceMovementLine[];
     /** Saldo do cofrinho-viagem (aportes + rendimento − gastos). */
     cofrinhoMeta?: TripCofrinhoMeta | null;
+    /** Cartões já carregados no orçamento (fechamento e vencimento). */
+    cardAccounts?: TripCardCycleAccount[];
 };
+
+function cardCycleKnown(account: TripCardCycleAccount | null | undefined): boolean {
+    if (!account) return false;
+    const closeDay = account.closeDay ?? account.closingDay;
+    const dueDay = account.dueDay ?? account.dueDate;
+    return closeDay != null && dueDay != null;
+}
+
+export function resolveTripExpenseCard(
+    expense: { accountId?: string | null; account_id?: string | null },
+    financeLine: TripFinanceMovementLine | null | undefined,
+    cardAccounts?: TripCardCycleAccount[] | null
+): TripCardCycleAccount | null {
+    const fromLine = financeLine?.account;
+    if (cardCycleKnown(fromLine)) return fromLine ?? null;
+    const id = String(expense?.accountId ?? expense?.account_id ?? '').trim();
+    if (id && cardAccounts?.length) {
+        const loaded = cardAccounts.find((account) => String(account.id) === id) ?? null;
+        if (loaded) return loaded;
+    }
+    return fromLine ?? null;
+}
 
 function paidToPayForTripExpenses(
     expenses: TripPayload['expenses'],
-    financeByTripExpense: Map<string, TripFinanceMovementLine>
+    financeByTripExpense: Map<string, TripFinanceMovementLine>,
+    cardAccounts?: TripCardCycleAccount[] | null
 ): { paid: number; toPay: number } {
     let paid = 0;
     let used = 0;
     for (const expense of expenses ?? []) {
         const amount = Math.max(0, Number(expense.amount ?? 0) || 0);
         used += amount;
-        paid += paidAmount(expense, financeByTripExpense.get(String(expense.id)) ?? null);
+        const line = financeByTripExpense.get(String(expense.id)) ?? null;
+        paid += paidAmount(expense, line, resolveTripExpenseCard(expense, line, cardAccounts));
     }
     paid = Math.round(paid * 100) / 100;
     return { paid, toPay: Math.round(Math.max(0, used - paid) * 100) / 100 };
@@ -374,6 +408,9 @@ export function buildOrcamentoSnapshot(
             .map((line) => [String(line.tripExpenseId), line])
     );
     const tripExpenses = draft.payload.expenses ?? [];
+    const cardAccounts = opts.cardAccounts ?? [];
+    const cardAccountFor = (expense: (typeof tripExpenses)[number]) =>
+        resolveTripExpenseCard(expense, financeByTripExpense.get(String(expense.id)) ?? null, cardAccounts);
     const usadoViagem = financeLines
         .filter((line) => line.ledgerKind === 'gasto_cofrinho' && line.tripExpenseId)
         .reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
@@ -382,7 +419,8 @@ export function buildOrcamentoSnapshot(
         totalCaps,
         expenses: tripExpenses,
         saldoDisponivel,
-        usadoViagem
+        usadoViagem,
+        cardAccountFor
     });
     const contributionKeys = contributionMonthKeys({
         now,
@@ -412,7 +450,11 @@ export function buildOrcamentoSnapshot(
         const categoryExpenseList = (draft.payload.expenses ?? []).filter(
             (e) => !e.customCategoryId && !e.custom_category_id && e.category === def.id
         );
-        const { paid, toPay } = paidToPayForTripExpenses(categoryExpenseList, financeByTripExpense);
+        const { paid, toPay } = paidToPayForTripExpenses(
+            categoryExpenseList,
+            financeByTripExpense,
+            cardAccounts
+        );
         const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
         const label = orcamentoCategoryLabel(draft.payload, def.id, def.label);
         const icon = orcamentoCategoryIcon(draft.payload, def.id);
@@ -428,7 +470,11 @@ export function buildOrcamentoSnapshot(
         const categoryExpenseList = (draft.payload.expenses ?? []).filter(
             (e) => (e.customCategoryId ?? e.custom_category_id) === c.id
         );
-        const { paid, toPay } = paidToPayForTripExpenses(categoryExpenseList, financeByTripExpense);
+        const { paid, toPay } = paidToPayForTripExpenses(
+            categoryExpenseList,
+            financeByTripExpense,
+            cardAccounts
+        );
         const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
         categoryRows.push({
             id: c.id as OrcamentoCategoryId,

@@ -50,6 +50,23 @@ function dedupeHouseholdTripExpenses(householdExpenses, payloadExpenses) {
     );
 }
 
+function cardAccountFromHousehold(ex) {
+    const nested = ex?.account;
+    if (nested && typeof nested === 'object') {
+        const closeDay = nested.closeDay ?? nested.closingDay;
+        const dueDay = nested.dueDay ?? nested.dueDate;
+        if (closeDay != null || dueDay != null) return nested;
+    }
+    const closeDay = ex?.closeDay ?? ex?.closingDay;
+    const dueDay = ex?.dueDay ?? ex?.dueDate;
+    if (closeDay == null && dueDay == null) return null;
+    return {
+        id: ex.accountId ?? ex.account_id ?? null,
+        closeDay: closeDay ?? null,
+        dueDay: dueDay ?? null
+    };
+}
+
 export function mergeTripFinanceView({ payloadExpenses = [], householdExpenses = [] } = {}) {
     const household = dedupeHouseholdTripExpenses(householdExpenses, payloadExpenses);
     const covered = new Set();
@@ -71,7 +88,8 @@ export function mergeTripFinanceView({ payloadExpenses = [], householdExpenses =
             author: { id: ex.userId, name: ex.authorName || 'Membro' },
             isPaid: ex.isPaid === true,
             installmentCount: Number(ex.installmentCount ?? ex.installment_count ?? 1) || 1,
-            cashOutConfirmedPeriods: ex.cashOutConfirmedPeriods ?? ex.cash_out_confirmed_periods ?? []
+            cashOutConfirmedPeriods: ex.cashOutConfirmedPeriods ?? ex.cash_out_confirmed_periods ?? [],
+            account: cardAccountFromHousehold(ex)
         });
     }
 

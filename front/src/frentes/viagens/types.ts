@@ -427,6 +427,14 @@ export interface TripFinanceMovementLine {
     isPaid?: boolean;
     installmentCount?: number;
     cashOutConfirmedPeriods?: string[];
+    /** Cartão da saída no Dinheiro (fechamento e vencimento da fatura). */
+    account?: {
+        id?: string | null;
+        closeDay?: number | null;
+        dueDay?: number | null;
+        closingDay?: number | null;
+        dueDate?: number | null;
+    } | null;
 }
 
 export type TripCofrinhoMeta = {

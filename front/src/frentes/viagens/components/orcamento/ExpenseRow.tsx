@@ -211,13 +211,28 @@ function ExpenseInstallmentsField({
     );
 }
 
-export type TripCreditAccountOption = { id: string; name: string };
+export type TripCreditAccountOption = {
+    id: string;
+    name: string;
+    closeDay?: number | null;
+    dueDay?: number | null;
+    closingDay?: number | null;
+    dueDate?: number | null;
+};
 export type TripBankAccountOption = { id: string; name: string };
 
 type Props = {
     ex: TripExpense;
     destinations: TripDestination[];
     creditAccounts: TripCreditAccountOption[];
+    /** Ciclo do cartão desta despesa (linha do Dinheiro ou cartão já carregado). */
+    cardAccount?: {
+        id?: string | null;
+        closeDay?: number | null;
+        dueDay?: number | null;
+        closingDay?: number | null;
+        dueDate?: number | null;
+    } | null;
     bankAccounts?: TripBankAccountOption[];
     layout?: 'cards' | 'table';
     isEditing: boolean;
@@ -233,6 +248,7 @@ export function ExpenseRow({
     ex,
     destinations,
     creditAccounts,
+    cardAccount = null,
     bankAccounts = [],
     layout = 'cards',
     isEditing,
@@ -248,6 +264,30 @@ export function ExpenseRow({
     const accountId = ex.accountId ?? ex.account_id ?? '';
     const installments = installmentCount(ex);
     const parcela = cardInstallmentAmount(ex);
+
+    function sharesOf(
+        expense: TripExpense,
+        card: Props['cardAccount'] = cardAccount
+    ) {
+        return installmentShares(expense, card);
+    }
+
+    function rekeyInstallmentFunding(
+        expense: TripExpense,
+        next: TripExpense,
+        nextCard: Props['cardAccount']
+    ): TripExpense {
+        if (installmentCount(expense) <= 1) return next;
+        const oldShares = sharesOf(expense, cardAccount);
+        const newShares = sharesOf(next, nextCard);
+        const map = expense.installmentFunding ?? {};
+        const installmentFunding: Record<string, TripExpenseFundingSource> = {};
+        for (let i = 0; i < oldShares.length && i < newShares.length; i += 1) {
+            const source = map[oldShares[i].dueKey];
+            if (source != null) installmentFunding[newShares[i].dueKey] = source;
+        }
+        return { ...next, installmentFunding };
+    }
     const amount = Number(ex.amount ?? 0) || 0;
     const title = expenseDescriptionValue(ex).trim();
     const destName = destinations.find((d) => d.id === ex.destinationId)?.name ?? '';
@@ -265,9 +305,11 @@ export function ExpenseRow({
             });
             return;
         }
+        const promoted = avistaFundingFromInstallmentMap(ex);
         const { installmentFunding: _drop, ...rest } = ex;
         onChange({
             ...rest,
+            ...promoted,
             paymentMethod: method,
             payment_method: method,
             installments: 1,
@@ -278,7 +320,7 @@ export function ExpenseRow({
 
     function avistaFundingFromInstallmentMap(expense: TripExpense): Partial<TripExpense> {
         const map = expense.installmentFunding ?? {};
-        const shares = installmentShares(expense);
+        const shares = sharesOf(expense);
         if (shares.length === 0) {
             return {};
         }
@@ -314,7 +356,7 @@ export function ExpenseRow({
             return { ...rest, installments: n, ...avista };
         }
         const draft = { ...ex, installments: n };
-        const dueKeys = new Set(installmentShares(draft).map((share) => share.dueKey));
+        const dueKeys = new Set(sharesOf(draft).map((share) => share.dueKey));
         const map = ex.installmentFunding ?? {};
         const installmentFunding: Record<string, TripExpenseFundingSource> = {};
         for (const [key, source] of Object.entries(map)) {
@@ -340,9 +382,9 @@ export function ExpenseRow({
         if (n <= 1) {
             return { ...ex, spentOn };
         }
-        const oldShares = installmentShares(ex);
+        const oldShares = sharesOf(ex);
         const draft = { ...ex, spentOn };
-        const newShares = installmentShares(draft);
+        const newShares = sharesOf(draft);
         const map = ex.installmentFunding ?? {};
         const installmentFunding: Record<string, TripExpenseFundingSource> = {};
         for (let i = 0; i < oldShares.length && i < newShares.length; i += 1) {
@@ -367,7 +409,7 @@ export function ExpenseRow({
 
     function paidFromCofrinhoFromExplicitMap(expense: TripExpense): boolean {
         const map = expense.installmentFunding ?? {};
-        const shares = installmentShares(expense);
+        const shares = sharesOf(expense);
         return (
             shares.length > 0 && shares.every((share) => map[share.dueKey] === 'cofrinho')
         );
@@ -375,7 +417,7 @@ export function ExpenseRow({
 
     function unanimousFundingSourceFromMap(expense: TripExpense): Partial<TripExpense> {
         const map = expense.installmentFunding ?? {};
-        const shares = installmentShares(expense);
+        const shares = sharesOf(expense);
         if (shares.length === 0) {
             return {};
         }
@@ -410,7 +452,7 @@ export function ExpenseRow({
     const fundingConfirmed =
         ex.fundingConfirmed === true ||
         (fundingSuggested.fundingConfirmed && ex.fundingConfirmed !== false);
-    const installmentShareRows = installments > 1 ? installmentShares(ex) : [];
+    const installmentShareRows = installments > 1 ? sharesOf(ex) : [];
 
     function selectFundingSource(source: TripExpenseFundingSource) {
         onChange({
@@ -785,13 +827,22 @@ export function ExpenseRow({
                                         <select
                                             className="orc-exp-edit__input orc-exp-edit__input--card"
                                             value={accountId}
-                                            onChange={(e) =>
-                                                onChange({
-                                                    ...ex,
-                                                    accountId: e.target.value || null,
-                                                    account_id: e.target.value || null
-                                                })
-                                            }
+                                            onChange={(e) => {
+                                                const nextId = e.target.value || null;
+                                                const nextCard =
+                                                    creditAccounts.find((account) => account.id === nextId) ?? null;
+                                                onChange(
+                                                    rekeyInstallmentFunding(
+                                                        ex,
+                                                        {
+                                                            ...ex,
+                                                            accountId: nextId,
+                                                            account_id: nextId
+                                                        },
+                                                        nextCard
+                                                    )
+                                                );
+                                            }}
                                             aria-label="Cartão de crédito"
                                             aria-invalid={!accountId && amount > 0 ? true : undefined}
                                         >

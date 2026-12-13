@@ -36,11 +36,15 @@ export async function listTripFinanceMovements(userId, tripId) {
                 e.is_paid AS "isPaid",
                 e.installment_count AS "installmentCount",
                 e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                e.account_id AS "accountId",
+                a.close_day AS "closeDay",
+                a.due_day AS "dueDay",
                 e.date,
                 e.created_at AS "createdAt",
                 u.name AS "authorName"
          FROM expenses e
          JOIN users u ON u.id = e.user_id
+         LEFT JOIN accounts a ON a.id = e.account_id
          WHERE e.trip_id = $1
             OR (
                 LOWER(TRIM(e.category)) = LOWER($2)
@@ -80,6 +84,9 @@ export async function listTripFinanceMovements(userId, tripId) {
         isPaid: r.isPaid === true,
         installmentCount: Number(r.installmentCount ?? 1) || 1,
         cashOutConfirmedPeriods: r.cashOutConfirmedPeriods ?? [],
+        accountId: r.accountId ?? null,
+        closeDay: r.closeDay ?? null,
+        dueDay: r.dueDay ?? null,
         date: r.date,
         createdAt: r.createdAt,
         userId: r.userId,

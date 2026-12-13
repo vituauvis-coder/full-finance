@@ -22,6 +22,26 @@ test('a linha de finanças leva pago e períodos confirmados', () => {
     assert.equal(view.lines[0].isPaid, false);
     assert.equal(view.lines[0].installmentCount, 3);
     assert.deepEqual(view.lines[0].cashOutConfirmedPeriods, ['2026-12-07']);
+    assert.equal(view.lines[0].account, null);
+});
+
+test('a linha de finanças leva o ciclo do cartão', () => {
+    const view = mergeTripFinanceView({
+        payloadExpenses: [],
+        householdExpenses: [
+            {
+                id: 'e1',
+                tripExpenseId: 'te1',
+                amount: 900,
+                description: 'Voos',
+                userId: 'u1',
+                accountId: 'card-1',
+                closeDay: 1,
+                dueDay: 10
+            }
+        ]
+    });
+    assert.deepEqual(view.lines[0].account, { id: 'card-1', closeDay: 1, dueDay: 10 });
 });
 
 test('deduplica tripExpenseId sem financeExpenseId no payload (mantém o espelho mais antigo)', () => {

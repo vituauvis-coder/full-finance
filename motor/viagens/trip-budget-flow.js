@@ -1,7 +1,9 @@
 import {
+    calendarDayKeyFromDate,
     isPeriodConfirmedForDebit,
     parseCashOutConfirmedPeriods
 } from '../dinheiro/cash-out-periods.js';
+import { getInstallmentDueDates } from '../dinheiro/credit-installments.js';
 import { monthKeyFromDate, monthKeyFromDayKey, monthKeysInclusive } from './trip-reserve-pace-engine.js';
 import { installmentCount, expenseAmount, paidFromCofrinho } from './trip-expense-payment.js';
 
@@ -12,12 +14,42 @@ function sourceOf(raw, fallback) {
 }
 
 function addMonths(dayKey, count) {
-    const [y, m, d] = dayKey.split('-').map(Number);
-    const date = new Date(Date.UTC(y, m - 1 + count, d));
-    const yy = date.getUTCFullYear();
-    const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(date.getUTCDate()).padStart(2, '0');
-    return `${yy}-${mm}-${dd}`;
+    const [y, m, d] = String(dayKey).split('-').map(Number);
+    if (!y || !m || !d) return String(dayKey).slice(0, 10);
+    const monthIndex = m - 1 + count;
+    const year = y + Math.floor(monthIndex / 12);
+    const month = ((monthIndex % 12) + 12) % 12;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const day = Math.min(d, lastDay);
+    return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function readCardDay(value) {
+    if (value == null || value === '') return null;
+    const n = typeof value === 'number' && Number.isFinite(value) ? value : parseInt(String(value).trim(), 10);
+    if (!Number.isFinite(n) || n < 1 || n > 31) return null;
+    return n;
+}
+
+function readCardDays(source) {
+    if (!source || typeof source !== 'object') return null;
+    const closeDay = readCardDay(source.closeDay ?? source.closingDay);
+    const dueDay = readCardDay(source.dueDay ?? source.dueDate);
+    if (closeDay == null || dueDay == null) return null;
+    return { closeDay, dueDay };
+}
+
+function shareDueKeys(start, count, expense, cardAccount) {
+    const days = readCardDays(cardAccount) ?? readCardDays(expense?.account) ?? readCardDays(expense);
+    if (days) {
+        const dates = getInstallmentDueDates(start, count, days.closeDay, days.dueDay);
+        if (dates.length === count && dates.every((date) => !Number.isNaN(date.getTime()))) {
+            return dates.map((date) => calendarDayKeyFromDate(date));
+        }
+    }
+    const keys = [];
+    for (let i = 0; i < count; i += 1) keys.push(addMonths(start, i));
+    return keys;
 }
 
 export function suggestedFunding(expense) {
@@ -30,7 +62,7 @@ export function suggestedFunding(expense) {
     };
 }
 
-export function installmentShares(expense) {
+export function installmentShares(expense, cardAccount = null) {
     const total = expenseAmount(expense);
     const n = installmentCount(expense);
     const totalCents = Math.round(total * 100);
@@ -39,10 +71,12 @@ export function installmentShares(expense) {
     const start = String(expense?.spentOn ?? expense?.spent_on ?? '2026-01-01').slice(0, 10);
     const suggested = suggestedFunding(expense);
     const map = expense?.installmentFunding ?? {};
+    const dueKeys = shareDueKeys(start, n, expense, cardAccount);
     const shares = [];
     for (let i = 0; i < n; i += 1) {
-        const dueKey = addMonths(start, i);
-        const mapped = map[dueKey];
+        const dueKey = dueKeys[i];
+        const anniversaryKey = addMonths(start, i);
+        const mapped = map[dueKey] ?? (anniversaryKey !== dueKey ? map[anniversaryKey] : undefined);
         const source = sourceOf(mapped, suggested.fundingSource);
         const confirmed = mapped ? true : suggested.fundingConfirmed;
         const shareCents = i === n - 1 ? lastCents : baseCents;
@@ -56,8 +90,8 @@ export function installmentShares(expense) {
     return shares;
 }
 
-export function externalConfirmedAmount(expense) {
-    return installmentShares(expense)
+export function externalConfirmedAmount(expense, cardAccount = null) {
+    return installmentShares(expense, cardAccount)
         .filter((share) => share.confirmed && share.source !== 'cofrinho')
         .reduce((sum, share) => sum + share.amount, 0);
 }
@@ -66,8 +100,11 @@ function roundMoney(value) {
     return Math.round(value * 100) / 100;
 }
 
-export function accumulationFigures({ totalCaps, expenses, saldoDisponivel, usadoViagem }) {
-    const external = (expenses ?? []).reduce((sum, expense) => sum + externalConfirmedAmount(expense), 0);
+export function accumulationFigures({ totalCaps, expenses, saldoDisponivel, usadoViagem, cardAccountFor }) {
+    const external = (expenses ?? []).reduce((sum, expense) => {
+        const card = typeof cardAccountFor === 'function' ? cardAccountFor(expense) : null;
+        return sum + externalConfirmedAmount(expense, card);
+    }, 0);
     const meta = roundMoney(Math.max(0, Number(totalCaps) - external));
     const saldo = roundMoney(Number(saldoDisponivel) || 0);
     const usado = roundMoney(Math.max(0, Number(usadoViagem) || 0));
@@ -139,9 +176,15 @@ export function monthEffort({ aporteRealizado, aportePrevisto, externalDue, cofr
     };
 }
 
-export function paidAmount(expense, financeLine) {
+function cardForPaidAmount(financeLine, cardAccount) {
+    if (readCardDays(financeLine?.account)) return financeLine.account;
+    if (readCardDays(financeLine)) return financeLine;
+    return cardAccount ?? null;
+}
+
+export function paidAmount(expense, financeLine, cardAccount = null) {
     if (!financeLine) return 0;
-    const shares = installmentShares(expense);
+    const shares = installmentShares(expense, cardForPaidAmount(financeLine, cardAccount));
     if (shares.length < 2) {
         return financeLine.isPaid === true ? expenseAmount(expense) : 0;
     }

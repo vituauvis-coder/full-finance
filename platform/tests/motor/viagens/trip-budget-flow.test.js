@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { calendarDayKeyFromDate } from '../../../../motor/dinheiro/cash-out-periods.js';
+import { getInstallmentDueDates } from '../../../../motor/dinheiro/credit-installments.js';
 import {
     accumulationFigures,
     availabilityDay,
@@ -78,6 +80,23 @@ test('parcelado soma só a parcela quitada e não o valor integral de novo', () 
     const expense = { amount: 900, installments: 3, spentOn: '2026-12-07' };
     const finance = { isPaid: false, cashOutConfirmedPeriods: ['2026-12-07'] };
     assert.equal(paidAmount(expense, finance), 300);
+});
+
+test('parcelado pago segue o vencimento da fatura do cartão', () => {
+    const card = { closeDay: 1, dueDay: 10 };
+    const expense = { amount: 900, installments: 3, spentOn: '2026-12-07' };
+    const dueKey = calendarDayKeyFromDate(getInstallmentDueDates('2026-12-07', 3, card.closeDay, card.dueDay)[0]);
+    const finance = { isPaid: false, cashOutConfirmedPeriods: [dueKey], account: card };
+    const share = installmentShares(expense, card)[0];
+    assert.equal(share.dueKey, dueKey);
+    assert.equal(paidAmount(expense, finance), share.amount);
+});
+
+test('soma de meses não pula o mês quando o dia não existe', () => {
+    const january = { amount: 200, installments: 2, spentOn: '2026-01-31', fundingConfirmed: true };
+    assert.equal(installmentShares(january)[1].dueKey, '2026-02-28');
+    const leap = { amount: 200, installments: 2, spentOn: '2024-01-31', fundingConfirmed: true };
+    assert.equal(installmentShares(leap)[1].dueKey, '2024-02-29');
 });
 
 test('falta juntar devolve o que já saiu do cofrinho para a viagem', () => {

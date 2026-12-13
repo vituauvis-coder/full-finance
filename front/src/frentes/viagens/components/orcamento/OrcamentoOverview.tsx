@@ -70,17 +70,17 @@ export function OrcamentoOverview({
                 </div>
                 <strong
                     className="orc-aportes__balance"
-                    title="Total aportado no cofrinho (+ rendimento, se houver). Uso do saldo: gráfico e «usados»."
+                    title="Total aportado no cofrinho (+ rendimento, se houver). O gráfico e «usados» são o mesmo uso do saldo na viagem."
                 >
                     {formatBRL(snap.cofrinhoAportesTotal)}
                 </strong>
                 <span className="orc-aportes__count">
                     {snap.depositCount} {snap.depositCount === 1 ? 'aporte' : 'aportes'}
                     {snap.cofrinhoRendimento > 0 ? <> · +{formatBRL(snap.cofrinhoRendimento)} rend.</> : null}
-                    {snap.cofrinhoUsed > 0 ? (
+                    {snap.accumulation.usadoViagem > 0 ? (
                         <>
                             {' '}
-                            · {formatBRL(snap.cofrinhoUsed)} usados
+                            · {formatBRL(snap.accumulation.usadoViagem)} usados
                         </>
                     ) : null}
                 </span>
@@ -88,7 +88,9 @@ export function OrcamentoOverview({
                 <ul className="orc-aportes__pace" aria-label="Ritmo de aportes">
                     <li>
                         <em>Por mês</em>
-                        <strong>{snap.monthlyNeed != null ? formatBRL(snap.monthlyNeed) : '—'}</strong>
+                        <strong>
+                            {snap.contributionMonthKeys.length > 0 ? formatBRL(snap.monthlyNeed ?? 0) : '—'}
+                        </strong>
                     </li>
                     <li>
                         <em>Meses</em>
