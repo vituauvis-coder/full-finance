@@ -64,16 +64,18 @@ export function OrcamentoPaymentDonut({
                 value: cardInstallmentTotal,
                 color: PAYMENT_COLORS.card_installment,
                 hint:
-                    cardInstallmentMonthly > 0
-                        ? `Compromisso total parcelado · ~${formatBRL(cardInstallmentMonthly)}/mês no Dinheiro`
-                        : 'Soma das compras em 2x ou mais no cartão'
+                    mode === 'month'
+                        ? 'Parcelas que vencem neste mês'
+                        : cardInstallmentMonthly > 0
+                          ? `Compromisso total parcelado · ~${formatBRL(cardInstallmentMonthly)}/mês no Dinheiro`
+                          : 'Soma das compras em 2x ou mais no cartão'
             });
         }
         if (other > 0.009) {
             list.push({ key: 'other', label: 'Outros', value: other, color: PAYMENT_COLORS.other });
         }
         return list;
-    }, [total, pixPaid, cardSingle, cardInstallmentTotal, cardCommitted, cardInstallmentMonthly]);
+    }, [mode, total, pixPaid, cardSingle, cardInstallmentTotal, cardCommitted, cardInstallmentMonthly]);
 
     const sum = slices.reduce((p, s) => p + s.value, 0);
     const empty = total <= 0 || sum <= 0;

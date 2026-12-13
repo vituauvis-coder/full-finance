@@ -2789,6 +2789,22 @@
     min-height: 9.6rem;
 }
 
+#viagens-page.viagens-page--ficha .orc-overview .orc-donut.orc-donut--goal {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#viagens-page.viagens-page--ficha .orc-overview .orc-donut.orc-donut--goal .orc-donut-goal__summary {
+    flex-shrink: 0;
+}
+
+#viagens-page.viagens-page--ficha .orc-overview .orc-donut.orc-donut--goal .orc-donut__stage {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
 #viagens-page.viagens-page--ficha .orc-overview .orc-donut__figure {
     width: min(100%, 11.75rem);
     height: min(100%, 11.75rem);
