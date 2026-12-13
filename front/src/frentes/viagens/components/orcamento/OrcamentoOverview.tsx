@@ -7,13 +7,33 @@ import { OrcamentoPaymentDonut } from './OrcamentoPaymentDonut';
 
 type Snap = ReturnType<typeof buildOrcamentoSnapshot>;
 
+export type OrcamentoPerspective = 'total' | 'month';
+
+type MonthPayment = {
+    total: number;
+    pixPaid: number;
+    cardSingle: number;
+    cardInstallmentTotal: number;
+    cardInstallmentMonthly: number;
+};
+
 type Props = {
     snap: Snap;
+    perspective: OrcamentoPerspective;
+    monthLabel: string;
+    monthPayment: MonthPayment;
     onOpenHistory: () => void;
     onOpenAporte: () => void;
 };
 
-export function OrcamentoOverview({ snap, onOpenHistory, onOpenAporte }: Props) {
+export function OrcamentoOverview({
+    snap,
+    perspective,
+    monthLabel,
+    monthPayment,
+    onOpenHistory,
+    onOpenAporte
+}: Props) {
     const depositsByMonth = depositsByMonthKey(snap.deposits);
 
     return (
@@ -21,6 +41,7 @@ export function OrcamentoOverview({ snap, onOpenHistory, onOpenAporte }: Props) 
             <article className="orc-overview__block orc-overview__block--chart" aria-label="Gráfico da meta">
                 <OrcamentoGoalDonut
                     effectiveGoal={snap.accumulation.meta}
+                    totalCaps={snap.totalCaps}
                     saldoDisponivel={snap.accumulation.saldoDisponivel}
                     usadoViagem={snap.accumulation.usadoViagem}
                     faltaJuntar={snap.accumulation.faltaJuntar}
@@ -80,11 +101,23 @@ export function OrcamentoOverview({ snap, onOpenHistory, onOpenAporte }: Props) 
 
             <article className="orc-overview__block orc-overview__block--categories" aria-label="Gastos por forma de pagamento">
                 <OrcamentoPaymentDonut
-                    total={snap.spentTotal}
-                    pixPaid={snap.expensePay.pixPaid}
-                    cardSingle={snap.expensePay.cardSingle ?? 0}
-                    cardInstallmentTotal={snap.expensePay.cardInstallmentTotal ?? 0}
-                    cardInstallmentMonthly={snap.expensePay.cardInstallmentMonthly}
+                    mode={perspective}
+                    monthLabel={monthLabel}
+                    total={perspective === 'month' ? monthPayment.total : snap.spentTotal}
+                    pixPaid={perspective === 'month' ? monthPayment.pixPaid : snap.expensePay.pixPaid}
+                    cardSingle={
+                        perspective === 'month' ? monthPayment.cardSingle : (snap.expensePay.cardSingle ?? 0)
+                    }
+                    cardInstallmentTotal={
+                        perspective === 'month'
+                            ? monthPayment.cardInstallmentTotal
+                            : (snap.expensePay.cardInstallmentTotal ?? 0)
+                    }
+                    cardInstallmentMonthly={
+                        perspective === 'month'
+                            ? monthPayment.cardInstallmentMonthly
+                            : snap.expensePay.cardInstallmentMonthly
+                    }
                 />
             </article>
         </section>

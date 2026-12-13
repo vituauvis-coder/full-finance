@@ -12,6 +12,7 @@ import {
     ORCAMENTO_CATEGORIES,
     defaultOrcamentoCategoryLabel,
     isBuiltinOrcamentoCategory,
+    monthShortPt,
     orcamentoCategoryColorCss,
     patchDeposits,
     readDeposits,
@@ -26,7 +27,13 @@ import { CategoryLedgerPop } from './CategoryLedgerPop';
 import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import { ExpenseRow } from './ExpenseRow';
 import { PiggyAportePop } from './PiggyAportePop';
-import { OrcamentoOverview } from './OrcamentoOverview';
+import { installmentShares } from '@motor/viagens/trip-budget-flow.js';
+import {
+    installmentCount,
+    normalizePaymentMethod
+} from '@motor/viagens/trip-expense-payment.js';
+import { monthAndYear } from '@motor/viagens/calendar-format.js';
+import { OrcamentoOverview, type OrcamentoPerspective } from './OrcamentoOverview';
 import { PiggyHistoryPop } from './PiggyHistoryPop';
 import '../../styles/orcamento-workspace.css';
 
@@ -35,6 +42,67 @@ function sortExpenses(list: TripExpense[]): TripExpense[] {
 }
 
 const ORC_LEDGER_PAGE_SIZE = 8;
+
+function roundMoney(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+function monthKeysFromExpenses(expenses: TripExpense[], fallback: string): string[] {
+    const set = new Set<string>();
+    for (const expense of expenses) {
+        for (const share of installmentShares(expense)) {
+            const month = share.dueKey.slice(0, 7);
+            if (month.length === 7) set.add(month);
+        }
+    }
+    if (!set.size) set.add(fallback);
+    return [...set].sort();
+}
+
+function tripExpensesForCategory(expenses: TripExpense[], categoryId: string): TripExpense[] {
+    if (isBuiltinOrcamentoCategory(categoryId)) {
+        return expenses.filter(
+            (e) => !e.customCategoryId && !e.custom_category_id && e.category === categoryId
+        );
+    }
+    return expenses.filter((e) => (e.customCategoryId ?? e.custom_category_id) === categoryId);
+}
+
+function monthDueForExpenses(expenses: TripExpense[], monthKey: string): number {
+    let sum = 0;
+    for (const expense of expenses) {
+        for (const share of installmentShares(expense)) {
+            if (share.dueKey.startsWith(monthKey)) sum += share.amount;
+        }
+    }
+    return roundMoney(sum);
+}
+
+function paymentBreakdownForMonth(expenses: TripExpense[], monthKey: string) {
+    let pixPaid = 0;
+    let cardSingle = 0;
+    let cardInstallmentTotal = 0;
+    for (const expense of expenses) {
+        const method = normalizePaymentMethod(expense.paymentMethod ?? expense.payment_method);
+        const installments = installmentCount(expense);
+        for (const share of installmentShares(expense)) {
+            if (!share.dueKey.startsWith(monthKey)) continue;
+            if (method === 'pix') pixPaid += share.amount;
+            else if (installments >= 2) cardInstallmentTotal += share.amount;
+            else cardSingle += share.amount;
+        }
+    }
+    pixPaid = roundMoney(pixPaid);
+    cardSingle = roundMoney(cardSingle);
+    cardInstallmentTotal = roundMoney(cardInstallmentTotal);
+    return {
+        total: roundMoney(pixPaid + cardSingle + cardInstallmentTotal),
+        pixPaid,
+        cardSingle,
+        cardInstallmentTotal,
+        cardInstallmentMonthly: cardInstallmentTotal
+    };
+}
 
 function parseCapInput(raw: string): number {
     const norm = raw.trim().replace(/\s/g, '').replace(',', '.');
@@ -76,6 +144,8 @@ export function TripOrcamentoPanel({
     const [catPage, setCatPage] = useState(1);
     const [expPage, setExpPage] = useState(1);
     const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+    const [perspective, setPerspective] = useState<OrcamentoPerspective>('total');
+    const [monthKey, setMonthKey] = useState<string | null>(null);
     const expenseOrderFrozen = useRef<string[] | null>(null);
     const destinations = draft.payload.destinations ?? [];
     const [creditAccounts, setCreditAccounts] = useState<{ id: string; name: string }[]>([]);
@@ -393,7 +463,39 @@ export function TripOrcamentoPanel({
         return sortExpenses(list);
     }, [draft.payload.expenses, editingExpenseId]);
 
-    const categoryRows = snap.categoryRows;
+    const tripExpenses = draft.payload.expenses ?? [];
+    const flowMonthKeys = useMemo(
+        () => monthKeysFromExpenses(tripExpenses, snap.pace.currentMonthKey),
+        [tripExpenses, snap.pace.currentMonthKey]
+    );
+
+    const activeMonthKey = monthKey && flowMonthKeys.includes(monthKey) ? monthKey : flowMonthKeys.at(-1) ?? snap.pace.currentMonthKey;
+
+    useEffect(() => {
+        if (monthKey && flowMonthKeys.includes(monthKey)) return;
+        const fallback = flowMonthKeys.at(-1) ?? snap.pace.currentMonthKey;
+        if (fallback) setMonthKey(fallback);
+    }, [flowMonthKeys, monthKey, snap.pace.currentMonthKey]);
+
+    const monthLabel = monthAndYear(activeMonthKey) || monthShortPt(activeMonthKey);
+    const monthPayment = useMemo(
+        () => paymentBreakdownForMonth(tripExpenses, activeMonthKey),
+        [tripExpenses, activeMonthKey]
+    );
+    const flowMonthIndex = flowMonthKeys.indexOf(activeMonthKey);
+
+    const categoryRows = useMemo(
+        () =>
+            snap.categoryRows.map((row) => ({
+                ...row,
+                monthDue: monthDueForExpenses(tripExpensesForCategory(tripExpenses, row.id), activeMonthKey)
+            })),
+        [snap.categoryRows, tripExpenses, activeMonthKey]
+    );
+    const monthDueTotal = useMemo(
+        () => roundMoney(categoryRows.reduce((sum, row) => sum + row.monthDue, 0)),
+        [categoryRows]
+    );
     const catPageCount = Math.max(1, Math.ceil(categoryRows.length / ORC_LEDGER_PAGE_SIZE));
     const catPageClamped = Math.min(Math.max(1, catPage), catPageCount);
     const catPageStart = (catPageClamped - 1) * ORC_LEDGER_PAGE_SIZE;
@@ -421,6 +523,9 @@ export function TripOrcamentoPanel({
         <section className="orc-workspace" aria-label="Orçamento da viagem">
             <OrcamentoOverview
                 snap={snap}
+                perspective={perspective}
+                monthLabel={monthLabel}
+                monthPayment={monthPayment}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onOpenAporte={() => setAporteOpen(true)}
             />
@@ -431,6 +536,57 @@ export function TripOrcamentoPanel({
                         <h3 id="orc-cat-title" className="orc-table-section__title">
                             Categorias
                         </h3>
+                        <div className="orc-cat-perspective">
+                            <div className="orc-cat-perspective__modes" role="tablist" aria-label="Perspectiva da tabela">
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={perspective === 'total'}
+                                    className={`orc-cat-perspective__btn${perspective === 'total' ? ' is-active' : ''}`}
+                                    onClick={() => setPerspective('total')}
+                                >
+                                    Orçamento total
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={perspective === 'month'}
+                                    className={`orc-cat-perspective__btn${perspective === 'month' ? ' is-active' : ''}`}
+                                    onClick={() => setPerspective('month')}
+                                >
+                                    Fluxo mensal
+                                </button>
+                            </div>
+                            {perspective === 'month' ? (
+                                <div className="orc-cat-perspective__month" aria-label="Mês do fluxo">
+                                    <button
+                                        type="button"
+                                        className="orc-cat-perspective__nav"
+                                        aria-label="Mês anterior"
+                                        disabled={flowMonthIndex <= 0}
+                                        onClick={() => {
+                                            const prev = flowMonthKeys[flowMonthIndex - 1];
+                                            if (prev) setMonthKey(prev);
+                                        }}
+                                    >
+                                        <MaterialIcon name="chevron_left" variant="app" opticalSize={18} />
+                                    </button>
+                                    <span className="orc-cat-perspective__month-label">{monthLabel}</span>
+                                    <button
+                                        type="button"
+                                        className="orc-cat-perspective__nav"
+                                        aria-label="Próximo mês"
+                                        disabled={flowMonthIndex < 0 || flowMonthIndex >= flowMonthKeys.length - 1}
+                                        onClick={() => {
+                                            const next = flowMonthKeys[flowMonthIndex + 1];
+                                            if (next) setMonthKey(next);
+                                        }}
+                                    >
+                                        <MaterialIcon name="chevron_right" variant="app" opticalSize={18} />
+                                    </button>
+                                </div>
+                            ) : null}
+                        </div>
                         <button
                             type="button"
                             className="orc-table-section__add"
@@ -441,20 +597,32 @@ export function TripOrcamentoPanel({
                             <MaterialIcon name="add" variant="app" opticalSize={18} />
                         </button>
                     </div>
-                    <div className="orc-ledger-table orc-ledger-table--categories" role="table" aria-labelledby="orc-cat-title">
+                    <div
+                        className={`orc-ledger-table orc-ledger-table--categories orc-ledger-table--perspective-${perspective}`}
+                        role="table"
+                        aria-labelledby="orc-cat-title"
+                    >
                         <div className="orc-ledger-table__header" role="row">
                             <span role="columnheader" className="orc-ledger-table__th-name">
                                 Categoria
                             </span>
-                            <span role="columnheader" className="orc-ledger-table__th-num">
-                                Pix
-                            </span>
-                            <span role="columnheader" className="orc-ledger-table__th-num">
-                                Cartão
-                            </span>
-                            <span role="columnheader" className="orc-ledger-table__th-num">
-                                Usado
-                            </span>
+                            {perspective === 'total' ? (
+                                <>
+                                    <span role="columnheader" className="orc-ledger-table__th-num">
+                                        Comprometido
+                                    </span>
+                                    <span role="columnheader" className="orc-ledger-table__th-num">
+                                        Pago
+                                    </span>
+                                    <span role="columnheader" className="orc-ledger-table__th-num">
+                                        A pagar
+                                    </span>
+                                </>
+                            ) : (
+                                <span role="columnheader" className="orc-ledger-table__th-num">
+                                    Desembolso
+                                </span>
+                            )}
                             <span role="columnheader" className="orc-ledger-table__th-num">
                                 Teto
                             </span>
@@ -470,6 +638,7 @@ export function TripOrcamentoPanel({
                                 <CategoryBudgetRow
                                     key={row.id}
                                     row={row}
+                                    perspective={perspective}
                                     defaultLabel={defaultOrcamentoCategoryLabel(row.id)}
                                     cap={Number(draft.budgetCaps?.[row.id] ?? row.cap) || 0}
                                     isCustom={!isBuiltinOrcamentoCategory(row.id)}
@@ -483,8 +652,12 @@ export function TripOrcamentoPanel({
                             ))}
                         </ul>
                         <div className="orc-ledger-table__footer" role="row">
-                            <span className="orc-ledger-table__foot-label">Soma dos tetos</span>
-                            <span className="orc-ledger-table__foot-value">{formatBRL(snap.totalCaps)}</span>
+                            <span className="orc-ledger-table__foot-label">
+                                {perspective === 'month' ? `Desembolso em ${monthShortPt(activeMonthKey)}` : 'Soma dos tetos'}
+                            </span>
+                            <span className="orc-ledger-table__foot-value">
+                                {perspective === 'month' ? formatBRL(monthDueTotal) : formatBRL(snap.totalCaps)}
+                            </span>
                         </div>
                         <OrcLedgerPagination
                             id="orc-cat"
@@ -693,6 +866,7 @@ function OrcLedgerPagination({
 
 function CategoryBudgetRow({
     row,
+    perspective,
     defaultLabel,
     cap,
     isCustom,
@@ -709,8 +883,13 @@ function CategoryBudgetRow({
         icon: string;
         color?: OrcamentoCategoryColorKey;
         used: number;
+        pct: number;
+        paid: number;
+        toPay: number;
+        monthDue: number;
         pay: { pixPaid: number; cardCommitted: number; cardInstallmentMonthly: number };
     };
+    perspective: OrcamentoPerspective;
     defaultLabel: string;
     cap: number;
     isCustom?: boolean;
@@ -721,7 +900,7 @@ function CategoryBudgetRow({
     onEditAppearance: () => void;
     onOpen: () => void;
 }) {
-    const pct = cap > 0 ? Math.min(100, Math.round((row.used / cap) * 100)) : 0;
+    const pct = row.pct;
     const over = cap > 0 && row.used > cap;
     const accent = over ? 'var(--v-coral)' : orcamentoCategoryColorCss(row.color);
 
@@ -751,18 +930,29 @@ function CategoryBudgetRow({
                     onCommit={onLabelChange}
                 />
             </span>
-            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
-                {formatBRL(row.pay.pixPaid)}
-            </span>
-            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
-                {formatBRL(row.pay.cardCommitted)}
-            </span>
-            <span
-                className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
-                role="cell"
-            >
-                <strong>{formatBRL(row.used)}</strong>
-            </span>
+            {perspective === 'total' ? (
+                <>
+                    <span
+                        className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
+                        role="cell"
+                    >
+                        <strong>{formatBRL(row.used)}</strong>
+                    </span>
+                    <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                        {formatBRL(row.paid)}
+                    </span>
+                    <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                        {formatBRL(row.toPay)}
+                    </span>
+                </>
+            ) : (
+                <span
+                    className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
+                    role="cell"
+                >
+                    <strong>{formatBRL(row.monthDue)}</strong>
+                </span>
+            )}
             <span className="orc-ledger-table__cell orc-ledger-table__cell--cap" role="cell">
                 <CategoryCapControl cap={cap} label={row.label} onCapChange={onCapChange} onClear={onClear} />
             </span>

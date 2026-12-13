@@ -12,6 +12,8 @@ type PaymentSlice = {
 };
 
 type Props = {
+    mode: 'total' | 'month';
+    monthLabel: string;
     total: number;
     pixPaid: number;
     cardSingle: number;
@@ -27,6 +29,8 @@ const PAYMENT_COLORS: Record<PaymentSliceKey, string> = {
 };
 
 export function OrcamentoPaymentDonut({
+    mode,
+    monthLabel,
     total,
     pixPaid,
     cardSingle,
@@ -105,7 +109,11 @@ export function OrcamentoPaymentDonut({
             <div className={`orc-donut__stage orc-donut__stage--categories${empty ? ' is-empty' : ''}`}>
                 <div className={`orc-donut__figure orc-donut__figure--categories${empty ? ' is-empty' : ''}`}>
                     <svg className="orc-donut__svg" viewBox={`0 0 ${vb} ${vb}`} role="img" aria-labelledby={listId}>
-                        <title id={listId}>Total da viagem por forma de pagamento</title>
+                        <title id={listId}>
+                            {mode === 'month'
+                                ? `Desembolsos de ${monthLabel} por forma de pagamento`
+                                : 'Total da viagem por forma de pagamento'}
+                        </title>
                         <circle cx={cx} cy={cy} r={r} className="orc-donut__track" strokeWidth={stroke} fill="none" />
                         {!empty ? (
                             <g transform={`rotate(-90 ${cx} ${cy})`}>
@@ -151,7 +159,9 @@ export function OrcamentoPaymentDonut({
                             </>
                         ) : (
                             <>
-                                <span className="orc-donut__center-label">{empty ? 'Sem gastos' : 'Total viagem'}</span>
+                                <span className="orc-donut__center-label">
+                                    {empty ? 'Sem gastos' : mode === 'month' ? monthLabel : 'Total viagem'}
+                                </span>
                                 <strong className="orc-donut__center-val orc-donut__center-val--coral">
                                     {empty ? '—' : formatBRL(total)}
                                 </strong>

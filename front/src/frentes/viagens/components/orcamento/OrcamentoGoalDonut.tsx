@@ -3,6 +3,7 @@ import { formatBRL } from '../../utils/map-utils';
 
 type Props = {
     effectiveGoal: number;
+    totalCaps: number;
     saldoDisponivel: number;
     usadoViagem: number;
     faltaJuntar: number;
@@ -19,14 +20,15 @@ function goalSliceColor(key: SliceKey): string {
 }
 
 const LABELS: Record<SliceKey, string> = {
-    saved: 'No cofrinho',
-    used: 'Saiu do cofrinho',
+    saved: 'Saldo disponível',
+    used: 'Usado na viagem',
     still: 'Falta juntar'
 };
 
 /** Meta: saldo no cofrinho, o que já saiu de lá e o que falta juntar. */
 export function OrcamentoGoalDonut({
     effectiveGoal,
+    totalCaps,
     saldoDisponivel,
     usadoViagem,
     faltaJuntar
@@ -70,6 +72,16 @@ export function OrcamentoGoalDonut({
 
     return (
         <div className="orc-donut orc-donut--goal" aria-label="Progresso do cofrinho em direção à meta">
+            <ul className="orc-donut-goal__summary" aria-label="Orçamento e meta de acumulação">
+                <li>
+                    <span>Orçamento da viagem</span>
+                    <strong>{formatBRL(totalCaps)}</strong>
+                </li>
+                <li>
+                    <span>Meta de acumulação</span>
+                    <strong>{formatBRL(effectiveGoal)}</strong>
+                </li>
+            </ul>
             <div className={`orc-donut__stage${empty ? ' is-empty' : ''}`}>
                 <div className={`orc-donut__figure${empty ? ' is-empty' : ''}`}>
                     <svg className="orc-donut__svg" viewBox={`0 0 ${vb} ${vb}`} role="img" aria-labelledby={listId}>
