@@ -2064,6 +2064,22 @@
     color: color-mix(in srgb, var(--v-tinta) 90%, transparent);
 }
 
+#viagens-page .orc-donut--goal {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#viagens-page .orc-donut-goal__summary {
+    flex-shrink: 0;
+}
+
+#viagens-page .orc-donut--goal .orc-donut__stage {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
 #viagens-page .orc-table-section__head {
     display: flex;
     align-items: center;
