@@ -9,6 +9,7 @@ import { formatBRL } from '../../utils/map-utils';
 import type { TripDraft } from '../ViagemFicha';
 import {
     buildOrcamentoSnapshot,
+    depositsByMonthKey,
     ORCAMENTO_CATEGORIES,
     defaultOrcamentoCategoryLabel,
     isBuiltinOrcamentoCategory,
@@ -33,7 +34,9 @@ import {
     normalizePaymentMethod
 } from '@motor/viagens/trip-expense-payment.js';
 import { monthAndYear } from '@motor/viagens/calendar-format.js';
+import { monthKeyFromDayKey, monthKeysInclusive } from '@motor/viagens/trip-reserve-pace-engine.js';
 import { OrcamentoOverview, type OrcamentoPerspective } from './OrcamentoOverview';
+import { type FlowRow } from './OrcamentoFlowPanel';
 import { PiggyHistoryPop } from './PiggyHistoryPop';
 import '../../styles/orcamento-workspace.css';
 
@@ -57,6 +60,80 @@ function monthKeysFromExpenses(expenses: TripExpense[], fallback: string): strin
     }
     if (!set.size) set.add(fallback);
     return [...set].sort();
+}
+
+function minMonthKey(a: string, b: string): string {
+    return a.localeCompare(b) <= 0 ? a : b;
+}
+
+function maxMonthKey(a: string, b: string): string {
+    return a.localeCompare(b) >= 0 ? a : b;
+}
+
+function orcamentoFlowMonthRange(
+    expenses: TripExpense[],
+    currentMonthKey: string,
+    endsOn: string
+): string[] {
+    const shareMonths = monthKeysFromExpenses(expenses, currentMonthKey);
+    const firstShare = shareMonths[0] ?? currentMonthKey;
+    const lastShare = shareMonths.at(-1) ?? currentMonthKey;
+    const tripEnd = monthKeyFromDayKey(endsOn) ?? lastShare;
+    const from = minMonthKey(currentMonthKey, firstShare);
+    const to = maxMonthKey(tripEnd, lastShare);
+    return monthKeysInclusive(from, to);
+}
+
+function monthFlowDues(expenses: TripExpense[], monthKey: string) {
+    let rendaDue = 0;
+    let outraDue = 0;
+    let cofrinhoDue = 0;
+    for (const expense of expenses) {
+        for (const share of installmentShares(expense)) {
+            if (!share.dueKey.startsWith(monthKey)) continue;
+            if (!share.confirmed) {
+                cofrinhoDue += share.amount;
+            } else if (share.source === 'renda_mensal') {
+                rendaDue += share.amount;
+            } else if (share.source === 'outra') {
+                outraDue += share.amount;
+            } else if (share.source === 'cofrinho') {
+                cofrinhoDue += share.amount;
+            }
+        }
+    }
+    rendaDue = roundMoney(rendaDue);
+    outraDue = roundMoney(outraDue);
+    cofrinhoDue = roundMoney(cofrinhoDue);
+    return {
+        rendaDue,
+        outraDue,
+        externalDue: roundMoney(rendaDue + outraDue),
+        cofrinhoDue
+    };
+}
+
+function buildOrcamentoFlowRows(
+    expenses: TripExpense[],
+    snap: ReturnType<typeof buildOrcamentoSnapshot>,
+    startsOn: string,
+    endsOn: string,
+    depositsByMonth: Record<string, number>
+): FlowRow[] {
+    const contributionSet = new Set(snap.contributionMonthKeys);
+    const embarkMonth = monthKeyFromDayKey(startsOn);
+    const monthlyNeed = snap.monthlyNeed ?? 0;
+    return orcamentoFlowMonthRange(expenses, snap.pace.currentMonthKey, endsOn).map((monthKey) => {
+        const dues = monthFlowDues(expenses, monthKey);
+        return {
+            monthKey,
+            label: monthAndYear(monthKey) || monthShortPt(monthKey),
+            embark: embarkMonth === monthKey,
+            aporteRealizado: depositsByMonth[monthKey] ?? 0,
+            aportePrevisto: contributionSet.has(monthKey) ? monthlyNeed : 0,
+            ...dues
+        };
+    });
 }
 
 function tripExpensesForCategory(expenses: TripExpense[], categoryId: string): TripExpense[] {
@@ -484,6 +561,11 @@ export function TripOrcamentoPanel({
     );
     const flowMonthIndex = flowMonthKeys.indexOf(activeMonthKey);
 
+    const flowRows = useMemo(() => {
+        const depositsByMonth = depositsByMonthKey(snap.deposits);
+        return buildOrcamentoFlowRows(tripExpenses, snap, draft.startsOn, draft.endsOn, depositsByMonth);
+    }, [tripExpenses, snap, draft.startsOn, draft.endsOn]);
+
     const categoryRows = useMemo(
         () =>
             snap.categoryRows.map((row) => ({
@@ -526,6 +608,7 @@ export function TripOrcamentoPanel({
                 perspective={perspective}
                 monthLabel={monthLabel}
                 monthPayment={monthPayment}
+                flowRows={flowRows}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onOpenAporte={() => setAporteOpen(true)}
             />

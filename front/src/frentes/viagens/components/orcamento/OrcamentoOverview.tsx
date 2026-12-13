@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { formatBRL } from '../../utils/map-utils';
 import type { buildOrcamentoSnapshot } from './orcamento-model';
 import { depositsByMonthKey, monthShortPt } from './orcamento-model';
 import { OrcamentoGoalDonut } from './OrcamentoGoalDonut';
 import { OrcamentoPaymentDonut } from './OrcamentoPaymentDonut';
+import { OrcamentoFlowPanel, type FlowRow } from './OrcamentoFlowPanel';
 
 type Snap = ReturnType<typeof buildOrcamentoSnapshot>;
 
@@ -17,11 +19,14 @@ type MonthPayment = {
     cardInstallmentMonthly: number;
 };
 
+type AportesView = 'aportes' | 'fluxo';
+
 type Props = {
     snap: Snap;
     perspective: OrcamentoPerspective;
     monthLabel: string;
     monthPayment: MonthPayment;
+    flowRows: FlowRow[];
     onOpenHistory: () => void;
     onOpenAporte: () => void;
 };
@@ -31,9 +36,11 @@ export function OrcamentoOverview({
     perspective,
     monthLabel,
     monthPayment,
+    flowRows,
     onOpenHistory,
     onOpenAporte
 }: Props) {
+    const [aportesView, setAportesView] = useState<AportesView>('aportes');
     const depositsByMonth = depositsByMonthKey(snap.deposits);
 
     return (
@@ -95,7 +102,32 @@ export function OrcamentoOverview({
                     </li>
                 </ul>
 
-                <PaceMonthCalendar snap={snap} depositsByMonth={depositsByMonth} />
+                <div className="orc-aportes__views" role="tablist" aria-label="Cofrinho">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={aportesView === 'aportes'}
+                        className={`orc-aportes__view-btn${aportesView === 'aportes' ? ' is-active' : ''}`}
+                        onClick={() => setAportesView('aportes')}
+                    >
+                        Aportes
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={aportesView === 'fluxo'}
+                        className={`orc-aportes__view-btn${aportesView === 'fluxo' ? ' is-active' : ''}`}
+                        onClick={() => setAportesView('fluxo')}
+                    >
+                        Fluxo
+                    </button>
+                </div>
+
+                {aportesView === 'aportes' ? (
+                    <PaceMonthCalendar snap={snap} depositsByMonth={depositsByMonth} />
+                ) : (
+                    <OrcamentoFlowPanel rows={flowRows} monthlyNeed={snap.monthlyNeed ?? 0} />
+                )}
 
             </article>
 
