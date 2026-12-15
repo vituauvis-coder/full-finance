@@ -65,6 +65,7 @@ export type ExpenseFormPayload = {
     isPaid: boolean;
     installmentCount?: number;
     cashOutConfirmedPeriods?: string | null;
+    cashOutPaidOn?: string | null;
     recurringMonthly?: boolean;
     isFixed?: boolean;
     isCofrinho?: boolean;
@@ -74,6 +75,8 @@ export type ExpenseFormPayload = {
     paidFromCofrinho?: boolean;
     /** `one` | `future` | `all` — só quando a saída pertence a `recurrenceGroupId`. */
     recurrenceEditScope?: 'one' | 'future' | 'all';
+    /** Projeção de um mês futuro: a troca de cartão começa neste dia, sem alterar a cobrança já lançada. */
+    seriesAccountFrom?: string | null;
     /** Limita série «Recorrente mensal» na criação (YYYY-MM-DD). */
     seriesEndDate?: string | null;
 };

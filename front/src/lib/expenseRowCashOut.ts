@@ -14,6 +14,7 @@ import {
     expenseListDisplayDueDate,
     recurringMonthlyOccurrenceInPeriod
 } from '@motor/dinheiro/expense-list-period.js';
+import { removeCashOutPaidOnKeys } from '@motor/dinheiro/cash-out-periods.js';
 import {
     calendarDayKeyFromDate,
     getFinancePreferences,
@@ -160,6 +161,8 @@ export function cashOutRemovalKeysForDueDate(due: Date): string[] {
     return [calendarDayKeyFromDate(due), monthKeyFromDate(due)];
 }
 
+export { removeCashOutPaidOnKeys };
+
 /** Vencimento da parcela (ou do lançamento) que cai no período filtrado da lista. */
 export function expenseDueInListPeriod(
     expense: Movement,
@@ -260,6 +263,12 @@ export function expenseRowAppearsPaid(
             return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
         }
         return false;
+    }
+
+    if (listPeriod && creditCard) {
+        const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
+        if (!due) return false;
+        return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);
     }
 
     if (listPeriod && account && !isCreditCardType(account.type)) {

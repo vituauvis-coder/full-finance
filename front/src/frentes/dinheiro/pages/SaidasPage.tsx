@@ -60,6 +60,7 @@ import {
     expenseRowAppearsPaid,
     expenseRowCanConfirmCashOut,
     filterCashOutConfirmedAfterRemoval,
+    removeCashOutPaidOnKeys,
     planExpenseUnpaidCashOutToggle,
     resolveExpenseToggleExpenseId
 } from '../../../lib/expenseRowCashOut';
@@ -597,7 +598,57 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
     const onToggleStatus = useCallback(
         async (m: Movement) => {
             if (statusBusy.has(m.id)) return;
-            if (isExpenseInvoiceRowId(m.id)) return;
+            if (isExpenseInvoiceRowId(m.id)) {
+                const accountId = String(m.accountId ?? '').trim();
+                const lines = (ledgerSplit.faturaLines ?? []).filter(
+                    (line) => String(line.accountId ?? '') === accountId
+                );
+                if (!lines.length) return;
+                const linePaid = (line: Movement) => {
+                    if (isExpenseInstallmentTableRow(line)) {
+                        return !!(line as ExpenseInstallmentTableRow).__instParcelPaid;
+                    }
+                    const acc = resolveExpenseMovementAccount(line, data?.userAccounts);
+                    return expenseRowAppearsPaid(line, acc, userProfile, statusListPeriod);
+                };
+                const pending = lines.filter((line) => !linePaid(line));
+                if (!pending.length) return;
+                const ok = await confirm({
+                    title: 'Pagar fatura?',
+                    message: `Marcar as ${pending.length} compra${pending.length === 1 ? '' : 's'} desta fatura como pagas.`,
+                    confirmLabel: 'Pagar fatura',
+                    tone: 'accent'
+                });
+                if (!ok) return;
+                setStatusBusy((prev) => new Set(prev).add(m.id));
+                try {
+                    for (const line of pending) {
+                        const inst = line as ExpenseInstallmentTableRow;
+                        const baseId = line.id.includes('::inst-')
+                            ? line.id.split('::inst-')[0]!
+                            : line.id;
+                        const stored =
+                            data?.userExpenses?.find((e) => e.id === baseId) ?? line;
+                        const acc = resolveExpenseMovementAccount(stored, data?.userAccounts);
+                        const due =
+                            inst.__instDueDate ??
+                            expenseDueInListPeriod(stored, acc, userProfile, statusListPeriod);
+                        const key =
+                            inst.__instPeriodKey ??
+                            (due ? calendarDayKeyFromDate(due) : undefined);
+                        if (!key) continue;
+                        await confirmExpenseCashOut(baseId, key);
+                    }
+                    await refresh();
+                } finally {
+                    setStatusBusy((prev) => {
+                        const next = new Set(prev);
+                        next.delete(m.id);
+                        return next;
+                    });
+                }
+                return;
+            }
             const baseExp =
                 isExpenseInstallmentTableRow(m) && m.id.includes('::inst-')
                     ? data?.userExpenses?.find((e) => e.id === m.id.split('::inst-')[0]!) ?? m
@@ -672,10 +723,8 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         });
                         return true;
                     }
-                    const nextJson = filterCashOutConfirmedAfterRemoval(
-                        expense,
-                        cashOutRemovalKeysForDueDate(resolvedDue)
-                    );
+                    const removalKeys = cashOutRemovalKeysForDueDate(resolvedDue);
+                    const nextJson = filterCashOutConfirmedAfterRemoval(expense, removalKeys);
                     await withStatusBusy(async () => {
                         await updateExpense(expense.id, {
                             description: String(expense.description ?? ''),
@@ -684,13 +733,14 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                             category: String(expense.category ?? ''),
                             subcategory: expense.subcategory ?? null,
                             date: movementFromFormDate(expense),
-                            isPaid: expense.isPaid !== false,
+                            isPaid: nParc <= 1 ? false : expense.isPaid !== false,
                             installmentCount: nParc,
                             isFixed:
                                 expense.isFixed === true ||
                                 expense.isFixed === 'true' ||
                                 expense.isFixed === 1,
-                            cashOutConfirmedPeriods: nextJson
+                            cashOutConfirmedPeriods: nextJson,
+                            cashOutPaidOn: removeCashOutPaidOnKeys(expense, removalKeys)
                         });
                         await refresh();
                     });
@@ -985,6 +1035,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             data?.userExpenses,
             userProfile,
             statusListPeriod,
+            ledgerSplit.faturaLines,
             refresh,
             statusBusy,
             playMarkPaidWithMaybeInvoiceFanfare,
@@ -1004,6 +1055,16 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             return data?.userExpenses.find((e) => e.id === id) ?? m;
         },
         [data?.userExpenses]
+    );
+
+    const editingFromListRow = useCallback(
+        (m: Movement) => {
+            const base = resolveExpenseBaseRow(m);
+            const from = String(m.seriesAccountFrom ?? '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return base;
+            return { ...base, seriesAccountFrom: from };
+        },
+        [resolveExpenseBaseRow]
     );
 
     const openExpenseView = useCallback(
@@ -1245,7 +1306,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                     onEdit={(m) => {
                         if (isCofrinhoApplicationExtratoRow(m)) return;
                         setSplitSeed(null);
-                        setEditing(resolveExpenseBaseRow(m));
+                        setEditing(editingFromListRow(m));
                         setModalOpen(true);
                     }}
                     onView={openExpenseView}
@@ -1314,7 +1375,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         onEdit={(m) => {
                             if (isCofrinhoApplicationExtratoRow(m)) return;
                             setSplitSeed(null);
-                            setEditing(resolveExpenseBaseRow(m));
+                            setEditing(editingFromListRow(m));
                             setModalOpen(true);
                         }}
                         onDelete={(m) => {

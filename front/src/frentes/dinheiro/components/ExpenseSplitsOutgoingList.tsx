@@ -3,7 +3,7 @@ import type { ExpenseSplitRequest } from '../../../lib/types/finance';
 import { formatBRL } from '../../../lib/format';
 import { useConfirm } from '../../../components/ui/confirm';
 import { cancelExpenseSplitRequest } from '../api/expenseSplits';
-import { normalizeSplitScope } from '@motor/dinheiro/split-net.js';
+import { normalizeSplitScope, pendingSplitLedgerShareAmount } from '@motor/dinheiro/split-net.js';
 
 type Props = {
     pending: ExpenseSplitRequest[];
@@ -44,10 +44,22 @@ export function ExpenseSplitsOutgoingList({ pending, currency, onChanged }: Prop
             {pending.map((s) => {
                 const name = s.recipient?.name || s.recipient?.email || 'Destinatário';
                 const desc = s.sourceExpense?.description || 'Saída';
+                const nShare = Math.max(
+                    1,
+                    parseInt(String(s.sourceInstallmentCount ?? s.sourceExpense?.installmentCount ?? '1'), 10) ||
+                        1
+                );
+                const perParcel =
+                    normalizeSplitScope(s.splitScope) === 'FULL_EXPENSE' && nShare >= 2;
                 const scopeTxt =
                     normalizeSplitScope(s.splitScope) === 'INSTALLMENT' && s.targetInstallmentIndex
                         ? ` · Parcela ${s.targetInstallmentIndex}`
-                        : '';
+                        : perParcel
+                          ? ' · por parcela'
+                          : '';
+                const shown = perParcel
+                    ? pendingSplitLedgerShareAmount(s, s.sourceExpense)
+                    : Number(s.amount) || 0;
                 return (
                     <li key={s.id} className="expense-splits-panel__card" data-split-id={s.id}>
                         <div className="expense-splits-panel__card-body">
@@ -60,7 +72,7 @@ export function ExpenseSplitsOutgoingList({ pending, currency, onChanged }: Prop
                             <div className="expense-splits-panel__card-main">
                                 <strong className="expense-splits-panel__who">{name}</strong>
                                 <span className="expense-splits-panel__amount" aria-label="Valor da parte">
-                                    {formatBRL(Number(s.amount) || 0, currency)}
+                                    {formatBRL(shown, currency)}
                                 </span>
                                 <span className="expense-splits-panel__desc">
                                     {desc}

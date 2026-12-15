@@ -10,6 +10,8 @@ export type Movement = {
     accountId?: string;
     isFixed?: boolean | string | number;
     recurrenceGroupId?: string | null;
+    /** Mês civil da projeção (YYYY-MM-DD). Trocar o cartão vale a partir daqui, sem reescrever a cobrança anterior. */
+    seriesAccountFrom?: string | null;
     referenceOnly?: boolean;
     cashOutConfirmedPeriods?: string | string[] | null;
     /** Mapa JSON vencimento → dia civil em que debitou no caixa (pagamento antecipado). */

@@ -21,6 +21,22 @@ export function installmentSplitPeriodKeyMatches(splitPeriodKey, rowPeriodKey) {
     return false;
 }
 
+/**
+ * No extrato, rateio do lançamento inteiro parcelado aparece como a parte de uma parcela.
+ * O valor gravado é a soma (parte mensal × N); metade de uma parcela fica como parcela.
+ */
+export function pendingSplitLedgerShareAmount(split, expense) {
+    const amount = Number(split?.amount) || 0;
+    const n = Math.max(
+        1,
+        parseInt(String(split?.sourceInstallmentCount ?? expense?.installmentCount ?? '1'), 10) || 1
+    );
+    if (normalizeSplitScope(split?.splitScope) === 'FULL_EXPENSE' && n >= 2) {
+        return Math.round((amount / n) * 100) / 100;
+    }
+    return amount;
+}
+
 export function normalizeSplitScope(raw) {
     const scope = String(raw ?? 'FULL_EXPENSE').trim().toUpperCase();
     return scope === 'INSTALLMENT' ? 'INSTALLMENT' : 'FULL_EXPENSE';

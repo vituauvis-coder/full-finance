@@ -607,6 +607,7 @@ export function ExpenseFormModal({
             ...(editing && showRecurrenceEditScope && !seriesEditMigrateContract
                 ? { recurrenceEditScope: effectiveRecurrenceScope }
                 : {}),
+            ...(editing?.seriesAccountFrom ? { seriesAccountFrom: editing.seriesAccountFrom } : {}),
             ...(seriesEditMigrateContract ? { recurrenceEditScope: 'all' as const } : {}),
             ...(isSeriesCreate && seriesEndIso ? { seriesEndDate: seriesEndIso } : {}),
             ...(isSeriesEdit &&

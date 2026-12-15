@@ -274,6 +274,68 @@ test('conta: recurringMonthly (aluguel) aparece em todo mês a partir da 1ª cob
     assert.equal(expenseMatchesListPeriod(rent, bank, dec24, dec24End), false);
 });
 
+test('cartão: série com cobrança no mês não projeta uma segunda linha', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const gid = 'melimais';
+    const nov = {
+        id: 'nov',
+        description: 'Melimais',
+        category: 'Assinaturas',
+        amount: 10,
+        installmentCount: 1,
+        recurrenceGroupId: gid,
+        date: '2026-11-26T15:00:00.000Z',
+        accountId: 'inter'
+    };
+    const dez = {
+        ...nov,
+        id: 'dez',
+        date: '2026-12-26T15:00:00.000Z'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const rows = filterExpenseRowsForListPeriod([nov, dez], [card], dezStart, dezEnd);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, 'dez');
+    assert.equal(rows[0].recurringMonthly, undefined);
+});
+
+test('cartão: mês sem lançamento segue o cartão da última cobrança, não o da primeira', () => {
+    const pj = { id: 'pj', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const pf = { id: 'pf', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const gid = 'disney';
+    const dez = {
+        id: 'dez',
+        description: 'DisneyPlus',
+        category: 'Assinaturas',
+        amount: 29.9,
+        installmentCount: 1,
+        recurrenceGroupId: gid,
+        date: '2026-12-07T15:00:00.000Z',
+        accountId: 'pj'
+    };
+    const jan = {
+        ...dez,
+        id: 'jan',
+        date: '2027-01-07T15:00:00.000Z',
+        accountId: 'pf'
+    };
+    const fevStart = new Date(2027, 1, 1);
+    const fevEnd = new Date(2027, 1, 28, 23, 59, 59, 999);
+    const rows = filterExpenseRowsForListPeriod([dez, jan], [pj, pf], fevStart, fevEnd);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].accountId, 'pf');
+    assert.equal(rows[0].seriesAccountFrom, '2027-02-07');
+    assert.equal(rows[0].seriesSourceId, 'jan');
+
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const dezRows = filterExpenseRowsForListPeriod([dez, jan], [pj, pf], dezStart, dezEnd);
+    assert.equal(dezRows.length, 1);
+    assert.equal(dezRows[0].id, 'dez');
+    assert.equal(dezRows[0].accountId, 'pj');
+});
+
 test('Saídas: cartão referenceOnly (compra pré-âncora) entra no mês do vencimento da parcela', () => {
     const card = { id: 'c1', type: 'cartao_credito', closeDay: 4, dueDay: 10 };
     const expense = {

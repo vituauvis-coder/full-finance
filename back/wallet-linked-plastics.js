@@ -1,0 +1,80 @@
+import crypto from 'node:crypto';
+import { query } from './db.js';
+import {
+    ACCOUNT_FROM_JOIN,
+    ACCOUNT_SELECT_FIELDS,
+    accountsVisibleToUserSql,
+    assertAccountUniquenessInHousehold
+} from './household.js';
+import { missingLinkedPlasticTypes } from '../motor/dinheiro/wallet-linked-plastics.js';
+
+async function accountsRawForUser(uid) {
+    const { rows } = await query(
+        `SELECT ${ACCOUNT_SELECT_FIELDS}
+         ${ACCOUNT_FROM_JOIN}
+         WHERE ${accountsVisibleToUserSql(1)}`,
+        [uid]
+    );
+    return rows;
+}
+
+/**
+ * Cria o cartão de crédito ligado à conta-mãe quando a função está marcada
+ * e ainda não existe plástico. Débito não vira opção: o pagamento é o PIX.
+ */
+export async function ensureLinkedPlastics(uid, accountId) {
+    const accounts = await accountsRawForUser(uid);
+    const account = accounts.find((a) => String(a.id) === String(accountId));
+    if (!account) return [];
+
+    const missing = missingLinkedPlasticTypes(account, accounts);
+    const created = [];
+    for (const plasticType of missing) {
+        const id = crypto.randomUUID();
+        const isCredit = plasticType === 'cartao_credito';
+        const candidate = {
+            id,
+            name: account.name,
+            type: plasticType,
+            holderUserId: account.holderUserId ?? account.userId,
+            userId: account.userId,
+            linkedAccountId: account.id
+        };
+        try {
+            await assertAccountUniquenessInHousehold(uid, candidate);
+        } catch {
+            continue;
+        }
+        const walletFns = JSON.stringify([isCredit ? 'credit' : 'debit']);
+        await query(
+            `INSERT INTO accounts (
+                id, user_id, household_id, holder_user_id, name, type, initial_balance, holder_name,
+                plastic_tone, plastic_color, "limit", close_day, due_day, linked_account_id,
+                wallet_functions, is_primary_cash
+             ) VALUES (
+                $1,$2,$3,$4,$5,$6,0,$7,
+                $8,$9,$10,$11,$12,$13,
+                $14::jsonb,false
+             )`,
+            [
+                id,
+                account.userId,
+                account.householdId,
+                account.holderUserId ?? account.userId,
+                account.name,
+                plasticType,
+                account.holderName ?? null,
+                account.plasticTone ?? null,
+                account.plasticColor ?? null,
+                isCredit ? (account.limit ?? null) : null,
+                isCredit ? (account.closeDay ?? null) : null,
+                isCredit ? (account.dueDay ?? null) : null,
+                account.id,
+                walletFns
+            ]
+        );
+        created.push({ id, name: account.name, type: plasticType });
+        accounts.push(candidate);
+    }
+    return created;
+}

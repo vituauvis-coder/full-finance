@@ -1,3 +1,5 @@
+import { getInstallmentDueDates } from '@motor/dinheiro/credit-installments.js';
+import { normalizeSplitScope, pendingSplitLedgerShareAmount } from '@motor/dinheiro/split-net.js';
 import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-cash-outs.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import {
@@ -118,9 +120,16 @@ function isPendingSplitRequest(s: ExpenseSplitRequest): boolean {
     return String(s.status ?? '').toUpperCase() === 'PENDING';
 }
 
+function dayInViewedMonth(d: Date, year: number, monthIndex: number): number | null {
+    if (Number.isNaN(d.getTime())) return null;
+    if (d.getFullYear() !== year || d.getMonth() !== monthIndex) return null;
+    return d.getDate();
+}
+
 function rateioLedgerDay(
     s: ExpenseSplitRequest,
     expenses: Movement[],
+    accounts: Account[],
     year: number,
     monthIndex: number
 ): number | null {
@@ -128,10 +137,29 @@ function rateioLedgerDay(
         s.sourceExpense ??
         (s.sourceExpenseId ? expenses.find((e) => String(e.id) === String(s.sourceExpenseId)) : undefined);
     if (!src) return null;
-    const d = movementDate(src);
-    if (Number.isNaN(d.getTime())) return null;
-    if (d.getFullYear() !== year || d.getMonth() !== monthIndex) return null;
-    return d.getDate();
+    const purchase = movementDate(src);
+    const purchaseDay = dayInViewedMonth(purchase, year, monthIndex);
+    // O pedido entra no mês em que foi feito, mesmo se a fatura dessa compra só vence no mês seguinte.
+    if (purchaseDay != null) return purchaseDay;
+    const requestedAt = s.createdAt ? new Date(s.createdAt) : null;
+    const requestedDay = requestedAt ? dayInViewedMonth(requestedAt, year, monthIndex) : null;
+    if (requestedDay != null) return requestedDay;
+
+    const n = Math.max(
+        1,
+        parseInt(String(s.sourceInstallmentCount ?? src.installmentCount ?? '1'), 10) || 1
+    );
+    if (normalizeSplitScope(s.splitScope) !== 'FULL_EXPENSE' || n < 2) return null;
+    const acc = src.accountId ? accounts.find((a) => String(a.id) === String(src.accountId)) : undefined;
+    if (!acc || !isCreditCardType(acc.type)) return null;
+    const dues = getInstallmentDueDates(
+        purchase,
+        n,
+        acc.closeDay ?? acc.closingDay,
+        acc.dueDay ?? acc.dueDate
+    ) as Date[];
+    const hit = dues.find((d) => d.getFullYear() === year && d.getMonth() === monthIndex);
+    return hit ? hit.getDate() : null;
 }
 
 function appendRateioPendenteItems(
@@ -148,7 +176,7 @@ function appendRateioPendenteItems(
 
   const push = (s: ExpenseSplitRequest, direction: 'incoming' | 'outgoing') => {
         if (!isPendingSplitRequest(s)) return;
-        const day = rateioLedgerDay(s, expenses, year, monthIndex);
+        const day = rateioLedgerDay(s, expenses, accounts, year, monthIndex);
         if (day == null) return;
         if (filterDay != null && day !== filterDay) return;
         if (seen.has(s.id)) return;
@@ -174,7 +202,7 @@ function appendRateioPendenteItems(
                 direction === 'incoming'
                     ? `Recebido · ${who} · ${desc}`
                     : `Enviado · ${who} · ${desc}`,
-            amount: Number(s.amount) || 0,
+            amount: pendingSplitLedgerShareAmount(s, src),
             bank: acc?.name ?? '—',
             tag: direction === 'incoming' ? 'Compartilhamento · aceitar em Saídas' : 'Compartilhamento · aguardando',
             status: 'Pendente',

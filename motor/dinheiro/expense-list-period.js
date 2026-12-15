@@ -296,10 +296,9 @@ export function resolveExpenseListBounds(periodStart, periodEnd, dateFrom, dateT
     return { start, end };
 }
 
-/** Âncora (1ª cobrança) e linha modelo de cada série de assinatura no cartão (recurrenceGroupId). */
-function cardSubscriptionSeriesAnchorIndex(rows, byId) {
-    const anchorDateByGid = new Map();
-    const templateByGid = new Map();
+/** Séries de assinatura no cartão, por recurrenceGroupId. A projeção usa a última cobrança até o mês. */
+function cardSubscriptionSeriesByGroup(rows, byId) {
+    const byGid = new Map();
     for (const m of rows || []) {
         const acc = m.accountId ? byId.get(m.accountId) : undefined;
         if (!acc || !isCreditCardType(acc.type)) continue;
@@ -311,13 +310,28 @@ function cardSubscriptionSeriesAnchorIndex(rows, byId) {
         if (n >= 2) continue;
         const d = movementCivilDate(m.date);
         if (Number.isNaN(d.getTime())) continue;
-        const prev = anchorDateByGid.get(gid);
-        if (prev == null || d < prev) {
-            anchorDateByGid.set(gid, d);
-            templateByGid.set(gid, m);
+        const list = byGid.get(gid);
+        if (list) list.push(m);
+        else byGid.set(gid, [m]);
+    }
+    return byGid;
+}
+
+/** Última cobrança da série com data até o fim do período — é o cartão que segue nos meses seguintes. */
+function latestCardSubscriptionOnOrBefore(series, periodEnd) {
+    const end = periodEnd instanceof Date ? periodEnd : new Date(periodEnd);
+    if (Number.isNaN(end.getTime())) return null;
+    let best = null;
+    let bestT = -Infinity;
+    for (const m of series || []) {
+        const d = movementCivilDate(m.date);
+        if (Number.isNaN(d.getTime()) || d.getTime() > end.getTime()) continue;
+        if (d.getTime() >= bestT) {
+            bestT = d.getTime();
+            best = m;
         }
     }
-    return { anchorDateByGid, templateByGid };
+    return best;
 }
 
 /** Trata série «1 linha por mês» no cartão como assinatura contínua na lista. */
@@ -374,27 +388,33 @@ export function filterExpenseRowsForListPeriod(rows, accounts, periodStart, peri
         opts.dateTo
     );
     const byId = new Map((accounts || []).map((a) => [a.id, a]));
-    const { anchorDateByGid, templateByGid } = cardSubscriptionSeriesAnchorIndex(rows, byId);
-    const periodOrd = start.getFullYear() * 12 + start.getMonth();
-    const projectedGidInPeriod = new Set();
+    const seriesByGid = cardSubscriptionSeriesByGroup(rows, byId);
+    const coveredGid = new Set();
     const out = [];
 
     for (const m of rows || []) {
         if (expenseHideShadowContractAmongSeriesPeers(m, rows)) continue;
         const acc = m.accountId ? byId.get(m.accountId) : undefined;
-        if (expenseMatchesListPeriod(m, acc, start, end)) {
-            out.push(m);
-            continue;
-        }
+        if (!expenseMatchesListPeriod(m, acc, start, end)) continue;
+        out.push(m);
         const gid = String(m.recurrenceGroupId ?? m.recurrence_group_id ?? '').trim();
-        if (!gid || !templateByGid.has(gid)) continue;
-        if (String(templateByGid.get(gid).id) !== String(m.id)) continue;
-        const anchor = anchorDateByGid.get(gid);
-        const virtual = cardSubscriptionSeriesAsRecurringTemplate(m, anchor);
+        if (gid && seriesByGid.has(gid)) coveredGid.add(gid);
+    }
+
+    for (const [gid, series] of seriesByGid) {
+        if (coveredGid.has(gid)) continue;
+        const template = latestCardSubscriptionOnOrBefore(series, end);
+        if (!template) continue;
+        const anchor = movementCivilDate(template.date);
+        const acc = template.accountId ? byId.get(template.accountId) : undefined;
+        const virtual = cardSubscriptionSeriesAsRecurringTemplate(template, anchor);
         if (!virtual || !expenseMatchesListPeriod(virtual, acc, start, end)) continue;
-        const periodKey = `${gid}::${periodOrd}`;
-        if (projectedGidInPeriod.has(periodKey)) continue;
-        projectedGidInPeriod.add(periodKey);
+        const occurrence = recurringMonthlyOccurrenceInPeriod(virtual, start, end, acc);
+        if (occurrence) {
+            virtual.seriesAccountFrom = calendarDayKeyFromDate(occurrence);
+            virtual.seriesSourceId = String(template.id);
+            virtual.seriesRecurrenceGroupId = gid;
+        }
         out.push(virtual);
     }
     return out;

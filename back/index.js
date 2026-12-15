@@ -100,6 +100,7 @@ import { isCreditCardType } from '../motor/dinheiro/account-type.js';
 import { isCardFaturaLinkedSubscription } from '../motor/dinheiro/credit-installments.js';
 import { buildPendingCashOutItems } from '../legacy-web/js/features/finance/pending-cash-outs.js';
 import { isCashBalanceAccountType } from '../legacy-web/js/core/utils.js';
+import { ensureLinkedPlastics } from './wallet-linked-plastics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -825,6 +826,16 @@ function expensePayloadFromBody(body, uid) {
                 typeof body.cashOutConfirmedPeriods === 'string'
                     ? body.cashOutConfirmedPeriods
                     : JSON.stringify(body.cashOutConfirmedPeriods);
+        }
+    }
+    if (body && 'cashOutPaidOn' in body) {
+        if (body.cashOutPaidOn == null || body.cashOutPaidOn === '') {
+            out.cashOutPaidOn = '{}';
+        } else {
+            out.cashOutPaidOn =
+                typeof body.cashOutPaidOn === 'string'
+                    ? body.cashOutPaidOn
+                    : JSON.stringify(body.cashOutPaidOn);
         }
     }
     if (body && 'tripId' in body) {
@@ -2364,6 +2375,135 @@ app.post('/api/expenses', requireAuth, async (req, res) => {
     }
 });
 
+function civilMonthIndex(d) {
+    return d.getFullYear() * 12 + d.getMonth();
+}
+
+/**
+ * Edição de um mês projetado da assinatura: grava esse mês (e os seguintes, se o escopo pedir)
+ * no cartão novo e deixa a cobrança anterior no cartão em que ela já caiu.
+ */
+async function applySeriesAccountFromMonth(uid, existing, data, body, scope) {
+    const gid = String(existing?.recurrenceGroupId ?? '').trim();
+    if (!gid || scope === 'all') return null;
+    const fromIso = String(body?.seriesAccountFrom ?? '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromIso)) return null;
+    const from = new Date(`${fromIso}T12:00:00`);
+    const existingDate = new Date(existing.date);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(existingDate.getTime())) return null;
+    if (civilMonthIndex(from) <= civilMonthIndex(existingDate)) return null;
+
+    const monthStart = new Date(from.getFullYear(), from.getMonth(), 1, 0, 0, 0, 0);
+    const nextMonth = new Date(from.getFullYear(), from.getMonth() + 1, 1, 0, 0, 0, 0);
+    const { rows: monthRows } = await query(
+        `SELECT id
+         FROM expenses
+         WHERE user_id = $1
+           AND recurrence_group_id = $2
+           AND date >= $3
+           AND date < $4
+         ORDER BY date
+         LIMIT 1`,
+        [uid, gid, monthStart, nextMonth]
+    );
+
+    let targetId = monthRows[0]?.id ?? null;
+    if (targetId) {
+        await query(
+            `UPDATE expenses
+             SET account_id = $3,
+                 category = $4,
+                 subcategory = $5,
+                 amount = $6,
+                 description = $7
+             WHERE user_id = $1 AND id = $2`,
+            [
+                uid,
+                targetId,
+                data.accountId,
+                data.category,
+                data.subcategory,
+                data.amount,
+                data.description
+            ]
+        );
+    } else {
+        targetId = crypto.randomUUID();
+        const refOnly = await referenceOnlyForUserMovement(uid, from);
+        await query(
+            `INSERT INTO expenses (
+                id, user_id, account_id, category, subcategory, amount, description,
+                date, created_at, is_paid, is_cofrinho, installment_count,
+                recurring_monthly, recurrence_group_id, is_fixed, reference_only
+             ) VALUES (
+                $1,$2,$3,$4,$5,$6,$7,
+                $8, now(), false, $9, 1,
+                false, $10, $11, $12
+             )`,
+            [
+                targetId,
+                uid,
+                data.accountId,
+                data.category,
+                data.subcategory,
+                data.amount,
+                data.description,
+                from,
+                data.isCofrinho ?? false,
+                gid,
+                data.isFixed ?? false,
+                refOnly
+            ]
+        );
+    }
+
+    if (scope === 'future') {
+        await query(
+            `UPDATE expenses
+             SET account_id = $3,
+                 category = $4,
+                 subcategory = $5,
+                 amount = $6,
+                 description = $7
+             WHERE user_id = $1
+               AND recurrence_group_id = $2
+               AND date >= $8
+               AND id <> $9`,
+            [
+                uid,
+                gid,
+                data.accountId,
+                data.category,
+                data.subcategory,
+                data.amount,
+                data.description,
+                monthStart,
+                existing.id
+            ]
+        );
+    }
+
+    const { rows } = await query(
+        `SELECT
+            id,
+            user_id AS "userId",
+            account_id AS "accountId",
+            category,
+            subcategory,
+            amount,
+            description,
+            date,
+            is_paid AS "isPaid",
+            installment_count AS "installmentCount",
+            recurring_monthly AS "recurringMonthly",
+            recurrence_group_id AS "recurrenceGroupId"
+         FROM expenses
+         WHERE user_id = $1 AND id = $2`,
+        [uid, targetId]
+    );
+    return rows[0] || { id: targetId };
+}
+
 const putExpenseHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
@@ -2390,6 +2530,17 @@ const putExpenseHandler = async (req, res) => {
         if (existing.recurrenceGroupId != null && String(existing.recurrenceGroupId).trim() !== '') {
             data.recurrenceGroupId = String(existing.recurrenceGroupId).trim();
             normalizeMonthlySeriesExpenseFields(data);
+        }
+        const seriesSplit = await applySeriesAccountFromMonth(
+            uid,
+            existing,
+            data,
+            req.body,
+            parseRecurrenceEditScope(req.body)
+        );
+        if (seriesSplit) {
+            await safeUpsertBalanceSnapshot(uid);
+            return res.json(seriesSplit);
         }
         if (!('cashOutConfirmedPeriods' in (req.body || {}))) {
             delete data.cashOutConfirmedPeriods;
@@ -2424,6 +2575,10 @@ const putExpenseHandler = async (req, res) => {
         if ('isFixed' in data) addSet('is_fixed', data.isFixed);
         if ('cashOutConfirmedPeriods' in data)
             addSet('cash_out_confirmed_periods', data.cashOutConfirmedPeriods);
+        if ('cashOutPaidOn' in data) {
+            sets.push(`cash_out_paid_on = $${i++}::jsonb`);
+            params.push(data.cashOutPaidOn);
+        }
         if ('tripId' in req.body) addSet('trip_id', data.tripId ?? null);
         if ('tripExpenseId' in req.body) addSet('trip_expense_id', data.tripExpenseId ?? null);
         if ('paidFromCofrinho' in req.body || 'paid_from_cofrinho' in req.body) {
@@ -4168,6 +4323,7 @@ app.post('/api/accounts', requireAuth, async (req, res) => {
         if (primaryCash) {
             await clearOtherPrimaryCashAccounts(uid, id);
         }
+        await ensureLinkedPlastics(uid, id);
         const account = await fetchAccountByIdForUser(id, uid);
         await safeUpsertBalanceSnapshot(uid);
         res.json(account);
@@ -4267,6 +4423,7 @@ app.put('/api/accounts/:id', requireAuth, async (req, res) => {
             await clearOtherPrimaryCashAccounts(uid, updated.id);
             await query(`UPDATE users SET balance_offset = 0 WHERE id = $1`, [uid]);
         }
+        await ensureLinkedPlastics(uid, req.params.id);
         const fresh = await fetchAccountByIdForUser(req.params.id, uid);
         await safeUpsertBalanceSnapshot(uid);
         res.json(fresh ?? updated);

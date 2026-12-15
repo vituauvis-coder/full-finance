@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MovementsTable } from '../../../components/finance/MovementsTable';
 import { TablePaginationBar } from '../../../components/finance/TablePaginationBar';
 import { useTablePagination } from '../../../hooks/useTablePagination';
@@ -183,6 +183,12 @@ export function ExpensesTabbedLedger({
         for (const b of invoiceBundles) map.set(b.id, b);
         return map;
     }, [invoiceBundles]);
+
+    useEffect(() => {
+        if (!invoiceOpen || !activeBundle) return;
+        const next = bundlesById.get(activeBundle.id);
+        if (next && next !== activeBundle) setActiveBundle(next);
+    }, [invoiceOpen, activeBundle, bundlesById]);
 
     const ledgerPageSizeKey = MOVEMENT_LEDGER_PAGE_SIZE_KEY.expenses;
     const essentialPagination = useTablePagination(essentialRows.length, ledgerPageSizeKey);

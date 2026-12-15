@@ -7,9 +7,22 @@ import {
     getNetExpenseTotalAmount,
     installmentSplitPeriodKeyMatches,
     normalizeSplitScope,
+    pendingSplitLedgerShareAmount,
     sumAcceptedSettledFullSplitForExpense,
     sumAcceptedSettledInstallmentSplitForExpenseMonth
 } from '../../../../motor/dinheiro/split-net.js';
+
+test('extrato: lançamento inteiro parcelado mostra a parte de uma parcela', () => {
+    const expense = { installmentCount: 21, amount: 3668 };
+    const full = {
+        splitScope: 'FULL_EXPENSE',
+        sourceInstallmentCount: 21,
+        amount: 1833.93
+    };
+    assert.equal(pendingSplitLedgerShareAmount(full, expense), 87.33);
+    const parcel = { splitScope: 'INSTALLMENT', sourceInstallmentCount: 24, amount: 114.9 };
+    assert.equal(pendingSplitLedgerShareAmount(parcel, { installmentCount: 24 }), 114.9);
+});
 
 test('normalizeSplitScope', () => {
     assert.equal(normalizeSplitScope('installment'), 'INSTALLMENT');

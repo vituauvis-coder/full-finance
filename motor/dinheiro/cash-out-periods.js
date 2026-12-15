@@ -59,6 +59,32 @@ export function mergeCashOutPaidOn(existingRaw, periodKey, paidOnDayKey) {
     return JSON.stringify(base);
 }
 
+/** Tira do mapa de pagamento antecipado o vencimento desmarcado (dia e mês). */
+export function removeCashOutPaidOnKeys(expenseOrRaw, keys) {
+    const remove = new Set();
+    for (const k of keys || []) {
+        const s = String(k ?? '').trim();
+        if (!s) continue;
+        remove.add(s);
+        if (/^\d{4}-\d{2}/.test(s)) remove.add(s.slice(0, 7));
+    }
+    const source =
+        expenseOrRaw &&
+        typeof expenseOrRaw === 'object' &&
+        !Array.isArray(expenseOrRaw) &&
+        (expenseOrRaw.cashOutPaidOn != null || expenseOrRaw.cash_out_paid_on != null)
+            ? expenseOrRaw
+            : { cashOutPaidOn: expenseOrRaw };
+    const map = parseCashOutPaidOnByPeriod(source);
+    const out = {};
+    for (const [k, v] of map.entries()) {
+        if (remove.has(k)) continue;
+        if (k.length >= 7 && remove.has(k.slice(0, 7))) continue;
+        out[k] = v;
+    }
+    return JSON.stringify(out);
+}
+
 /**
  * Mantém/normaliza chaves de `cashOutConfirmedPeriods` para o cronograma atual.
  * Aceita YYYY-MM-DD ou YYYY-MM (legado / confirmação antecipada) e mapeia para o

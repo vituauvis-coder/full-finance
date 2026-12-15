@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
     calendarDayKeyFromDate,
     monthKeyFromDate,
-    normalizePaidPeriodKeysToDues
+    normalizePaidPeriodKeysToDues,
+    removeCashOutPaidOnKeys
 } from '../../../../motor/dinheiro/cash-out-periods.js';
 
 test('normalize: mantém dia canónico', () => {
@@ -37,4 +38,10 @@ test('normalize: dia diferente no mesmo mês mapeia para o vencimento', () => {
 test('normalize: chave de mês fora do cronograma some', () => {
     const dues = [new Date(2026, 10, 10)];
     assert.deepEqual(normalizePaidPeriodKeysToDues(['2027-04'], dues), []);
+});
+
+test('remove: tira o vencimento desmarcado e o mês, e mantém os outros', () => {
+    const raw = { '2026-12-07': '2026-12-08', '2027-01-07': '2026-12-08' };
+    const out = JSON.parse(removeCashOutPaidOnKeys({ cashOutPaidOn: raw }, ['2027-01-07']));
+    assert.deepEqual(out, { '2026-12-07': '2026-12-08' });
 });
