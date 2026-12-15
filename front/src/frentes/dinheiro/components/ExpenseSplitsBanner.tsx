@@ -3,6 +3,7 @@ import { useFinanceData } from '../../../app/FinanceDataProvider';
 import type { ExpenseSplitRequest, ExpenseSplitSeed } from '../../../lib/types/finance';
 import { useConfirm } from '../../../components/ui/confirm';
 import { MaterialIcon } from '../../../components/icons/MaterialIcon';
+import { normalizeSplitScope, pendingSplitLedgerShareAmount } from '@motor/dinheiro/split-net.js';
 import { rejectExpenseSplitRequest } from '../api/expenseSplits';
 import { ExpenseSplitIncomingItem } from './ExpenseSplitIncomingItem';
 
@@ -37,7 +38,7 @@ export function ExpenseSplitsBanner({ onAcceptSplit }: Props) {
         const parsedIc = parseInt(String(rawIc ?? ''), 10);
         return {
             splitRequestId: s.id,
-            splitAmount: Number(s.amount) || 0,
+            splitAmount: pendingSplitLedgerShareAmount(s, src),
             splitScope: s.splitScope,
             sourceExpense: src ?? null,
             sourceInstallmentCount:
@@ -82,13 +83,24 @@ export function ExpenseSplitsBanner({ onAcceptSplit }: Props) {
             <ul className="expense-splits-incoming__list" role="list">
                 {incoming.map((s) => {
                     const reqName = s.requester?.name || s.requester?.email || 'Solicitante';
-                    const desc = s.sourceExpense?.description || 'Rateio de despesa';
+                    const nShare = Math.max(
+                        1,
+                        parseInt(
+                            String(s.sourceInstallmentCount ?? s.sourceExpense?.installmentCount ?? '1'),
+                            10
+                        ) || 1
+                    );
+                    const perParcel =
+                        normalizeSplitScope(s.splitScope) === 'FULL_EXPENSE' && nShare >= 2;
+                    const desc =
+                        (s.sourceExpense?.description || 'Rateio de despesa') +
+                        (perParcel ? ' · por parcela' : '');
                     return (
                         <ExpenseSplitIncomingItem
                             key={s.id}
                             requesterName={reqName}
                             description={desc}
-                            amount={Number(s.amount) || 0}
+                            amount={pendingSplitLedgerShareAmount(s, s.sourceExpense)}
                             currency={currency}
                             busy={busyId === s.id}
                             onAccept={() => onAcceptSplit(buildSeed(s))}

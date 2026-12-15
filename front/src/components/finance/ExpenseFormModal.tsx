@@ -882,9 +882,11 @@ export function ExpenseFormModal({
                     <FormField
                         id="expense-amount"
                         label={
-                            expenseFormUsesPerMonthAmount(nInst, paymentIsCredit, loanCategory)
-                                ? 'Valor por mensalidade (R$)'
-                                : 'Valor (R$)'
+                            fromRateio && nInst >= 2
+                                ? 'Valor por parcela (R$)'
+                                : expenseFormUsesPerMonthAmount(nInst, paymentIsCredit, loanCategory)
+                                  ? 'Valor por mensalidade (R$)'
+                                  : 'Valor (R$)'
                         }
                     >
                         <FormInput
