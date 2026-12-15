@@ -55,6 +55,46 @@ export function periodFromMonthIndex(monthIndex: number) {
     return `month-${mi}`;
 }
 
+const CIVIL_YEAR_MIN = 1970;
+const CIVIL_YEAR_MAX = 2100;
+
+/**
+ * Setas ‹ › do stepper civil: avança/recua um mês (dez → jan do ano seguinte).
+ */
+export function stepCivilMonth(
+    period: string,
+    civilYear: number,
+    delta: -1 | 1,
+    now = new Date()
+): { period: string; year: number } {
+    let monthIndex = monthIndexFromPeriod(period, now.getMonth());
+    let year = civilYear;
+
+    if (isCivilYearPeriod(period)) {
+        monthIndex = delta < 0 ? 11 : 0;
+        if (delta < 0) year -= 1;
+    } else if (isAllYearsPeriod(period)) {
+        monthIndex = now.getMonth();
+        year = defaultCivilYear(now);
+    }
+
+    monthIndex += delta;
+    while (monthIndex < 0) {
+        monthIndex += 12;
+        year -= 1;
+    }
+    while (monthIndex > 11) {
+        monthIndex -= 12;
+        year += 1;
+    }
+
+    if (year < CIVIL_YEAR_MIN || year > CIVIL_YEAR_MAX) {
+        return { period, year: civilYear };
+    }
+
+    return { period: periodFromMonthIndex(monthIndex), year };
+}
+
 /** Mês usado na grade de instituições da Carteira quando o período é «ano inteiro». */
 export function walletCatalogMonthIndex(period: string, civilYear: number, now = new Date()) {
     if (isCivilYearPeriod(period)) {
