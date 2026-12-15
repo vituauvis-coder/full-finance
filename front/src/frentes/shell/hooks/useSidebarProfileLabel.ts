@@ -5,13 +5,47 @@ import {
     sidebarProfileFromEmail,
     type SidebarProfileView
 } from '../../../lib/sidebarProfileDisplay';
+import type { UserProfile } from '../../../lib/types/finance';
 
-export function useSidebarProfileLabel(email: string, photoUrl?: string | null) {
-    const [view, setView] = useState<SidebarProfileView>(() => sidebarProfileFromEmail(email));
+function viewFromBundleProfile(email: string, profile: UserProfile | null | undefined): SidebarProfileView | null {
+    if (!profile) return null;
+    const savedName = (profile.name || '').trim();
+    if (!savedName) return null;
+    return {
+        title: savedName,
+        subtitle: email,
+        initial: savedName.charAt(0).toUpperCase()
+    };
+}
+
+function applyPhotoToSidebar(profilePhotoURL?: string | null) {
+    const img = document.getElementById('sidebar-user-photo') as HTMLImageElement | null;
+    if (!img) return;
+    if (profilePhotoURL) img.src = profilePhotoURL;
+    else img.removeAttribute('src');
+}
+
+export function useSidebarProfileLabel(
+    email: string,
+    bundleProfile?: UserProfile | null
+) {
+    const [view, setView] = useState<SidebarProfileView>(() => {
+        const fromBundle = viewFromBundleProfile(email, bundleProfile);
+        return fromBundle ?? sidebarProfileFromEmail(email);
+    });
+
+    useEffect(() => {
+        const fromBundle = viewFromBundleProfile(email, bundleProfile);
+        if (fromBundle) {
+            setView(fromBundle);
+            applyPhotoToSidebar(bundleProfile?.profilePhotoURL);
+        }
+    }, [email, bundleProfile?.name, bundleProfile?.profilePhotoURL]);
 
     useEffect(() => {
         let cancelled = false;
-        const sync = async () => {
+        const sync = async (force = false) => {
+            if (!force && bundleProfile?.name) return;
             try {
                 const data = await fetchProfile();
                 if (cancelled) return;
@@ -24,22 +58,21 @@ export function useSidebarProfileLabel(email: string, photoUrl?: string | null) 
                       }
                     : sidebarProfileFromEmail(email);
                 setView(next);
-                const img = document.getElementById('sidebar-user-photo') as HTMLImageElement | null;
-                if (img) {
-                    if (data.profilePhotoURL) img.src = data.profilePhotoURL;
-                    else img.removeAttribute('src');
-                }
+                applyPhotoToSidebar(data.profilePhotoURL);
             } catch {
                 if (!cancelled) setView(sidebarProfileFromEmail(email));
             }
         };
         void sync();
-        window.addEventListener(PROFILE_UPDATED_EVENT, sync);
+        const onProfileEvent = () => {
+            void sync(true);
+        };
+        window.addEventListener(PROFILE_UPDATED_EVENT, onProfileEvent);
         return () => {
             cancelled = true;
-            window.removeEventListener(PROFILE_UPDATED_EVENT, sync);
+            window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileEvent);
         };
-    }, [email, photoUrl]);
+    }, [email, bundleProfile?.name]);
 
     return view;
 }

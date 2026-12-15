@@ -30,8 +30,14 @@ function normalizeLifeProjectRow(p: LifeProjectRow): LifeProjectRow {
     };
 }
 
+type LifeDataPayload = Pick<
+    FinanceData,
+    'userLifeTasks' | 'userLifeTaskCategories' | 'userLifeProjects' | 'userLifeProjectTags'
+>;
+
 type Ctx = {
     loading: boolean;
+    loadingLife: boolean;
     error: string | null;
     data: FinanceData | null;
     refresh: () => Promise<void>;
@@ -65,40 +71,69 @@ const EMPTY: FinanceData = {
     userLifeProjectTags: []
 };
 
+function normalizeFinancePayload(raw: FinanceData): FinanceData {
+    const tripOutflows = raw.cofrinhoTripPayloadOutflows ?? [];
+    const preferredTripExpenseFinanceIds = preferredFinanceIdFromTripOutflows(tripOutflows);
+    return {
+        ...EMPTY,
+        ...raw,
+        userAccounts: normalizeFinanceAccounts(raw.userAccounts),
+        userExpenses: dedupeExpensesByTripExpenseId(
+            raw.userExpenses ?? [],
+            preferredTripExpenseFinanceIds
+        ),
+        userGains: raw.userGains ?? [],
+        expenseSplitRequests: raw.expenseSplitRequests ?? { incoming: [], outgoing: [] },
+        cofrinhoTripPayloadOutflows: raw.cofrinhoTripPayloadOutflows ?? [],
+        userGoals: [],
+        userLifeTasks: (raw.userLifeTasks ?? []).map((t) => normalizeLifeTaskRow(t)),
+        userLifeTaskCategories: (raw.userLifeTaskCategories ?? []).map((c) => ({
+            ...c,
+            sortOrder: Number(c.sortOrder) || 0
+        })),
+        userLifeProjects: (raw.userLifeProjects ?? []).map((p) => normalizeLifeProjectRow(p)),
+        userLifeProjectTags: raw.userLifeProjectTags ?? []
+    };
+}
+
+function mergeLifePayload(prev: FinanceData, life: LifeDataPayload): FinanceData {
+    return {
+        ...prev,
+        userLifeTasks: (life.userLifeTasks ?? []).map((t) => normalizeLifeTaskRow(t)),
+        userLifeTaskCategories: (life.userLifeTaskCategories ?? []).map((c) => ({
+            ...c,
+            sortOrder: Number(c.sortOrder) || 0
+        })),
+        userLifeProjects: (life.userLifeProjects ?? []).map((p) => normalizeLifeProjectRow(p)),
+        userLifeProjectTags: life.userLifeProjectTags ?? []
+    };
+}
+
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
+    const [loadingLife, setLoadingLife] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [data, setData] = useState<FinanceData | null>(null);
 
     const refresh = useCallback(async () => {
         try {
             setError(null);
-            const raw = await apiFetch<FinanceData>('/api/data');
-            const tripOutflows = raw.cofrinhoTripPayloadOutflows ?? [];
-            const preferredTripExpenseFinanceIds = preferredFinanceIdFromTripOutflows(tripOutflows);
-            setData({
-                ...EMPTY,
-                ...raw,
-                userAccounts: normalizeFinanceAccounts(raw.userAccounts),
-                userExpenses: dedupeExpensesByTripExpenseId(
-                    raw.userExpenses ?? [],
-                    preferredTripExpenseFinanceIds
-                ),
-                userGains: raw.userGains ?? [],
-                expenseSplitRequests: raw.expenseSplitRequests ?? { incoming: [], outgoing: [] },
-                cofrinhoTripPayloadOutflows: raw.cofrinhoTripPayloadOutflows ?? [],
-                userGoals: [],
-                userLifeTasks: (raw.userLifeTasks ?? []).map((t) => normalizeLifeTaskRow(t)),
-                userLifeTaskCategories: (raw.userLifeTaskCategories ?? []).map((c) => ({
-                    ...c,
-                    sortOrder: Number(c.sortOrder) || 0
-                })),
-                userLifeProjects: (raw.userLifeProjects ?? []).map((p) => normalizeLifeProjectRow(p))
-            });
+            const core = await apiFetch<FinanceData>('/api/data/core');
+            setData(normalizeFinancePayload(core));
+            setLoading(false);
+            setLoadingLife(true);
+            try {
+                const life = await apiFetch<LifeDataPayload>('/api/data/life');
+                setData((prev) => (prev ? mergeLifePayload(prev, life) : prev));
+            } catch (lifeErr) {
+                console.error('GET /api/data/life', lifeErr);
+            } finally {
+                setLoadingLife(false);
+            }
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Erro ao carregar dados');
-        } finally {
             setLoading(false);
+            setLoadingLife(false);
         }
     }, []);
 
@@ -181,6 +216,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     const value = useMemo(
         () => ({
             loading,
+            loadingLife,
             error,
             data,
             refresh,
@@ -188,7 +224,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
             patchUserLifeProject,
             removeUserLifeProject
         }),
-        [loading, error, data, refresh, patchUserLifeTask, patchUserLifeProject, removeUserLifeProject]
+        [loading, loadingLife, error, data, refresh, patchUserLifeTask, patchUserLifeProject, removeUserLifeProject]
     );
 
     return <FinanceDataContext.Provider value={value}>{children}</FinanceDataContext.Provider>;

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useFinanceData } from '../../../app/FinanceDataProvider';
 import { useSidebarProfileLabel } from '../hooks/useSidebarProfileLabel';
 import { MaterialIcon } from '../../../components/icons/MaterialIcon';
 import { collapseSidebarOnModuleNav } from '../sidebarCollapse';
@@ -8,7 +9,8 @@ type Props = {
 };
 
 export function SidebarProfile({ email }: Props) {
-    const profile = useSidebarProfileLabel(email);
+    const { data } = useFinanceData();
+    const profile = useSidebarProfileLabel(email, data?.userProfile);
 
     return (
         <header className="sidebar-profile-row app-sidebar__profile">

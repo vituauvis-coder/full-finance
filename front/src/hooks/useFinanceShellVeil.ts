@@ -15,8 +15,14 @@ const FINANCE_VEIL_PAGES = new Set<LegacyPageId>([
     'tarefas'
 ]);
 
-function financePageBusy(pageId: LegacyPageId, loading: boolean, hasData: boolean): boolean {
+function financePageBusy(
+    pageId: LegacyPageId,
+    loading: boolean,
+    loadingLife: boolean,
+    hasData: boolean
+): boolean {
     if (loading) return true;
+    if (pageId === 'tarefas' && loadingLife) return true;
     if (pageId === 'zero-budget' || pageId === 'cofrinhos') return !hasData;
     return false;
 }
@@ -25,10 +31,10 @@ function financePageBusy(pageId: LegacyPageId, loading: boolean, hasData: boolea
 export function useFinanceShellVeil(pageId: LegacyPageId): boolean {
     const { pathname } = useLocation();
     const active = legacyPageIdFromPath(pathname) ?? 'dashboard';
-    const { loading, data } = useFinanceData();
+    const { loading, loadingLife, data } = useFinanceData();
     const routePending = useRouteTransitionPending();
     const showDataSkeleton = useSkeletonMinDuration(
-        financePageBusy(pageId, loading, data != null)
+        financePageBusy(pageId, loading, loadingLife, data != null)
     );
 
     if (!FINANCE_VEIL_PAGES.has(pageId)) return false;

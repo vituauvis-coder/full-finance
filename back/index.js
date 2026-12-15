@@ -18,8 +18,6 @@ process.on('unhandledRejection', (err) => {
 import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { getDashboardBalanceAtPeriodEnd, setManualBalance, addLedgerEntryForMovement } from './balance-ledger.js';
 import { referenceOnlyForUserMovement } from './reference-only.js';
-import { repairUserExpenseSeries } from './repair-expense-series.js';
-import { fetchExpenseSplitBundleForUser } from './expense-splits.js';
 import {
     maybeCreateSplitReimbursementOnAccept,
     maybeCreateSplitReimbursementOnRecipientMarkedPaid
@@ -29,7 +27,7 @@ import {
     markNotificationsReadForUser,
     notifySplitRequesterOnRecipientCashOutConfirm
 } from './user-notifications.js';
-import { COFRINHO_CATEGORY, fetchCofrinhoBundle } from './cofrinho-allocation.js';
+import { COFRINHO_CATEGORY } from './cofrinho-allocation.js';
 import { fetchCofrinhoTripPayloadOutflows } from './cofrinho-trip-outflows.js';
 import {
     assertAccountAccessible,
@@ -45,7 +43,6 @@ import {
     fetchAccountByIdForUser,
     clearOtherPrimaryCashAccounts,
     assertAccountUniquenessInHousehold,
-    attachComputedCashBalances,
     ACCOUNT_SELECT_FIELDS,
     ACCOUNT_FROM_JOIN
 } from './household.js';
@@ -55,10 +52,6 @@ import { registerDomainRoutes } from './routes/register-domain-routes.js';
 import { ensureExpenseTripLinkColumns } from './migrations/expense-trip-link.js';
 import { ensureCofrinhoViagemLedgerColumns } from './migrations/cofrinho-viagem-ledger.js';
 import { ensureCofrinhoBucketGoalDeadlineColumn } from './migrations/cofrinho-bucket-goal-deadline.js';
-import { fetchUserLifeTasks } from './life-tasks.js';
-import { fetchUserLifeProjects } from './life-projects.js';
-import { fetchUserLifeProjectTags } from './life-project-tags.js';
-import { fetchUserLifeTaskCategories } from './life-task-categories.js';
 import { ensureTasksSchema } from './migrations/ensure-tasks-schema.js';
 import { ensureCofrinhoMonthlyBalancesTable } from './migrations/cofrinho-monthly-balances.js';
 import { ensureAccountWalletColumns } from './migrations/account-wallet-columns.js';
@@ -92,15 +85,19 @@ import {
     monthKeyFromDate
 } from '../motor/dinheiro/cash-out-periods.js';
 import { movementCivilDate } from '../motor/dinheiro/movement-date.js';
-import {
-    recurrenceSeriesNeedsRepair,
-    reconcileRecurrenceSeriesPeersForDisplay
-} from '../motor/dinheiro/recurrence-series-reconcile.js';
 import { isCreditCardType } from '../motor/dinheiro/account-type.js';
-import { isCardFaturaLinkedSubscription } from '../motor/dinheiro/credit-installments.js';
 import { buildPendingCashOutItems } from '../legacy-web/js/features/finance/pending-cash-outs.js';
 import { isCashBalanceAccountType } from '../legacy-web/js/core/utils.js';
 import { ensureLinkedPlastics } from './wallet-linked-plastics.js';
+import {
+    buildFinanceDataPayload,
+    buildFinanceDataLifePayload
+} from './finance-data-bundle.js';
+import {
+    consolidateRecurrenceGroupToRecurringMonthly,
+    repairRecurrenceGroupSchedule
+} from './expense-recurrence-repair.js';
+import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -195,47 +192,6 @@ function ensureDirs() {
     if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     const profileDir = path.join(UPLOAD_DIR, 'profile_pictures');
     if (!fs.existsSync(profileDir)) fs.mkdirSync(profileDir, { recursive: true });
-}
-
-function userSafe(u) {
-    if (!u) return null;
-    const { passwordHash: _, ...rest } = u;
-    return rest;
-}
-
-function toFirestoreLikeDate(isoOrObj) {
-    if (!isoOrObj) {
-        const d = new Date(0);
-        return { seconds: 0, nanoseconds: 0, toDate: () => d };
-    }
-    let d = movementCivilDate(isoOrObj);
-    if (Number.isNaN(d.getTime())) d = new Date();
-    const seconds = Math.floor(d.getTime() / 1000);
-    return { seconds, nanoseconds: 0, toDate: () => d };
-}
-
-function normalizeMovement(t) {
-    if (t == null) return t;
-    const out = { ...t, date: toFirestoreLikeDate(t.date) };
-    if (t.createdAt != null) {
-        out.createdAt = toFirestoreLikeDate(t.createdAt);
-    }
-    if (t.referenceOnly != null) out.referenceOnly = Boolean(t.referenceOnly);
-    if (t.isFixed != null) out.isFixed = Boolean(t.isFixed);
-    const src = String(t.source ?? '').trim().toLowerCase();
-    const ext = String(t.externalRef ?? t.external_ref ?? '').trim();
-    if (src === 'pluggy' || ext.startsWith('pluggy:')) {
-        const n = parseInt(String(t.installmentCount ?? t.installment_count ?? '1'), 10);
-        if (Number.isFinite(n) && n > 1) out.installmentCount = 1;
-    }
-    return out;
-}
-
-function normalizeUserDoc(u) {
-    return {
-        ...u,
-        createdAt: u.createdAt ? toFirestoreLikeDate(u.createdAt) : toFirestoreLikeDate(new Date().toISOString())
-    };
 }
 
 ensureDirs();
@@ -335,288 +291,33 @@ registerAuthRoutes(app);
 
 // --- User data bundle ---
 app.get('/api/data', requireAuth, async (req, res) => {
-    const uid = req.session.userId;
-    await ensureHouseholdForUser(uid);
-    await query(
-        `UPDATE expenses e
-         SET recurrence_group_id = NULL
-         WHERE e.user_id = $1
-           AND e.recurrence_group_id IS NOT NULL
-           AND COALESCE(e.installment_count, 1) >= 2
-           AND NOT EXISTS (
-             SELECT 1 FROM expenses s
-             WHERE s.user_id = e.user_id
-               AND s.recurrence_group_id = e.recurrence_group_id
-               AND s.id <> e.id
-           )`,
-        [uid]
-    );
-    await query(
-        `UPDATE expenses e
-         SET installment_count = 1, recurring_monthly = false
-         WHERE e.user_id = $1
-           AND e.recurrence_group_id IS NOT NULL
-           AND (e.installment_count IS DISTINCT FROM 1 OR e.recurring_monthly IS TRUE)
-           AND lower(trim(e.category)) NOT LIKE 'empr%'
-           AND lower(trim(COALESCE(e.subcategory, ''))) NOT LIKE 'empr%'
-           AND EXISTS (
-             SELECT 1 FROM expenses s
-             WHERE s.user_id = e.user_id
-               AND s.recurrence_group_id = e.recurrence_group_id
-               AND s.id <> e.id
-           )`,
-        [uid]
-    );
     try {
-        await repairUserExpenseSeries(uid, query);
+        const uid = req.session.userId;
+        res.json(await buildFinanceDataPayload(uid, { includeLife: true }));
     } catch (e) {
-        console.error('repairUserExpenseSeries', uid, e);
+        console.error('GET /api/data', e);
+        res.status(500).json({ error: e.message || 'Erro ao carregar dados' });
     }
-    const [
-        userDocRes,
-        accRes,
-        expRes,
-        gainRes,
-        debtRes,
-        debtUpdRes,
-        userNotifications,
-        cofrinhoBundle,
-        cofrinhoTripPayloadOutflows,
-        household,
-        householdMembers,
-        userLifeTasksList,
-        userLifeTaskCategoriesList,
-        userLifeProjectsList,
-        userLifeProjectTagsList
-    ] = await Promise.all([
-            query(
-                `SELECT
-                    id,
-                    email,
-                    name,
-                    password_hash AS "passwordHash",
-                    created_at AS "createdAt",
-                    currency,
-                    has_completed_tour AS "hasCompletedTour",
-                    profile_photo_url AS "profilePhotoURL",
-                    role,
-                    finance_preferences AS "financePreferences",
-                    finance_anchor_month AS "financeAnchorMonth",
-                    balance_offset AS "balanceOffset"
-                 FROM users
-                 WHERE id = $1`,
-                [uid]
-            ),
-            queryAccountsForUser(uid),
-            query(
-                `SELECT
-                    e.id,
-                    e.user_id AS "userId",
-                    e.account_id AS "accountId",
-                    e.category,
-                    e.subcategory,
-                    e.amount,
-                    e.description,
-                    e.date,
-                    e.created_at AS "createdAt",
-                    e.is_paid AS "isPaid",
-                    e.is_cofrinho AS "isCofrinho",
-                    e.installment_count AS "installmentCount",
-                    e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
-                    e.cash_out_paid_on AS "cashOutPaidOn",
-                    e.recurring_monthly AS "recurringMonthly",
-                    e.recurrence_group_id AS "recurrenceGroupId",
-                    e.split_request_id AS "splitRequestId",
-                    e.reference_only AS "referenceOnly",
-                    e.is_fixed AS "isFixed",
-                    e.trip_id AS "tripId",
-                    e.trip_expense_id AS "tripExpenseId",
-                    e.paid_from_cofrinho AS "paidFromCofrinho",
-                    e.source,
-                    e.external_ref AS "externalRef"
-                 FROM expenses e
-                 WHERE ${expensesOnHouseholdAccountsSql(1)}`,
-                [uid]
-            ),
-            query(
-                `SELECT
-                    g.id,
-                    g.user_id AS "userId",
-                    g.account_id AS "accountId",
-                    g.category,
-                    g.subcategory,
-                    g.amount,
-                    g.description,
-                    g.date,
-                    g.is_paid AS "isPaid",
-                    g.recurrence_group_id AS "recurrenceGroupId",
-                    g.related_expense_id AS "relatedExpenseId",
-                    g.reference_only AS "referenceOnly"
-                 FROM gains g
-                 WHERE ${gainsOnHouseholdAccountsSql(1)}`,
-                [uid]
-            ),
-            query(
-                `SELECT
-                    id,
-                    user_id AS "userId",
-                    company,
-                    notes,
-                    created_at AS "createdAt",
-                    updated_at AS "updatedAt",
-                    is_closed AS "isClosed",
-                    color_key AS "colorKey",
-                    initial_amount AS "initialAmount",
-                    last_offer_discount_percent AS "lastOfferDiscountPercent"
-                 FROM debts
-                 WHERE user_id = $1
-                 ORDER BY LOWER(TRIM(company)) ASC`,
-                [uid]
-            ),
-            query(
-                `SELECT
-                    id,
-                    user_id AS "userId",
-                    debt_id AS "debtId",
-                    date,
-                    amount,
-                    description,
-                    created_at AS "createdAt"
-                 FROM debt_updates
-                 WHERE user_id = $1`,
-                [uid]
-            ),
-            fetchNotificationsForUser(uid).catch((e) => {
-                console.error('fetchNotificationsForUser', e);
-                return [];
-            }),
-            fetchCofrinhoBundle(uid).catch((e) => {
-                console.error('fetchCofrinhoBundle', e);
-                return {
-                    cofrinhoBuckets: [],
-                    cofrinhoApplications: [],
-                    cofrinhoBucketGoals: [],
-                    cofrinhoMonthlyBalances: []
-                };
-            }),
-            fetchCofrinhoTripPayloadOutflows(uid).catch((e) => {
-                console.error('fetchCofrinhoTripPayloadOutflows', e);
-                return [];
-            }),
-            fetchHouseholdSummary(uid),
-            fetchHouseholdMembers(uid),
-            fetchUserLifeTasks(uid).catch((e) => {
-                console.error('fetchUserLifeTasks', e);
-                return [];
-            }),
-            fetchUserLifeTaskCategories(uid).catch((e) => {
-                console.error('fetchUserLifeTaskCategories', e);
-                return [];
-            }),
-            fetchUserLifeProjects(uid).catch((e) => {
-                console.error('fetchUserLifeProjects', e);
-                return [];
-            }),
-            fetchUserLifeProjectTags(uid).catch((e) => {
-                console.error('fetchUserLifeProjectTags', e);
-                return [];
-            })
-        ]);
-    const userDoc = userDocRes.rows[0] || null;
-    const userAccounts = Array.isArray(accRes) ? accRes : accRes.rows || [];
-    let userExpensesRaw = expRes.rows;
-    const seenRepairGid = new Set();
-    let anySeriesRepaired = false;
-    for (const row of userExpensesRaw) {
-        const gid = row.recurrenceGroupId != null ? String(row.recurrenceGroupId).trim() : '';
-        if (!gid || seenRepairGid.has(gid)) continue;
-        seenRepairGid.add(gid);
-        try {
-            if (await repairRecurrenceGroupSchedule(uid, gid)) {
-                anySeriesRepaired = true;
-            } else if (await consolidateCardSubscriptionRecurrenceGroup(uid, gid)) {
-                anySeriesRepaired = true;
-            }
-        } catch (e) {
-            console.error('repairRecurrenceGroupSchedule', gid, e);
-        }
-    }
-    if (anySeriesRepaired) {
-        const refreshed = await query(
-            `SELECT
-                e.id,
-                e.user_id AS "userId",
-                e.account_id AS "accountId",
-                e.category,
-                e.subcategory,
-                e.amount,
-                e.description,
-                e.date,
-                e.created_at AS "createdAt",
-                e.is_paid AS "isPaid",
-                e.is_cofrinho AS "isCofrinho",
-                e.installment_count AS "installmentCount",
-                e.cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
-                e.cash_out_paid_on AS "cashOutPaidOn",
-                e.recurring_monthly AS "recurringMonthly",
-                e.recurrence_group_id AS "recurrenceGroupId",
-                e.split_request_id AS "splitRequestId",
-                e.reference_only AS "referenceOnly",
-                e.is_fixed AS "isFixed",
-                e.trip_id AS "tripId",
-                e.trip_expense_id AS "tripExpenseId",
-                e.paid_from_cofrinho AS "paidFromCofrinho",
-                e.source,
-                e.external_ref AS "externalRef"
-             FROM expenses e
-             WHERE ${expensesOnHouseholdAccountsSql(1)}`,
-            [uid]
-        );
-        userExpensesRaw = refreshed.rows;
-        await safeUpsertBalanceSnapshot(uid);
-    }
-    const userGainsRaw = gainRes.rows;
-    const userDebts = debtRes.rows;
-    const userDebtUpdatesRaw = debtUpdRes.rows;
-    
-    const userExpenses = userExpensesRaw.map(normalizeMovement);
-    const userGains = userGainsRaw.map(normalizeMovement);
-    const userDebtUpdates = userDebtUpdatesRaw.map(normalizeMovement);
+});
 
-    const expenseSplitRequests = await fetchExpenseSplitBundleForUser(uid);
-    const userProfileForPayload = userDoc ? normalizeUserDoc(userSafe(userDoc)) : null;
-    const splitForBalance = (expenseSplitRequests?.outgoing ?? []).filter((s) => s.status === 'accepted');
-    const userAccountsWithBalance = attachComputedCashBalances(
-        userAccounts,
-        userExpenses,
-        userGains,
-        userProfileForPayload,
-        splitForBalance
-    );
+app.get('/api/data/core', requireAuth, async (req, res) => {
+    try {
+        const uid = req.session.userId;
+        res.json(await buildFinanceDataPayload(uid, { includeLife: false }));
+    } catch (e) {
+        console.error('GET /api/data/core', e);
+        res.status(500).json({ error: e.message || 'Erro ao carregar dados' });
+    }
+});
 
-    res.json({
-        userProfile: userProfileForPayload,
-        userAccounts: userAccountsWithBalance,
-        userExpenses,
-        userGains,
-        cofrinhoBuckets: cofrinhoBundle.cofrinhoBuckets || [],
-        cofrinhoApplications: cofrinhoBundle.cofrinhoApplications || [],
-        cofrinhoBucketGoals: cofrinhoBundle.cofrinhoBucketGoals || [],
-        cofrinhoMonthlyBalances: cofrinhoBundle.cofrinhoMonthlyBalances || [],
-        cofrinhoTripPayloadOutflows: Array.isArray(cofrinhoTripPayloadOutflows)
-            ? cofrinhoTripPayloadOutflows
-            : [],
-        userDebts,
-        userDebtUpdates,
-        expenseSplitRequests,
-        userNotifications: Array.isArray(userNotifications) ? userNotifications : [],
-        household,
-        householdMembers,
-        userLifeTasks: Array.isArray(userLifeTasksList) ? userLifeTasksList : [],
-        userLifeTaskCategories: Array.isArray(userLifeTaskCategoriesList) ? userLifeTaskCategoriesList : [],
-        userLifeProjects: Array.isArray(userLifeProjectsList) ? userLifeProjectsList : [],
-        userLifeProjectTags: Array.isArray(userLifeProjectTagsList) ? userLifeProjectTagsList : []
-    });
+app.get('/api/data/life', requireAuth, async (req, res) => {
+    try {
+        const uid = req.session.userId;
+        res.json(await buildFinanceDataLifePayload(uid));
+    } catch (e) {
+        console.error('GET /api/data/life', e);
+        res.status(500).json({ error: e.message || 'Erro ao carregar dados' });
+    }
 });
 
 app.patch('/api/notifications/read-all', requireAuth, async (req, res) => {
@@ -1119,215 +820,6 @@ async function consolidateLegacySeriesToInstallmentContract(uid, existing, keepE
             uid,
             keepId
         ]
-    );
-}
-
-/** Corrige mês fantasma / falta no fim da série formal (ex. Bruna: remove 2025, cria dez/2026). */
-async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId) {
-    const gid = String(recurrenceGroupId ?? '').trim();
-    if (!gid) return false;
-    const { rows: siblings } = await query(
-        `SELECT
-            id,
-            user_id AS "userId",
-            account_id AS "accountId",
-            category,
-            subcategory,
-            amount,
-            description,
-            date,
-            is_paid AS "isPaid",
-            is_cofrinho AS "isCofrinho",
-            is_fixed AS "isFixed",
-            recurrence_group_id AS "recurrenceGroupId"
-         FROM expenses
-         WHERE user_id = $1 AND recurrence_group_id = $2
-         ORDER BY date`,
-        [uid, gid]
-    );
-    if (!recurrenceSeriesNeedsRepair(siblings)) return false;
-
-    const plan = reconcileRecurrenceSeriesPeersForDisplay(siblings);
-    const keepIds = new Set();
-    for (const row of plan) {
-        if (!row.synthetic && row.expense?.id) keepIds.add(String(row.expense.id));
-    }
-    for (const row of siblings) {
-        if (!keepIds.has(String(row.id))) {
-            await query(`DELETE FROM expenses WHERE user_id = $1 AND id = $2`, [uid, row.id]);
-        }
-    }
-
-    const template = siblings.find((s) => keepIds.has(String(s.id))) ?? siblings[0];
-    for (const row of plan) {
-        if (!row.synthetic) continue;
-        const exp = row.expense;
-        const refOnly = await referenceOnlyForUserMovement(uid, exp.date);
-        const expenseId = crypto.randomUUID();
-        await query(
-            `INSERT INTO expenses (
-                id, user_id, account_id, category, subcategory, amount, description,
-                date, created_at, is_paid, is_cofrinho, installment_count,
-                recurring_monthly, recurrence_group_id, is_fixed, reference_only
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,1,$11,$12,$13,$14)`,
-            [
-                expenseId,
-                uid,
-                template.accountId,
-                template.category,
-                template.subcategory,
-                template.amount,
-                template.description,
-                exp.date,
-                false,
-                template.isCofrinho ?? false,
-                false,
-                gid,
-                template.isFixed ?? false,
-                refOnly
-            ]
-        );
-    }
-    return true;
-}
-
-/** Série 1×/mês no cartão (assinatura) → um lançamento `recurring_monthly` infinito. */
-async function consolidateCardSubscriptionRecurrenceGroup(uid, recurrenceGroupId) {
-    const gid = String(recurrenceGroupId ?? '').trim();
-    if (!gid) return false;
-    const { rows: siblings } = await query(
-        `SELECT
-            id,
-            user_id AS "userId",
-            account_id AS "accountId",
-            category,
-            subcategory,
-            amount,
-            description,
-            date,
-            installment_count AS "installmentCount",
-            recurring_monthly AS "recurringMonthly",
-            recurrence_group_id AS "recurrenceGroupId",
-            is_fixed AS "isFixed"
-         FROM expenses
-         WHERE user_id = $1 AND recurrence_group_id = $2
-         ORDER BY date`,
-        [uid, gid]
-    );
-    if (siblings.length < 2) return false;
-    if (recurrenceSeriesNeedsRepair(siblings)) return false;
-
-    const account = await fetchAccountByIdForUser(uid, siblings[0].accountId);
-    if (!account || !isCreditCardType(account.type)) return false;
-    if (!siblings.every((s) => isCardFaturaLinkedSubscription(s))) return false;
-    if (
-        siblings.some((s) => {
-            const n = Math.max(1, parseInt(String(s.installmentCount ?? '1'), 10) || 1);
-            return n >= 2;
-        })
-    ) {
-        return false;
-    }
-
-    const keep =
-        [...siblings].sort(
-            (a, b) => movementCivilDate(a.date).getTime() - movementCivilDate(b.date).getTime()
-        )[0] ?? siblings[0];
-    await consolidateRecurrenceGroupToRecurringMonthly(uid, gid, keep.id, keep.date);
-    return true;
-}
-
-/** Série «um mês por linha» → um template `recurring_monthly` (aluguel / conta fixa). */
-async function consolidateRecurrenceGroupToRecurringMonthly(uid, recurrenceGroupId, keepId, anchorDate) {
-    const gid = String(recurrenceGroupId ?? '').trim();
-    const keep = String(keepId ?? '').trim();
-    if (!gid || !keep) return;
-    const { rows: siblings } = await query(
-        `SELECT
-            id,
-            date,
-            is_paid AS "isPaid",
-            cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
-         FROM expenses
-         WHERE user_id = $1 AND recurrence_group_id = $2
-         ORDER BY date`,
-        [uid, gid]
-    );
-    if (siblings.length < 1) return;
-    if (siblings.length < 2) {
-        await query(
-            `UPDATE expenses
-             SET recurrence_group_id = NULL,
-                 recurring_monthly = true,
-                 installment_count = 1,
-                 date = COALESCE($1, date)
-             WHERE user_id = $2 AND id = $3`,
-            [movementCivilDate(anchorDate), uid, keep]
-        );
-        return;
-    }
-
-    const confirmed = new Set();
-    let anchor = movementCivilDate(anchorDate);
-    const civilPeers = siblings
-        .map((row) => movementCivilDate(row.date))
-        .filter((d) => !Number.isNaN(d.getTime()));
-    if (Number.isNaN(anchor.getTime()) && civilPeers.length > 0) {
-        const byYear = new Map();
-        for (const d of civilPeers) {
-            const y = d.getFullYear();
-            byYear.set(y, (byYear.get(y) || 0) + 1);
-        }
-        let bestYear = civilPeers[0].getFullYear();
-        let bestCount = 0;
-        for (const [y, c] of byYear) {
-            if (c > bestCount) {
-                bestCount = c;
-                bestYear = y;
-            }
-        }
-        const inBestYear = civilPeers.filter((d) => d.getFullYear() === bestYear).sort((a, b) => a - b);
-        anchor = inBestYear[0] ?? civilPeers.sort((a, b) => a - b)[0];
-    }
-    if (Number.isNaN(anchor.getTime())) anchor = new Date();
-
-    for (const row of siblings) {
-        if (row.isPaid === true) {
-            const d = movementCivilDate(row.date);
-            if (!Number.isNaN(d.getTime())) {
-                confirmed.add(calendarDayKeyFromDate(d));
-                confirmed.add(monthKeyFromDate(d));
-            }
-        }
-        const raw = row.cashOutConfirmedPeriods;
-        if (raw == null || raw === '') continue;
-        try {
-            const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
-            if (!Array.isArray(arr)) continue;
-            for (const k of arr) {
-                const s = String(k ?? '').trim();
-                if (s) confirmed.add(s);
-            }
-        } catch {
-            /* ignore */
-        }
-    }
-    const cashJson = confirmed.size > 0 ? JSON.stringify([...confirmed].sort()) : null;
-
-    await query(
-        `DELETE FROM expenses
-         WHERE user_id = $1 AND recurrence_group_id = $2 AND id <> $3`,
-        [uid, gid, keep]
-    );
-    await query(
-        `UPDATE expenses
-         SET recurrence_group_id = NULL,
-             recurring_monthly = true,
-             installment_count = 1,
-             cash_out_confirmed_periods = COALESCE($1, cash_out_confirmed_periods),
-             date = $2
-         WHERE user_id = $3 AND id = $4`,
-        [cashJson, anchor, uid, keep]
     );
 }
 
