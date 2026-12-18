@@ -28,6 +28,7 @@ import {
     repairRecurrenceGroupSchedule
 } from './expense-recurrence-repair.js';
 import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
+import { ensureAllLinkedPlasticsForUser } from './wallet-linked-plastics.js';
 
 const EXPENSE_SELECT = `SELECT
     e.id,
@@ -106,6 +107,11 @@ export async function runExpenseMaintenanceBeforeRead(uid) {
         await repairUserExpenseSeries(uid, query);
     } catch (e) {
         console.error('repairUserExpenseSeries', uid, e);
+    }
+    try {
+        await ensureAllLinkedPlasticsForUser(uid);
+    } catch (e) {
+        console.error('ensureAllLinkedPlasticsForUser', uid, e);
     }
 }
 

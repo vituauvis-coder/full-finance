@@ -78,3 +78,14 @@ export async function ensureLinkedPlastics(uid, accountId) {
     }
     return created;
 }
+
+/** Garante crédito ligado em contas que já tinham `walletFunctions` antes do auto-link existir. */
+export async function ensureAllLinkedPlasticsForUser(uid) {
+    const accounts = await accountsRawForUser(uid);
+    const needs = accounts.filter((a) => missingLinkedPlasticTypes(a, accounts).length > 0);
+    const created = [];
+    for (const { id } of needs) {
+        created.push(...(await ensureLinkedPlastics(uid, id)));
+    }
+    return created;
+}
