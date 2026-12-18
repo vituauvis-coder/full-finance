@@ -228,6 +228,36 @@ export function expenseDueInListPeriod(
  * Status «Pago» na lista de saídas — paridade com `formatExpenseTableStatusBadgeHtml` do legado.
  * Cartão/empréstimo parcelado: só a parcela com vencimento no mês filtrado.
  */
+/** Série mês a mês esconde o contrato N×. Se o contrato já confirmou aquele mês, a linha da série está paga. */
+export function seriesMonthPaidOnHiddenContract(
+    row: Movement,
+    allExpenses: Movement[] | null | undefined
+): boolean {
+    const gid = String(row.recurrenceGroupId ?? '').trim();
+    if (!gid) return false;
+    const n = Math.max(1, parseInt(String(row.installmentCount ?? '1'), 10) || 1);
+    if (n >= 2) return false;
+    const desc = String(row.description ?? '').trim().toLowerCase();
+    const accountId = String(row.accountId ?? '');
+    if (!desc || !accountId) return false;
+    const due = movementDate(row);
+    if (Number.isNaN(due.getTime())) return false;
+    const month = monthKeyFromDate(due);
+    const day = calendarDayKeyFromDate(due);
+    for (const other of allExpenses ?? []) {
+        if (String(other.id) === String(row.id)) continue;
+        if (String(other.accountId ?? '') !== accountId) continue;
+        if (String(other.description ?? '').trim().toLowerCase() !== desc) continue;
+        if (String(other.recurrenceGroupId ?? '').trim()) continue;
+        const nOther = Math.max(1, parseInt(String(other.installmentCount ?? '1'), 10) || 1);
+        if (nOther < 2) continue;
+        for (const key of parseCashOutConfirmedPeriods(other)) {
+            if (key === month || key === day || key.startsWith(`${month}-`)) return true;
+        }
+    }
+    return false;
+}
+
 export function expenseRowAppearsPaid(
     m: Movement,
     account?: Account,
@@ -235,6 +265,8 @@ export function expenseRowAppearsPaid(
     listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ) {
+    if (String(m.id ?? '').startsWith('invoice::')) return m.isPaid === true;
+
     const creditCard = !!(account && isCreditCardType(account.type));
     const nInst = creditCard
         ? creditCardAssinaturaEffectiveInstallmentCount(m, account)

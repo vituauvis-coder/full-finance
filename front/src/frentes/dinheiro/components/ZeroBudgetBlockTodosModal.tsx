@@ -13,7 +13,7 @@ import {
     DialogPanel,
     DialogTitle
 } from '../../../components/ui/dialog';
-import { FormActions, FormField, FormInput } from '../../../components/ui/form';
+import { FormActions, FormAlert, FormField, FormInput } from '../../../components/ui/form';
 import { ScreenLoader } from '../../../components/ui/ScreenLoader';
 import { DeleteIcon } from '../../../components/icons/DeleteIcon';
 
@@ -26,6 +26,15 @@ type Props = {
 
 function roundMoney2(n: number) {
     return Math.round(n * 100) / 100;
+}
+
+/** GET devolve `{ todos }`; aceita também um array cru. */
+function todosFromPayload(payload: unknown): ZeroBudgetTodo[] {
+    if (Array.isArray(payload)) return payload as ZeroBudgetTodo[];
+    if (payload && typeof payload === 'object' && Array.isArray((payload as { todos?: unknown }).todos)) {
+        return (payload as { todos: ZeroBudgetTodo[] }).todos;
+    }
+    return [];
 }
 
 function TodoAmountInput({
@@ -81,18 +90,20 @@ export function ZeroBudgetBlockTodosModal({ open, block, currency, onClose }: Pr
     const [todos, setTodos] = useState<ZeroBudgetTodo[]>([]);
     const [loading, setLoading] = useState(false);
     const [adding, setAdding] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const blockId = block?.id ?? null;
 
     const load = useCallback(async () => {
         if (!blockId) return;
         setLoading(true);
         try {
-            const rows = await apiFetch<ZeroBudgetTodo[]>(
+            const payload = await apiFetch<unknown>(
                 `/api/zero-budget/blocks/${encodeURIComponent(blockId)}/todos`
             );
-            setTodos(Array.isArray(rows) ? rows : []);
-        } catch {
-            setTodos([]);
+            setTodos(todosFromPayload(payload));
+            setError(null);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Não foi possível carregar a lista.');
         } finally {
             setLoading(false);
         }
@@ -161,6 +172,7 @@ export function ZeroBudgetBlockTodosModal({ open, block, currency, onClose }: Pr
         if (!title) return;
         const amount = roundMoney2(parseFloat(String(fd.get('amount') ?? '')) || 0);
         setAdding(true);
+        setError(null);
         try {
             await apiFetch(`/api/zero-budget/blocks/${encodeURIComponent(blockId)}/todos`, {
                 method: 'POST',
@@ -168,6 +180,8 @@ export function ZeroBudgetBlockTodosModal({ open, block, currency, onClose }: Pr
             });
             e.currentTarget.reset();
             await load();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Não foi possível adicionar o item.');
         } finally {
             setAdding(false);
         }
@@ -243,6 +257,7 @@ export function ZeroBudgetBlockTodosModal({ open, block, currency, onClose }: Pr
                 </DialogBody>
 
                 <DialogForm className="zb-todos-dialog__form ui-form" onSubmit={(e) => void onSubmit(e)}>
+                    <FormAlert message={error} />
                     <div className="ui-form-grid ui-form-grid--2 zb-todos-dialog__new-grid">
                         <FormField id="zb-todos-title-input" label="Novo item">
                             <FormInput

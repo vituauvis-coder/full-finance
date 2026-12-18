@@ -61,6 +61,35 @@ test('cartão à vista em aberto pode ser marcado pago com a fatura', () => {
     assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, due, null, now), true);
 });
 
+test('recorrente mensal na conta: mês passado sem clique não está pago', () => {
+    const expense = {
+        date: '2026-01-11',
+        installmentCount: 1,
+        recurringMonthly: true,
+        isPaid: false,
+        cashOutConfirmedPeriods: JSON.stringify([
+            '2026-01',
+            '2026-02',
+            '2026-03',
+            '2026-04',
+            '2026-05',
+            '2026-06',
+            '2026-07',
+            '2026-08',
+            '2026-09',
+            '2026-10',
+            '2026-11'
+        ])
+    };
+    const account = { type: 'checking' };
+    const now = new Date(2026, 11, 15, 12, 0, 0, 0);
+    const december = new Date(2026, 11, 11, 12, 0, 0, 0);
+    const november = new Date(2026, 10, 11, 12, 0, 0, 0);
+    assert.equal(isInstallmentDuePaidForCashOut(expense, account, december, null, now), false);
+    assert.equal(isInstallmentDuePaidForCashOut(expense, account, november, null, now), true);
+    assert.equal(canConfirmInstallmentPeriodForCashOut(expense, account, december, null, now), true);
+});
+
 test('firstInstallmentDueInListPeriod: vencimento no mês civil do filtro', () => {
     const purchase = new Date(2026, 8, 12);
     const dues = getInstallmentDueDates(purchase, 4, 1, 10);

@@ -1,5 +1,9 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
-import { expenseIdForSplitLookup, normalizeSplitScope } from '@motor/dinheiro/split-net.js';
+import {
+    expenseIdForSplitLookup,
+    normalizeSplitScope,
+    pendingSplitLedgerShareAmount
+} from '@motor/dinheiro/split-net.js';
 import type { Account, ExpenseSplitRequest, Movement } from '../../../lib/types/finance';
 import { formatBRL } from '../../../lib/format';
 import { DialogForm, DialogFrame } from '../../../components/ui/dialog';
@@ -142,6 +146,17 @@ export function ExpenseSplitModal({
     const showAmountMode = !!(money && money.scope === 'FULL_EXPENSE' && money.n >= 2);
     const amountLabel =
         showAmountMode && amountMode === 'per_installment' ? 'Valor por parcela' : 'Valor';
+    const typedAmount = parseFloat(amount);
+    const perParcelSend =
+        showAmountMode &&
+        amountMode === 'per_installment' &&
+        money &&
+        Number.isFinite(typedAmount) &&
+        typedAmount > 0
+            ? typedAmount
+            : null;
+    const summedSend =
+        perParcelSend != null && money ? Math.round(perParcelSend * money.n * 100) / 100 : null;
     const maxHint = money
         ? showAmountMode && amountMode === 'per_installment'
             ? `Máx. ${formatBRL(money.remaining / money.n, currency)}/parcela`
@@ -381,6 +396,13 @@ export function ExpenseSplitModal({
                     </FormField>
                 </FormGrid>
 
+                {perParcelSend != null && summedSend != null && money ? (
+                    <p className="ui-form-alert expense-split-modal__hint" role="note">
+                        Quem recebe vê {formatBRL(perParcelSend, currency)} por parcela. O pedido guarda a
+                        soma das {money.n}: {formatBRL(summedSend, currency)}.
+                    </p>
+                ) : null}
+
                 <div className="expense-split-modal-existing-wrap">
                     <h4 className="expense-split-modal-existing-title">Divisões</h4>
                     <div className="expense-split-modal-existing" aria-live="polite">
@@ -391,11 +413,21 @@ export function ExpenseSplitModal({
                                 const st = String(s.status ?? '').toUpperCase();
                                 const canRemove = st !== 'ACCEPTED';
                                 const name = s.recipient?.name || s.recipient?.email || 'Destinatário';
+                                const shown = pendingSplitLedgerShareAmount(
+                                    s,
+                                    s.sourceExpense ?? splitExpense
+                                );
+                                const summed =
+                                    normalizeSplitScope(s.splitScope) === 'FULL_EXPENSE' &&
+                                    nParc >= 2 &&
+                                    Math.abs((Number(s.amount) || 0) - shown) > 0.009;
                                 const instTxt =
                                     normalizeSplitScope(s.splitScope) === 'INSTALLMENT' &&
                                     s.targetInstallmentIndex
                                         ? ` · ${s.targetInstallmentIndex}ª`
-                                        : '';
+                                        : summed
+                                          ? ' · por parcela'
+                                          : '';
                                 return (
                                     <div
                                         key={s.id}
@@ -410,7 +442,7 @@ export function ExpenseSplitModal({
                                             </span>
                                             <strong>{name}</strong>
                                             <span className="expense-split-modal-existing__detail">
-                                                {formatBRL(Number(s.amount) || 0, currency)} ·{' '}
+                                                {formatBRL(shown, currency)} ·{' '}
                                                 {splitScopeLabel(s.splitScope)}
                                                 {instTxt}
                                             </span>

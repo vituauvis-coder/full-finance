@@ -1,13 +1,17 @@
 import { isCreditCardType } from './account-type.js';
 import { calendarDayKeyFromDate } from './cash-out-periods.js';
 import { getExpensePerInstallmentDisplayAmount } from './credit-installments.js';
-import { expenseLedgerDisplayDate, filterExpenseRowsForListPeriod } from './expense-list-period.js';
+import {
+    expenseLedgerDisplayDate,
+    filterExpenseRowsForListPeriod,
+    resolveCreditBillingDays
+} from './expense-list-period.js';
 import { applySplitNetToContribution } from './split-net.js';
 
 /**
  * Faturas do mês civil — mesma base da lista Saídas (`buildExpenseInvoiceBundles`):
- * todas as linhas do cartão no período, total por cartão, dia do extrato = dia do vencimento exibido
- * (pode ser no mês seguinte; no extrato civil usa o dia 1–31 desse vencimento).
+ * todas as linhas do cartão no período, total por cartão.
+ * O dia no extrato é o vencimento do cartão. Uma cobrança em outro dia não empurra a fatura.
  *
  * @returns {Array<{ cardId: string, cardName: string, dueKey: string, dueDate: Date, amount: number, lineCount: number }>}
  */
@@ -60,8 +64,18 @@ export function listCardInvoiceBucketsForCivilMonth(
 
     const buckets = [];
     for (const b of byCard.values()) {
-        const dueDate = b.dueDate ?? new Date(year, monthIndex, 1);
-        const dueKey = b.dueKey || calendarDayKeyFromDate(dueDate);
+        const acc = accountById.get(String(b.cardId));
+        const { dueDay } = resolveCreditBillingDays(acc);
+        let dueDate = b.dueDate;
+        let dueKey = b.dueKey;
+        if (dueDay != null) {
+            const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+            const day = Math.min(Math.max(1, Number(dueDay)), lastDay);
+            dueDate = new Date(year, monthIndex, day, 12, 0, 0, 0);
+            dueKey = calendarDayKeyFromDate(dueDate);
+        }
+        if (!dueDate) dueDate = new Date(year, monthIndex, 1, 12, 0, 0, 0);
+        if (!dueKey) dueKey = calendarDayKeyFromDate(dueDate);
         buckets.push({
             cardId: b.cardId,
             cardName: b.cardName,

@@ -20,6 +20,36 @@ function sortSiblingsByDate(siblings) {
     );
 }
 
+/** Mês novo da série herda o pagamento se o contrato N× da mesma compra já confirmou aquele mês. */
+async function confirmedMonthFromShadowContract(uid, template, date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (Number.isNaN(d.getTime())) return null;
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const { rows } = await query(
+        `SELECT cash_out_confirmed_periods AS confirmed
+         FROM expenses
+         WHERE user_id = $1
+           AND account_id = $2
+           AND description = $3
+           AND recurrence_group_id IS NULL
+           AND COALESCE(installment_count, 1) >= 2`,
+        [uid, template.accountId, template.description]
+    );
+    for (const row of rows) {
+        let arr = [];
+        try {
+            arr = JSON.parse(row.confirmed || '[]');
+        } catch {
+            arr = [];
+        }
+        if (!Array.isArray(arr)) continue;
+        if (arr.some((key) => String(key) === month || String(key).startsWith(`${month}-`))) {
+            return JSON.stringify([month]);
+        }
+    }
+    return null;
+}
+
 /** Corrige mês fantasma / falta no fim da série formal (ex. Bruna: remove 2025, cria dez/2026). */
 export async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId, opts = {}) {
     const gid = String(recurrenceGroupId ?? '').trim();
@@ -68,12 +98,14 @@ export async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId, opts
         const exp = row.expense;
         const refOnly = await referenceOnlyForUserMovement(uid, exp.date);
         const expenseId = crypto.randomUUID();
+        const inheritedConfirmed = await confirmedMonthFromShadowContract(uid, template, exp.date);
         await query(
             `INSERT INTO expenses (
                 id, user_id, account_id, category, subcategory, amount, description,
                 date, created_at, is_paid, is_cofrinho, installment_count,
-                recurring_monthly, recurrence_group_id, is_fixed, reference_only
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,1,$11,$12,$13,$14)`,
+                recurring_monthly, recurrence_group_id, is_fixed, reference_only,
+                cash_out_confirmed_periods
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10,1,$11,$12,$13,$14,$15)`,
             [
                 expenseId,
                 uid,
@@ -88,7 +120,8 @@ export async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId, opts
                 false,
                 gid,
                 template.isFixed ?? false,
-                refOnly
+                refOnly,
+                inheritedConfirmed
             ]
         );
     }

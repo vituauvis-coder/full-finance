@@ -1,6 +1,9 @@
 import { isInstallmentDuePaidForCashOut } from '@motor/dinheiro/credit-installments.js';
 import { expenseIsFiniteFixedCommitment } from '@motor/dinheiro/expense-fixed-commitment.js';
-import { expenseListDisplayDueDate } from '@motor/dinheiro/expense-list-period.js';
+import {
+    expenseListDisplayDueDate,
+    resolveCreditBillingDays
+} from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { expenseListDisplayAmount } from '../../../lib/filterExpensesInPeriod';
 import { parseCashOutConfirmedPeriods } from '../../../lib/financePreferences';
@@ -203,6 +206,26 @@ export function expenseAfterMarkPaid(
     return next;
 }
 
+/** Vencimento do cartão quando o recorte é um único mês. Não segue a cobrança mais tardia. */
+function cardInvoiceDueInSingleMonth(
+    acc: Account | undefined,
+    periodStart?: Date,
+    periodEnd?: Date
+): Date | null {
+    if (!acc || !periodStart || !periodEnd) return null;
+    if (
+        periodStart.getFullYear() !== periodEnd.getFullYear() ||
+        periodStart.getMonth() !== periodEnd.getMonth()
+    ) {
+        return null;
+    }
+    const { dueDay } = resolveCreditBillingDays(acc);
+    if (dueDay == null) return null;
+    const lastDay = new Date(periodStart.getFullYear(), periodStart.getMonth() + 1, 0).getDate();
+    const day = Math.min(Math.max(1, Number(dueDay)), lastDay);
+    return new Date(periodStart.getFullYear(), periodStart.getMonth(), day, 12, 0, 0, 0);
+}
+
 function invoiceLineDueForBundleDate(
     m: Movement,
     acc: Account | undefined,
@@ -228,7 +251,9 @@ export function buildExpenseInvoiceBundles(
     lineAmount: (m: Movement, account: Account | undefined) => number = (m, account) =>
         expenseListDisplayAmount(m, account),
     periodStart?: Date,
-    periodEnd?: Date
+    periodEnd?: Date,
+    userProfile?: UserProfile | null,
+    allExpenses?: Movement[] | null
 ): ExpenseInvoiceBundle[] {
     const groups = new Map<string, Movement[]>();
     for (const m of faturaLines) {
@@ -245,18 +270,21 @@ export function buildExpenseInvoiceBundles(
         let total = 0;
         let latestDue = 0;
         let allPaid = true;
+        const card = accountById.get(accountId);
+        const cardDue = cardInvoiceDueInSingleMonth(card, periodStart, periodEnd);
+        if (cardDue) latestDue = cardDue.getTime();
         for (const m of lines) {
             const acc = accountById.get(accountId);
             total += lineAmount(m, acc);
             const due = invoiceLineDueForBundleDate(m, acc, periodStart, periodEnd);
             const ts = due && !Number.isNaN(due.getTime()) ? due.getTime() : 0;
-            if (ts > latestDue) latestDue = ts;
-            if (ts === 0) {
+            if (!cardDue && ts > latestDue) latestDue = ts;
+            if (!cardDue && ts === 0) {
                 const iso = displayDateIso(m);
                 const fallback = iso ? new Date(iso).getTime() : 0;
                 if (!Number.isNaN(fallback) && fallback > latestDue) latestDue = fallback;
             }
-            if (!expenseInvoiceLineAppearsPaid(m, accountById, displayDateIso, null, undefined, undefined, now)) {
+            if (!expenseInvoiceLineAppearsPaid(m, accountById, displayDateIso, userProfile, allExpenses, undefined, now)) {
                 allPaid = false;
             }
         }

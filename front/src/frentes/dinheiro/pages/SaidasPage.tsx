@@ -58,6 +58,7 @@ import {
     expenseCashOutPeriodKey,
     expenseDueInListPeriod,
     expenseRowAppearsPaid,
+    seriesMonthPaidOnHiddenContract,
     expenseRowCanConfirmCashOut,
     filterCashOutConfirmedAfterRemoval,
     removeCashOutPaidOnKeys,
@@ -306,7 +307,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             },
             (m, acc) => getExpenseListRowDisplayAmount(m, acc, acceptedSplitsForDisplay, allExpenses),
             listPeriod.startDate,
-            listPeriod.endDate
+            listPeriod.endDate,
+            userProfile,
+            allExpenses
         );
         const invoices = [...bundles.map((b) => b.summary)].sort((a, b) =>
             compareExpenseRows(a, b, sortKey, sortDir, accountLabelFn)
@@ -322,7 +325,8 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
         data?.userExpenses,
         acceptedSplitsForDisplay,
         listPeriod.startDate,
-        listPeriod.endDate
+        listPeriod.endDate,
+        userProfile
     ]);
 
     const expensesLedgerControls = {
@@ -1091,11 +1095,13 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 return (m as ExpenseInstallmentTableRow).__instParcelPaid ? 'Pago' : 'Pendente';
             }
             const acc = resolveExpenseMovementAccount(m, data?.userAccounts);
-            return expenseRowAppearsPaid(m, acc, userProfile, installmentListPeriod ?? listPeriod)
-                ? 'Pago'
-                : 'Pendente';
+            if (expenseRowAppearsPaid(m, acc, userProfile, installmentListPeriod ?? listPeriod)) {
+                return 'Pago';
+            }
+            if (seriesMonthPaidOnHiddenContract(m, data?.userExpenses)) return 'Pago';
+            return 'Pendente';
         },
-        [data?.userAccounts, userProfile, installmentListPeriod, listPeriod]
+        [data?.userAccounts, data?.userExpenses, userProfile, installmentListPeriod, listPeriod]
     );
 
     useMovementHeaderAdd('add-expense-btn', openAddModal);

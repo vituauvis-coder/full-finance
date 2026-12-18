@@ -90,13 +90,14 @@ export function isMonthlyFixedCashAccountExpense(expense, account) {
 }
 
 /**
- * Débito no caixa só após marcar o mês: série «um por mês até dezembro» sempre;
- * confirmação mensal na conta só se a preferência do perfil estiver ativa.
+ * Débito no caixa só após marcar o mês: série e recorrente mensal sempre;
+ * as demais fixas da conta só se a preferência do perfil estiver ativa.
  */
 export function shouldDeferCashOutForMonthlyFixedSeries(expense, account, userProfile) {
     if (!isMonthlyFixedCashAccountExpense(expense, account)) return false;
     const gid = expense?.recurrenceGroupId;
     if (gid != null && String(gid).trim() !== '') return true;
+    if (expense?.recurringMonthly === true || expense?.recurring_monthly === true) return true;
     return shouldDeferMonthlyFixedCashOut(getFinancePreferences(userProfile));
 }
 

@@ -2019,9 +2019,17 @@ const putExpenseHandler = async (req, res) => {
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
         const data = expensePayloadFromBody(req.body, uid);
+        const bodyWantsRecurring =
+            req.body?.recurringMonthly === true || req.body?.recurringMonthly === 'true';
+        const recurrenceScopeEarly = parseRecurrenceEditScope(req.body);
         if (existing.recurrenceGroupId != null && String(existing.recurrenceGroupId).trim() !== '') {
             data.recurrenceGroupId = String(existing.recurrenceGroupId).trim();
             normalizeMonthlySeriesExpenseFields(data);
+            // Série mês a mês não carrega a flag; «Recorrente» em todas vira um só lançamento sem fim.
+            if (bodyWantsRecurring && recurrenceScopeEarly === 'all') {
+                data.recurringMonthly = true;
+                data.installmentCount = 1;
+            }
         }
         const seriesSplit = await applySeriesAccountFromMonth(
             uid,

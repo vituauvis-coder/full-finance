@@ -254,7 +254,8 @@ export function ExpenseFormModal({
         paymentIsCredit && (recurringMonthly || isSeriesCreate) && nInst < 2 && !loanCategory;
     const showInstallmentsEmbedded = showInstallmentsField && !cardRecurringSubscription;
     /** Recorrente só com 1× — contrato/mensalidade (≥2) não mistura com recorrente infinito. */
-    const showRecurringChip = !fromRateio && !loanCategory && nInst < 2;
+    const showRecurringChip =
+        !fromRateio && !loanCategory && (nInst < 2 || Boolean(isSeriesEdit && !paymentIsCredit));
     const showRecurrenceScopeUi = Boolean(
         editing && showRecurrenceEditScope && !seriesEditMigrateContract && nInst < 2
     );
@@ -573,9 +574,13 @@ export function ExpenseFormModal({
                 ? inferSeriesStartFromPeers(editing, allExpenses, date)
                 : date;
         const seriesEndIso = seriesEndDateFromInstallmentCount(contractFirstDate, n);
+        const wantsInfiniteRecurring =
+            !fromRateio && recurringMonthly && !seriesEditMigrateContract && n < 2;
         const effectiveRecurrenceScope: RecurrenceEditScope = seriesEditMigrateContract
             ? 'all'
-            : recurrenceEditScope;
+            : wantsInfiniteRecurring && isSeriesEdit
+              ? 'all'
+              : recurrenceEditScope;
         const cofrinhoFlag =
             category === EXPENSE_COFRINHO_CATEGORY
                 ? true
@@ -611,6 +616,7 @@ export function ExpenseFormModal({
             ...(seriesEditMigrateContract ? { recurrenceEditScope: 'all' as const } : {}),
             ...(isSeriesCreate && seriesEndIso ? { seriesEndDate: seriesEndIso } : {}),
             ...(isSeriesEdit &&
+            !wantsInfiniteRecurring &&
             !seriesEditMigrateContract &&
             effectiveRecurrenceScope !== 'one' &&
             seriesEndIso

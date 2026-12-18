@@ -44,6 +44,12 @@ pool.on('error', (err) => {
     console.error('pg pool', err?.message || err);
 });
 
+pool.on('connect', (client) => {
+    client.on('error', (err) => {
+        console.error('pg client', err?.message || err);
+    });
+});
+
 export async function query(text, params) {
     return pool.query(text, params);
 }

@@ -18,3 +18,41 @@ test('fatura extrato: total do cartão = soma das parcelas do mês (paridade Sa�
     assert.equal(day7.amount, card.amount);
     assert.equal(card.amount, 100 + 100);
 });
+
+test('fatura extrato: cobrança no dia 26 não tira a fatura do vencimento', () => {
+    const accounts = [{ id: 'inter', name: 'Inter', type: 'cartao_credito', dueDay: 7, closeDay: 1 }];
+    const expenses = [
+        {
+            id: 'skin',
+            amount: 237.19,
+            installmentCount: 3,
+            date: '2026-11-20',
+            accountId: 'inter',
+            description: 'Skin care'
+        },
+        {
+            id: 'nov',
+            description: 'Melimais',
+            category: 'Assinaturas',
+            amount: 10,
+            installmentCount: 1,
+            recurrenceGroupId: 'melimais',
+            date: '2026-11-26T15:00:00.000Z',
+            accountId: 'inter'
+        },
+        {
+            id: 'dez',
+            description: 'Melimais',
+            category: 'Assinaturas',
+            amount: 10,
+            installmentCount: 1,
+            recurrenceGroupId: 'melimais',
+            date: '2026-12-26T15:00:00.000Z',
+            accountId: 'inter'
+        }
+    ];
+    const map = buildInvoicesByDueDay(accounts, expenses, 2026, 11);
+    const onDue = (map.get(7) ?? []).find((r) => String(r.cardId) === 'inter');
+    assert.ok(onDue, 'fatura no dia 7');
+    assert.equal(map.get(26), undefined);
+});
