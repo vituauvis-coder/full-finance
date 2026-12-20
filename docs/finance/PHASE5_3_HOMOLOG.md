@@ -2,44 +2,48 @@
 
 ## Pré-requisitos
 
-- Backend local ou develop com rota `wallet/read-only` + `npm run test:finance-canonical` e `test:finance-read-only` verdes.
-- Sessão autenticada (Millena ou fixture de homolog).
+- Backend develop com rota `wallet/read-only`.
+- Sessão autenticada. Resposta **401 não é homologação financeira**.
 
-## Backend automatizado
+## Backend automatizado (20 dez 2026)
 
-```bash
-npm run build:finance-canonical
-npm run test:finance-canonical
-npm run test:finance-read-only   # inclui smoke wallet + paridade slices vs presentation
-node --test platform/tests/motor/dinheiro/finance-wallet-read-presentation.test.js
-```
+| Suíte | Resultado |
+|-------|-----------|
+| `finance-wallet-read-presentation.test.js` | **11/11** (fixtures sintéticas, asserts monetários exactos) |
+| `npm run test:finance-canonical` | **50/50** |
+| `npm run test:finance-read-only` | **8/8** (wallet + fingerprint inclui a nova rota) |
+| `npm run build:finance-canonical` | OK |
+| `npm run build:front` | OK |
 
-## Web × API (browser)
+Cobertura dos testes de motor:
 
-Para cada competência **Nov/2026**, **Dez/2026**, **Jan/2027**:
+- Benefícios VA/VR nas facets; saldo persistido 400 fora do caixa.
+- Investimento persistido 5000 fora do caixa (`displayCash` 0.00 sem entrada no mês).
+- Cofrinho/Pool: aporte 200 sai do caixa (1000→800) e reserva `net` 200 uma vez (património 1000).
+- Limite 5000 / fatura pendente 80 / disponível 4920 / uso 1,6%.
+- Fatura paga (KPI 0, caixa −100), pendente (KPI 80) e parcela 600/6 = 100.
+- Instituição com 2 créditos + 2 débitos.
+- Isolamento titular × outsider; household com grupos distintos.
+- Paridade `accountBalance` / `availableCash` vs presentation v2 em Nov/2026, Dez/2026, Jan/2027.
+- Facet desconhecido lança erro (sem saldo fictício 0,00).
 
-1. Abrir `/dinheiro/carteira?...` com mesmo `period` / ano.
-2. `GET /api/finance/wallet/read-only?period=month-N&civilYear=YYYY&throughDay=D`.
-3. Conferir:
-   - `accountBalance.total` e `availableCash.total` = KPIs web / presentation.
-   - Contagem de grupos e `displayCash` por instituição.
-   - `summaryStats.monthInvoices` vs faturas do mês na web.
-   - Facets crédito: limite e fatura ≠ somados em `availableCash`.
-   - Investimentos: facet presente, caixa do grupo não duplica patrimônio investido.
+## Web × API autenticada (browser)
 
-## Apple (após aprovação integração)
+Para **Nov/2026**, **Dez/2026**, **Jan/2027**:
 
-- Checkpoint Swift com DTO + store remoto.
-- Simulator iPhone 17, develop ou stub local.
-- Paridade visual Figma C.6 — sem alterar DS.
-- Regressão: Resumo, Entradas, Saídas, Cofrinhos, Calendário (UI + testes unitários).
-- MockEngine só em build de desenvolvimento.
+1. Abrir `/dinheiro/carteira` com o mesmo `period` / ano.
+2. `GET /api/finance/wallet/read-only?period=month-N&civilYear=YYYY&throughDay=D` **com sessão**.
+3. Conferir grupos, `displayCash`, facets, `summaryStats`, e totais iguais a `presentation/read-only`.
+
+**Estado:** pendente de validação autenticada do utilizador. Sem valores pessoais em git.
+
+## Apple
+
+Integração Swift só depois da homologação autenticada Web × API.
 
 ## Critérios de aceite
 
-- [ ] 3 competências homologadas Web × API.
-- [ ] Testes CI verdes (canonical + read-only + wallet motor).
+- [x] Testes automatizados wallet + canonical + read-only.
+- [ ] 3 competências homologadas Web × API com sessão.
 - [ ] Apple remoto sem zeros falsos em erro.
-- [ ] Sem mutações financeiras durante consultas (auditoria HTTP).
-
-**Status:** contrato implementado localmente — homolog browser e integração Apple **pendentes de aprovação para deploy/merge**.
+- [x] Fingerprint: consulta wallet não altera tabelas financeiras.

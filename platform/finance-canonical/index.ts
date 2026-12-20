@@ -32,7 +32,9 @@ export { calendarWalletGains } from './src/frentes/calendar/calendarWalletGains.
 
 export {
     buildFinanceWalletReadPresentation,
+    serializeWalletReadFacet,
     FINANCE_WALLET_READ_PRESENTATION_VERSION,
     type BuildFinanceWalletReadParams,
-    type FinanceWalletReadPresentation
+    type FinanceWalletReadPresentation,
+    type WalletReadFacet
 } from './src/frentes/wallet/financeWalletReadPresentation.ts';

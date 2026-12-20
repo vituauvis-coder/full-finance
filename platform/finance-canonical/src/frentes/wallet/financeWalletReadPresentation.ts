@@ -96,7 +96,7 @@ function moneyString(n: number): string {
     return (Math.round(n * 100) / 100).toFixed(2);
 }
 
-function serializeFacet(f: WalletCatalogFacet): WalletReadFacet {
+export function serializeWalletReadFacet(f: WalletCatalogFacet): WalletReadFacet {
     switch (f.kind) {
         case 'balance':
         case 'investment':
@@ -135,8 +135,11 @@ function serializeFacet(f: WalletCatalogFacet): WalletReadFacet {
                 lastEventAt: f.lastEventAt,
                 ledgerAccountId: f.ledgerAccountId
             };
-        default:
-            return { kind: 'balance', accountId: '', label: '', amount: '0.00' };
+        default: {
+            const unexpected: never = f;
+            const kind = (unexpected as { kind?: string } | null)?.kind ?? 'undefined';
+            throw new Error(`Facet de carteira desconhecido: ${kind}`);
+        }
     }
 }
 
@@ -167,7 +170,7 @@ function serializeGroup(
         rowKind: row.kind,
         displayCash: moneyString(display),
         facetKinds: [...group.facetKinds],
-        facets: group.facets.map(serializeFacet),
+        facets: group.facets.map(serializeWalletReadFacet),
         linkedCreditCardIds,
         linkedDebitCardIds
     };

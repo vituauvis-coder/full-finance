@@ -54,4 +54,4 @@ Montagem: `buildFinanceWalletReadPresentationFromBundle` → motores web.
 
 ## Deploy
 
-**Aguardando aprovação explícita** — não publicar Railway nesta etapa.
+Publicação exclusiva em Railway **develop**, após gates. Produção inalterada. Rollback: SHA anterior de `origin/develop`.

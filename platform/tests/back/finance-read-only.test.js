@@ -130,8 +130,10 @@ test('rota exige autenticação', async () => {
         assert.equal(core.status, 401);
         assert.equal(trips.status, 401);
         const cofrinhos = await getJson(server, '/api/finance/cofrinhos/read-only');
+        const wallet = await getJson(server, '/api/finance/wallet/read-only?period=month-12&civilYear=2026');
         assert.equal(presentation.status, 401);
         assert.equal(cofrinhos.status, 401);
+        assert.equal(wallet.status, 401);
     } finally {
         server.close();
     }
@@ -339,6 +341,64 @@ test('wallet read-only: contrato v1, query e paridade presentation slices', asyn
             MILLENA
         );
         assert.equal(bad.status, 400);
+
+        for (const spec of [
+            { period: 'month-11', civilYear: 2026, throughDay: 30 },
+            { period: 'month-12', civilYear: 2026, throughDay: 20 },
+            { period: 'month-1', civilYear: 2027, throughDay: 31 }
+        ]) {
+            const walletMonth = await getJson(
+                server,
+                `/api/finance/wallet/read-only?period=${spec.period}&civilYear=${spec.civilYear}&throughDay=${spec.throughDay}`,
+                MILLENA
+            );
+            const presMonth = await getJson(
+                server,
+                `/api/finance/presentation/read-only?period=${spec.period}&civilYear=${spec.civilYear}&throughDay=${spec.throughDay}`,
+                MILLENA
+            );
+            assert.equal(walletMonth.status, 200);
+            assert.equal(presMonth.status, 200);
+            assert.equal(
+                walletMonth.body.presentation.accountBalance.total.amount,
+                presMonth.body.presentation.accountBalance.total.amount
+            );
+            assert.equal(
+                walletMonth.body.presentation.availableCash.total.amount,
+                presMonth.body.presentation.availableCash.total.amount
+            );
+        }
+
+        const millenaGroups = ok.body.presentation.groups.map((g) => g.title);
+        assert.ok(millenaGroups.includes('Conta Millena'));
+        assert.equal(millenaGroups.includes('Conta Outsider'), false);
+        assert.ok(ok.body.presentation.groups.some((g) => g.linkedCreditCardIds?.includes('c1111111-1111-1111-1111-111111111111')));
+
+        const alex = await getJson(
+            server,
+            '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
+            ALEX
+        );
+        assert.equal(alex.status, 200);
+        const alexGroups = alex.body.presentation.groups.map((g) => g.title);
+        assert.equal(alexGroups.includes('Conta Outsider'), false);
+        assert.ok(alexGroups.includes('Conta Alex') || alexGroups.includes('Conta Millena'));
+
+        const outsider = await getJson(
+            server,
+            '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
+            OUTSIDER
+        );
+        assert.equal(outsider.status, 200);
+        const outsiderGroups = outsider.body.presentation.groups.map((g) => g.title);
+        assert.ok(outsiderGroups.includes('Conta Outsider'));
+        assert.equal(outsiderGroups.includes('Conta Millena'), false);
+        assert.equal(outsiderGroups.includes('Conta Alex'), false);
+        assert.equal(outsiderGroups.includes('Cartao Millena'), false);
+        assert.notEqual(
+            outsider.body.presentation.availableCash.total.amount,
+            ok.body.presentation.availableCash.total.amount
+        );
     } finally {
         server.close();
     }
@@ -396,6 +456,11 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
             await getJson(
                 server,
                 '/api/finance/calendar/read-only?period=month-12&civilYear=2026&detailDay=15',
+                MILLENA
+            );
+            await getJson(
+                server,
+                '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
                 MILLENA
             );
         } finally {

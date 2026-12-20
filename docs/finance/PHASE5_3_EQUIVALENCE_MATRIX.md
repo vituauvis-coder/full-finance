@@ -18,17 +18,18 @@
 | Household / titular | bundle scope | mesmo bundle read-only | mesmo | ledgers 5B | demo |
 | Competência `month-N` + ano | URL + store | query params | mesmos params | `FinancePeriod` | dez/2026 |
 | `throughDay` | dia de corte UI | meta + saldo | idem presentation | calendário | mock |
-| Investimentos ≠ caixa | regra `walletCashBalance` | `availableCash` slices | validar ≠ `accountBalance` dup | **teste obrig.** | — |
-| Cofrinho ≠ duplo no caixa | exclusão investimento | slices + facet | regressão 5.1 | **teste obrig.** | — |
+| Investimentos ≠ caixa | regra `walletCashBalance` | facet `investment`; persistido 5000 → caixa 1000 | slices iguais | **teste 11/11** | — |
+| Cofrinho / Pool | aporte sai do caixa; reserva no facet | caixa 800 + `net` 200 = 1000 | regressão 5.1 | **teste 11/11** | — |
+| Benefícios | VA/VR spend nas facets; persistido 400 ≠ caixa | `food`/`meal` + caixa 920 | slices iguais | **teste 11/11** | — |
 | Consulta read-only | sem POST | sem mutação DB | smoke HTTP | sem write | — |
 
 ## Competências de homolog (checklist)
 
 | Mês | `accountBalance` vs presentation | `groups` count vs web | `summaryStats.monthInvoices` vs web KPI |
 |-----|----------------------------------|----------------------|----------------------------------------|
-| Nov/2026 | ☐ | ☐ | ☐ |
-| Dez/2026 | ☐ | ☐ | ☐ |
-| Jan/2027 | ☐ | ☐ | ☐ |
+| Nov/2026 | ✅ automatizado (wallet = presentation) | ☐ autenticado | ☐ autenticado |
+| Dez/2026 | ✅ automatizado (wallet = presentation) | ☐ autenticado | ☐ autenticado |
+| Jan/2027 | ✅ automatizado (wallet = presentation) | ☐ autenticado | ☐ autenticado |
 
 ## Regressão obrigatória (não alterar)
 
