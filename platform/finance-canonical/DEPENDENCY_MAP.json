@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T17:40:39.205Z",
+  "generatedAt": "2026-12-20T18:51:00.488Z",
   "inputs": [
     "legacy-web/js/core/cash-balance.js",
     "legacy-web/js/core/credit-installments.js",
@@ -51,6 +51,8 @@
     "motor/viagens/trip-expense-payment.js",
     "motor/viagens/trip-finance-household.js",
     "platform/finance-canonical/index.ts",
+    "platform/finance-canonical/src/frentes/calendar/financeCalendarReadParams.ts",
+    "platform/finance-canonical/src/frentes/calendar/financeCalendarReadPresentation.ts",
     "platform/finance-canonical/src/frentes/cofrinho/cofrinhoBucketReadProgress.ts",
     "platform/finance-canonical/src/frentes/cofrinho/cofrinhoReadParams.ts",
     "platform/finance-canonical/src/frentes/cofrinho/cofrinhoReadPresentation.ts",

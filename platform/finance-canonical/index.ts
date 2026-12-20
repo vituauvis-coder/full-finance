@@ -20,3 +20,10 @@ export {
     type BuildCofrinhoReadParams,
     type CofrinhoReadPresentation
 } from './src/frentes/cofrinho/cofrinhoReadPresentation.ts';
+
+export {
+    buildFinanceCalendarReadPresentation,
+    FINANCE_CALENDAR_READ_PRESENTATION_VERSION,
+    type BuildFinanceCalendarReadParams,
+    type FinanceCalendarReadPresentation
+} from './src/frentes/calendar/financeCalendarReadPresentation.ts';

@@ -41,3 +41,13 @@ export async function cofrinhoReadPresentationVersion() {
     const mod = await loadModule();
     return mod.COFRINHO_READ_PRESENTATION_VERSION;
 }
+
+export async function buildFinanceCalendarReadPresentationFromBundle(financeData, params) {
+    const mod = await loadModule();
+    return mod.buildFinanceCalendarReadPresentation(financeData, params);
+}
+
+export async function financeCalendarReadPresentationVersion() {
+    const mod = await loadModule();
+    return mod.FINANCE_CALENDAR_READ_PRESENTATION_VERSION;
+}

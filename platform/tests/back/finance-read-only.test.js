@@ -260,6 +260,43 @@ test('presentation read-only responde e valida query', async () => {
     }
 });
 
+test('calendar read-only: contrato v1, query e semânticas', async () => {
+    const server = await startTestServer();
+    try {
+        const ok = await getJson(
+            server,
+            '/api/finance/calendar/read-only?period=month-12&civilYear=2026&throughDay=20&detailDay=1',
+            MILLENA
+        );
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.semantics, 'cashFlow');
+        assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
+        assert.ok(Array.isArray(ok.body.presentation.month.days));
+        assert.ok(ok.body.presentation.dayDetail);
+        assert.equal(ok.body.readOnlyMeta.readOnly, true);
+
+        const saldo = await getJson(
+            server,
+            '/api/finance/calendar/read-only?period=month-12&civilYear=2026&semantics=cashSaldo',
+            MILLENA
+        );
+        assert.equal(saldo.status, 200);
+        assert.equal(saldo.body.presentation.meta.semantics, 'cashSaldo');
+        const anyBalance = saldo.body.presentation.month.days.some((d) => d.balanceEnd != null);
+        assert.ok(anyBalance);
+
+        const badDay = await getJson(
+            server,
+            '/api/finance/calendar/read-only?period=month-2&civilYear=2026&detailDay=31',
+            MILLENA
+        );
+        assert.equal(badDay.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
     const server = await startTestServer();
     try {
@@ -309,6 +346,11 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
                 MILLENA
             );
             await getJson(server, '/api/finance/cofrinhos/read-only', MILLENA);
+            await getJson(
+                server,
+                '/api/finance/calendar/read-only?period=month-12&civilYear=2026&detailDay=15',
+                MILLENA
+            );
         } finally {
             server.close();
         }

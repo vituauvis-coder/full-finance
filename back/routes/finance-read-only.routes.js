@@ -4,7 +4,8 @@ import {
 } from '../finance-data-bundle.js';
 import {
     buildFinanceCanonicalPresentationFromBundle,
-    buildCofrinhoReadPresentationFromBundle
+    buildCofrinhoReadPresentationFromBundle,
+    buildFinanceCalendarReadPresentationFromBundle
 } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
@@ -134,6 +135,57 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 return res.status(400).json({ error: msg });
             }
             console.error('GET /api/finance/cofrinhos/read-only', e);
+            res.status(500).json({ error: msg });
+        }
+    });
+
+    /**
+     * Fase 5.2 — Calendário financeiro read-only (heatmap / detalhe civil).
+     * Query: period=month-12|civil-year&civilYear=2026&throughDay=&view=month|year&detailDay=&semantics=cashFlow|cashSaldo|extrato
+     */
+    app.get('/api/finance/calendar/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = String(req.session.userId ?? '').trim();
+            if (!uid) {
+                return res.status(401).json({ error: 'Não autenticado' });
+            }
+            const period = String(req.query.period || 'month-12').trim();
+            const civilYear = parseInt(String(req.query.civilYear || new Date().getFullYear()), 10);
+            if (!Number.isFinite(civilYear) || civilYear < 1970 || civilYear > 2100) {
+                return res.status(400).json({ error: 'civilYear inválido' });
+            }
+            const view = String(req.query.view || 'month').trim();
+            const semantics = String(req.query.semantics || 'cashFlow').trim();
+            const throughDayRaw = req.query.throughDay;
+            const throughDay =
+                throughDayRaw == null || throughDayRaw === ''
+                    ? undefined
+                    : parseInt(String(throughDayRaw), 10);
+            const detailDayRaw = req.query.detailDay;
+            const detailDay =
+                detailDayRaw == null || detailDayRaw === ''
+                    ? undefined
+                    : parseInt(String(detailDayRaw), 10);
+
+            const payload = await withReadOnlyTransaction(async () => {
+                const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
+                const presentation = await buildFinanceCalendarReadPresentationFromBundle(bundle, {
+                    period,
+                    civilYear,
+                    throughDay,
+                    view,
+                    detailDay,
+                    semantics
+                });
+                return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
+            });
+            res.json(payload);
+        } catch (e) {
+            const msg = e.message || 'Erro ao montar calendário financeiro';
+            if (/inválido|obrigatório|fora do mês/i.test(msg)) {
+                return res.status(400).json({ error: msg });
+            }
+            console.error('GET /api/finance/calendar/read-only', e);
             res.status(500).json({ error: msg });
         }
     });
