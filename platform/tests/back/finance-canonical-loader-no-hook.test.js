@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { emptyFinanceData, checkingAccount } from '../motor/dinheiro/finance-canonical-presentation.fixtures.js';
 
 test('loader: importa dist sem hook TypeScript nem strip-types', async () => {
-    assert.equal(process.env.NODE_OPTIONS?.includes('front-ts-resolve-hook'), undefined);
+    const nodeOptions = process.env.NODE_OPTIONS ?? '';
+    assert.equal(nodeOptions.includes('front-ts-resolve-hook'), false);
+    assert.equal(nodeOptions.includes('--experimental-strip-types'), false);
     const { buildFinanceCanonicalPresentationFromBundle, financeCanonicalPresentationVersion } = await import(
         '../../../back/finance-canonical-loader.js'
     );
