@@ -297,6 +297,53 @@ test('calendar read-only: contrato v1, query e semânticas', async () => {
     }
 });
 
+test('wallet read-only: contrato v1, query e paridade presentation slices', async () => {
+    const server = await startTestServer();
+    try {
+        const unauth = await getJson(server, '/api/finance/wallet/read-only?period=month-12&civilYear=2026');
+        assert.equal(unauth.status, 401);
+
+        const ok = await getJson(
+            server,
+            '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.civilMonth, 12);
+        assert.equal(ok.body.presentation.meta.throughDay, 20);
+        assert.ok(Array.isArray(ok.body.presentation.groups));
+        assert.ok(ok.body.presentation.summaryStats);
+        assert.ok(ok.body.presentation.accountBalance?.total?.amount);
+        assert.ok(ok.body.presentation.availableCash?.total?.amount);
+        assert.equal(ok.body.readOnlyMeta.readOnly, true);
+
+        const pres = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(pres.status, 200);
+        assert.equal(
+            ok.body.presentation.accountBalance.total.amount,
+            pres.body.presentation.accountBalance.total.amount
+        );
+        assert.equal(
+            ok.body.presentation.availableCash.total.amount,
+            pres.body.presentation.availableCash.total.amount
+        );
+
+        const bad = await getJson(
+            server,
+            '/api/finance/wallet/read-only?period=month-13&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(bad.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
     const server = await startTestServer();
     try {

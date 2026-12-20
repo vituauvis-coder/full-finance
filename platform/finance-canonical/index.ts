@@ -29,3 +29,10 @@ export {
 } from './src/frentes/calendar/financeCalendarReadPresentation.ts';
 
 export { calendarWalletGains } from './src/frentes/calendar/calendarWalletGains.ts';
+
+export {
+    buildFinanceWalletReadPresentation,
+    FINANCE_WALLET_READ_PRESENTATION_VERSION,
+    type BuildFinanceWalletReadParams,
+    type FinanceWalletReadPresentation
+} from './src/frentes/wallet/financeWalletReadPresentation.ts';

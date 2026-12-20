@@ -51,3 +51,13 @@ export async function financeCalendarReadPresentationVersion() {
     const mod = await loadModule();
     return mod.FINANCE_CALENDAR_READ_PRESENTATION_VERSION;
 }
+
+export async function buildFinanceWalletReadPresentationFromBundle(financeData, params) {
+    const mod = await loadModule();
+    return mod.buildFinanceWalletReadPresentation(financeData, params);
+}
+
+export async function financeWalletReadPresentationVersion() {
+    const mod = await loadModule();
+    return mod.FINANCE_WALLET_READ_PRESENTATION_VERSION;
+}
