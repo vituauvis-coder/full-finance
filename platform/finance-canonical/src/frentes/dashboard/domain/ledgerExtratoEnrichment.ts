@@ -5,6 +5,7 @@ import { isCreditCardType } from '../../../lib/accounts';
 import {
     expenseCashOutPeriodKey,
     expenseDueInListPeriod,
+    expenseRowAppearsPaid,
     expenseRowCanConfirmCashOut,
     expenseSettledInCashAccount,
     type ExpenseListPeriod
@@ -215,6 +216,120 @@ function appendRateioPendenteItems(
 
     for (const s of splitBundle?.incoming ?? []) push(s, 'incoming');
     for (const s of splitBundle?.outgoing ?? []) push(s, 'outgoing');
+}
+
+function extratoExpenseDisplayStatus(exp: Movement, appearsPaidInPeriod: boolean): string {
+    if (appearsPaidInPeriod || exp.isPaid === true) return 'Pago';
+    if (exp.isPaid === false) return 'Pendente';
+    return 'Saída';
+}
+
+/**
+ * Alinha `pending` / `status` ao extrato web (`LedgerExtratoRow`: coluna de pagamento + rótulos oficiais).
+ * Não trata `cashOutPaySlot === 'done'` isolado — exige `expenseRowAppearsPaid` ou `expenseSettledInCashAccount`.
+ */
+export function applyOfficialLedgerPaymentPresentation(
+    item: EnrichedLedgerItem,
+    expenses: Movement[],
+    gains: Movement[],
+    accounts: Account[],
+    userProfile: UserProfile | null | undefined,
+    year: number,
+    monthIndex: number,
+    filterDay: number | null | undefined,
+    now: Date
+): void {
+    if (item.ledgerCarryMonth) {
+        item.pending = false;
+        return;
+    }
+    if (item.rateioPendente) {
+        item.pending = true;
+        if (!item.status) item.status = 'Pendente';
+        return;
+    }
+    if (item.estornoExpectativa) {
+        item.pending = true;
+        return;
+    }
+
+    const listPeriod = ledgerListPeriod(year, monthIndex, filterDay);
+    const accountById = new Map(accounts.map((a) => [String(a.id), a]));
+    const slot = item.cashOutPaySlot ?? 'none';
+
+    if (item.kind === 'gain') {
+        const g = gainFromLedgerId(item.id, gains);
+        const pending = g?.isPaid === false;
+        item.pending = pending;
+        item.status = pending ? 'Pendente' : 'Recebido';
+        return;
+    }
+
+    if (item.kind === 'invoice') {
+        if (slot === 'todo') {
+            item.pending = true;
+            item.status = 'Confirmar pagamento';
+            return;
+        }
+        const cardId = ledgerInvoiceCardIdFromItemId(item.id);
+        const state =
+            cardId != null
+                ? collectCardInvoiceCashOutPlans(
+                      cardId,
+                      year,
+                      monthIndex,
+                      expenses,
+                      accounts,
+                      userProfile,
+                      now
+                  )
+                : null;
+        if (state?.allSettled || String(item.status ?? '').trim().toLowerCase() === 'pago') {
+            item.pending = false;
+            item.status = 'Pago';
+            item.cashOutConfirm = undefined;
+        }
+        return;
+    }
+
+    if (item.kind !== 'expense') return;
+
+    if (item.paidFromCofrinho) {
+        item.pending = false;
+        return;
+    }
+
+    const exp = expenseFromLedgerId(item.id, expenses);
+    if (!exp) return;
+    const acc = accountById.get(String(exp.accountId));
+
+    if (slot === 'todo') {
+        item.pending = true;
+        item.status = 'Confirmar pagamento';
+        return;
+    }
+
+    const appearsPaid = expenseRowAppearsPaid(exp, acc, userProfile, listPeriod, now);
+    const settled = expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now);
+    const estornoSettled = payrollLoanExpenseSettledWithEstorno(
+        exp,
+        { userGains: gains },
+        year,
+        monthIndex,
+        item.day
+    );
+
+    if (appearsPaid || settled || estornoSettled) {
+        item.pending = false;
+        item.status = extratoExpenseDisplayStatus(exp, appearsPaid || settled || estornoSettled);
+        if (settled || appearsPaid) {
+            item.cashOutConfirm = undefined;
+        }
+        return;
+    }
+
+    item.pending = exp.isPaid === false;
+    item.status = extratoExpenseDisplayStatus(exp, false);
 }
 
 function resolveLedgerCashOutPaySlot(
@@ -576,6 +691,20 @@ function enrichLedgerExtratoItemsCore(params: {
             year,
             monthIndex,
             filterDay
+        );
+    }
+
+    for (const item of out) {
+        applyOfficialLedgerPaymentPresentation(
+            item,
+            expenses,
+            gains,
+            accounts,
+            userProfile,
+            year,
+            monthIndex,
+            filterDay,
+            now
         );
     }
 

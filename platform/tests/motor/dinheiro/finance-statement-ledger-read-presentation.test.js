@@ -142,6 +142,9 @@ test('paridade mensal: ids e valores vs DashboardMonthLedger', () => {
         const w = webById.get(line.id);
         if (!w) continue;
         assert.equal(line.amount, (Math.round(Number(w.amount) * 100) / 100).toFixed(2));
+        assert.equal(line.pending, Boolean(w.pending), `pending ${line.id}`);
+        assert.equal(line.status, w.status ?? line.status, `status ${line.id}`);
+        assert.equal(line.cashOutPaySlot, w.cashOutPaySlot ?? 'none', `slot ${line.id}`);
     }
     assert.ok(built.ledger.dayGroups.length > 0);
     for (const g of built.ledger.dayGroups) {

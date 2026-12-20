@@ -121,7 +121,13 @@ function serializeLine(
         status: item.status ?? '',
         bucket: item.bucket ?? 'other',
         pending: Boolean(item.pending),
-        liquidated: !item.pending && item.status !== 'Confirmar pagamento',
+        liquidated:
+            !item.paidFromCofrinho &&
+            !item.rateioPendente &&
+            !item.estornoExpectativa &&
+            !item.pending &&
+            item.status !== 'Confirmar pagamento' &&
+            item.status !== 'Pendente',
         estornoExpectativa: Boolean(item.estornoExpectativa),
         rateioPendente: Boolean(item.rateioPendente),
         rateioDirection: item.rateioDirection ?? '',
