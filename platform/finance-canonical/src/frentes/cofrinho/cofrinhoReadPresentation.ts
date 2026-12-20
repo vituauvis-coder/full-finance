@@ -27,7 +27,10 @@ import {
     parseCofrinhoCivilYear,
     parseCofrinhoThroughYearMonth
 } from './cofrinhoReadParams';
-import { buildCofrinhoTripFinanceSummaries } from './cofrinhoTripFinanceRead';
+import {
+    buildCofrinhoTripFinanceSummaries,
+    type OfficialTripFinanceView
+} from './cofrinhoTripFinanceRead';
 
 export const COFRINHO_READ_PRESENTATION_VERSION = 2 as const;
 
@@ -38,6 +41,8 @@ export type BuildCofrinhoReadParams = {
     throughYearMonth?: string;
     chartYear?: number;
     goalYear?: number;
+    /** Saída de `listTripFinanceMovementsReadOnly` indexada por `tripId`. */
+    tripFinanceByTripId?: Record<string, OfficialTripFinanceView>;
 };
 
 function moneyString(n: number): string {
@@ -317,7 +322,12 @@ export function buildCofrinhoReadPresentation(
         (r) => r.isYield
     );
 
-    const tripSummaries = buildCofrinhoTripFinanceSummaries(buckets, expenses, tripPayload);
+    const tripSummaries = buildCofrinhoTripFinanceSummaries(
+        buckets,
+        expenses,
+        tripPayload,
+        params.tripFinanceByTripId
+    );
     const annualChartSeries = buildCofrinhoAnnualChartSeries(
         buckets,
         applications,

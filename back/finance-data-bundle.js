@@ -33,7 +33,12 @@ import {
     consolidateCardSubscriptionRecurrenceGroup,
     repairRecurrenceGroupSchedule
 } from './expense-recurrence-repair.js';
-import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
+import {
+    normalizeCofrinhoBundleParts,
+    normalizeMovement,
+    normalizeUserDoc,
+    userSafe
+} from './finance-data-normalize.js';
 import { ensureAllLinkedPlasticsForUser } from './wallet-linked-plastics.js';
 
 const EXPENSE_SELECT = `SELECT
@@ -361,15 +366,17 @@ async function finalizeFinancePayload(uid, parts) {
         splitForBalance
     );
 
+    const cofrinho = normalizeCofrinhoBundleParts(parts.cofrinhoBundle);
+
     return {
         userProfile: userProfileForPayload,
         userAccounts: userAccountsWithBalance,
         userExpenses,
         userGains,
-        cofrinhoBuckets: parts.cofrinhoBundle.cofrinhoBuckets || [],
-        cofrinhoApplications: parts.cofrinhoBundle.cofrinhoApplications || [],
-        cofrinhoBucketGoals: parts.cofrinhoBundle.cofrinhoBucketGoals || [],
-        cofrinhoMonthlyBalances: parts.cofrinhoBundle.cofrinhoMonthlyBalances || [],
+        cofrinhoBuckets: cofrinho.cofrinhoBuckets,
+        cofrinhoApplications: cofrinho.cofrinhoApplications,
+        cofrinhoBucketGoals: cofrinho.cofrinhoBucketGoals,
+        cofrinhoMonthlyBalances: cofrinho.cofrinhoMonthlyBalances,
         cofrinhoTripPayloadOutflows: Array.isArray(parts.cofrinhoTripPayloadOutflows)
             ? parts.cofrinhoTripPayloadOutflows
             : [],
@@ -548,15 +555,17 @@ async function finalizeFinancePayloadReadOnly(parts) {
         notes.push('Nenhuma caixinha persistida. A rota web criaria as caixinhas padrão e a subcategoria Pool.');
     }
 
+    const cofrinho = normalizeCofrinhoBundleParts(parts.cofrinhoBundle);
+
     return {
         userProfile: userProfileForPayload,
         userAccounts: userAccountsWithBalance,
         userExpenses,
         userGains,
-        cofrinhoBuckets: parts.cofrinhoBundle.cofrinhoBuckets || [],
-        cofrinhoApplications: parts.cofrinhoBundle.cofrinhoApplications || [],
-        cofrinhoBucketGoals: parts.cofrinhoBundle.cofrinhoBucketGoals || [],
-        cofrinhoMonthlyBalances: parts.cofrinhoBundle.cofrinhoMonthlyBalances || [],
+        cofrinhoBuckets: cofrinho.cofrinhoBuckets,
+        cofrinhoApplications: cofrinho.cofrinhoApplications,
+        cofrinhoBucketGoals: cofrinho.cofrinhoBucketGoals,
+        cofrinhoMonthlyBalances: cofrinho.cofrinhoMonthlyBalances,
         cofrinhoTripPayloadOutflows: Array.isArray(parts.cofrinhoTripPayloadOutflows)
             ? parts.cofrinhoTripPayloadOutflows
             : [],

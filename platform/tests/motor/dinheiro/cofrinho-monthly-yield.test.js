@@ -17,6 +17,21 @@ test('cofrinhoNetPrincipalThroughMonth soma aportes e subtrai saídas até o mê
     assert.equal(cofrinhoNetPrincipalThroughMonth('b1', '2025-01', inflows, outflows), 100);
 });
 
+test('buildCofrinhoMonthlyYieldEvents aceita referenceMonth como Date (PostgreSQL)', () => {
+    const events = buildCofrinhoMonthlyYieldEvents([
+        {
+            id: 's-pg',
+            bucketId: 'b1',
+            referenceMonth: new Date('2026-03-15T00:00:00.000Z'),
+            principalAmount: 200,
+            balanceWithYield: 205
+        }
+    ]);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].yearMonth, '2026-03');
+    assert.equal(events[0].amount, 5);
+});
+
 test('buildCofrinhoMonthlyYieldEvents agrega contas no mesmo mês', () => {
     const snapshots = [
         {

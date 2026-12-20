@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { buildCofrinhoMonthlyYieldEvents } from '@motor/dinheiro/cofrinho-monthly-yield.js';
+import { normalizeCofrinhoBundleParts } from '../../../../back/finance-data-normalize.js';
 import { buildCofrinhoReadPresentation } from '../../../../platform/finance-canonical/src/frentes/cofrinho/cofrinhoReadPresentation.ts';
 import { buildCofrinhoReadPresentationFromBundle } from '../../../../back/finance-canonical-loader.js';
 
@@ -223,6 +225,56 @@ test('throughYearMonth inválido rejeita competência', () => {
     );
 });
 
+test('rendimento: referenceMonth como Date (PostgreSQL) e ISO equivalentes', () => {
+    const snapBase = {
+        id: 'bal-nov',
+        bucketId: 'b-long',
+        principalAmount: 100,
+        balanceWithYield: 108,
+        accountId: 'acct-1'
+    };
+    const pgDate = new Date('2026-11-01T00:00:00.000Z');
+    const motorEvents = buildCofrinhoMonthlyYieldEvents([
+        { ...snapBase, referenceMonth: pgDate }
+    ]);
+    assert.equal(motorEvents.length, 1);
+    assert.equal(motorEvents[0].yearMonth, '2026-11');
+    assert.equal(motorEvents[0].amount, 8);
+
+    const data = baseData({
+        cofrinhoMonthlyBalances: [{ ...snapBase, referenceMonth: pgDate }],
+        userExpenses: [
+            {
+                id: 'e-in',
+                amount: 100,
+                date: '2026-11-05',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Longo prazo',
+                isCofrinho: true
+            }
+        ]
+    });
+    const normalized = { ...data, ...normalizeCofrinhoBundleParts(data) };
+    assert.match(String(normalized.cofrinhoMonthlyBalances[0].referenceMonth), /^2026-11-/);
+
+    const pres = buildCofrinhoReadPresentation(normalized, { userId: UID_A });
+    assert.equal(pres.summary.totalYield, '8.00');
+    assert.equal(pres.summary.totalAccumulated, '108.00');
+    assert.ok(pres.yieldHistory.length >= 1);
+    assert.ok(pres.ledger.rows.some((r) => r.isYield));
+
+    const isoData = baseData({
+        cofrinhoMonthlyBalances: [{ ...snapBase, referenceMonth: '2026-11-01' }]
+    });
+    const isoPres = buildCofrinhoReadPresentation(
+        { ...isoData, ...normalizeCofrinhoBundleParts(isoData) },
+        { userId: UID_A }
+    );
+    assert.equal(isoPres.summary.totalYield, pres.summary.totalYield);
+});
+
 test('rendimento respeita corte por competência nas caixinhas', () => {
     const data = baseData({
         cofrinhoMonthlyBalances: [
@@ -305,6 +357,51 @@ test('household: caixinha do colega não mistura aportes no hero', () => {
     const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
     assert.equal(pres.summary.totalContributed, '80.00');
     assert.equal(pres.buckets.length, 2);
+});
+
+test('viagem: totais aportes via view oficial (pool / allocatedExpenseId)', () => {
+    const data = baseData({
+        cofrinhoBuckets: [
+            { id: 'b-trip', name: 'Lisboa', kind: 'viagem', userId: UID_A, tripId: 'trip-1', sortOrder: 1 }
+        ],
+        userExpenses: [
+            {
+                id: 'gc',
+                amount: 90,
+                date: '2026-12-12',
+                isPaid: true,
+                paidFromCofrinho: true,
+                category: 'Viagens',
+                tripId: 'trip-1'
+            }
+        ]
+    });
+    const pres = buildCofrinhoReadPresentation(data, {
+        userId: UID_A,
+        tripFinanceByTripId: {
+            'trip-1': {
+                lines: [
+                    {
+                        id: 'alloc-pool',
+                        ledgerKind: 'aporte',
+                        amount: 500,
+                        date: '2026-12-01',
+                        source: 'finance'
+                    },
+                    {
+                        id: 'gc',
+                        ledgerKind: 'gasto_cofrinho',
+                        amount: 90,
+                        date: '2026-12-12',
+                        source: 'finance'
+                    }
+                ]
+            }
+        }
+    });
+    assert.equal(pres.trips[0].totals.aportes, '500.00');
+    assert.equal(pres.trips[0].totals.gastosCofrinho, '90.00');
+    assert.equal(pres.trips[0].totals.remaining, '410.00');
 });
 
 test('viagem: aporte via pool (tripId) reconhecido no orçamento financeiro', () => {

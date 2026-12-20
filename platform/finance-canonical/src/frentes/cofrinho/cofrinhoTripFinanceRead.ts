@@ -14,6 +14,38 @@ export type CofrinhoTripFinanceLine = {
     source?: string;
 };
 
+export type OfficialTripFinanceView = {
+    lines?: {
+        id?: string;
+        ledgerKind?: string;
+        amount?: number;
+        tripExpenseId?: string | null;
+        description?: string;
+        date?: string | null;
+        source?: string;
+    }[];
+};
+
+function mapFinanceLines(
+    lines: OfficialTripFinanceView['lines'] | undefined
+): CofrinhoTripFinanceLine[] {
+    return (lines ?? [])
+        .filter((l) => {
+            const k = String(l.ledgerKind ?? '').trim();
+            return k === 'aporte' || k === 'gasto_cofrinho';
+        })
+        .map((l) => ({
+            id: String(l.id ?? ''),
+            ledgerKind: String(l.ledgerKind ?? ''),
+            amount: Number(l.amount) || 0,
+            tripExpenseId: l.tripExpenseId ?? null,
+            description: l.description ?? '',
+            date: l.date ?? null,
+            source: l.source
+        }));
+}
+
+/** Fallback bundle-only (testes); produção usa `listTripFinanceMovementsReadOnly`. */
 function householdForTrip(expenses: Movement[], tripId: string): Movement[] {
     const id = String(tripId ?? '').trim();
     if (!id) return [];
@@ -31,7 +63,12 @@ function payloadForTrip(tripPayload: CofrinhoTripPayloadOutflow[], tripId: strin
         .filter((p) => p.id);
 }
 
-/** Linhas de cofrinho da viagem — mesma classificação que `mergeTripFinanceView` / orçamento web. */
+export function buildCofrinhoTripFinanceLinesFromOfficialView(
+    view: OfficialTripFinanceView | undefined
+): CofrinhoTripFinanceLine[] {
+    return mapFinanceLines(view?.lines);
+}
+
 export function buildCofrinhoTripFinanceLines(
     tripId: string,
     expenses: Movement[],
@@ -41,26 +78,14 @@ export function buildCofrinhoTripFinanceLines(
         householdExpenses: householdForTrip(expenses, tripId),
         payloadExpenses: payloadForTrip(tripPayload, tripId)
     });
-    return lines
-        .filter((l) => {
-            const k = String(l.ledgerKind ?? '').trim();
-            return k === 'aporte' || k === 'gasto_cofrinho';
-        })
-        .map((l) => ({
-            id: String(l.id ?? ''),
-            ledgerKind: String(l.ledgerKind ?? ''),
-            amount: Number(l.amount) || 0,
-            tripExpenseId: l.tripExpenseId ?? null,
-            description: l.description ?? '',
-            date: l.date ?? null,
-            source: l.source
-        }));
+    return mapFinanceLines(lines);
 }
 
 export function buildCofrinhoTripFinanceSummaries(
     buckets: CofrinhoBucket[],
     expenses: Movement[],
-    tripPayload: CofrinhoTripPayloadOutflow[]
+    tripPayload: CofrinhoTripPayloadOutflow[],
+    tripFinanceByTripId?: Record<string, OfficialTripFinanceView>
 ): {
     tripId: string;
     bucketId?: string;
@@ -74,7 +99,10 @@ export function buildCofrinhoTripFinanceSummaries(
     );
     const out = [];
     for (const tripId of tripIds) {
-        const financeLines = buildCofrinhoTripFinanceLines(tripId, expenses, tripPayload);
+        const official = tripFinanceByTripId?.[tripId];
+        const financeLines = official
+            ? buildCofrinhoTripFinanceLinesFromOfficialView(official)
+            : buildCofrinhoTripFinanceLines(tripId, expenses, tripPayload);
         const totals = tripCofrinhoTotalsFromFinance(financeLines);
         const bucketId = buckets.find((b) => String(b.tripId ?? '') === tripId)?.id;
         out.push({

@@ -1,4 +1,5 @@
 import { isAllYearsPeriod, isCivilYearPeriod, monthIndexFromPeriod } from '../../../lib/period';
+import { movementCivilDate } from '@motor/dinheiro/movement-date.js';
 
 export function yearMonthFromCivilPeriod(period: string, year: number, now = new Date()): string {
     if (isAllYearsPeriod(period)) {
@@ -13,20 +14,33 @@ export function yearMonthFromCivilPeriod(period: string, year: number, now = new
     return `${year}-${String(mi + 1).padStart(2, '0')}`;
 }
 
-export function referenceMonthToYearMonth(referenceMonth: string | null | undefined): string {
-    if (!referenceMonth) return '';
-    const m = String(referenceMonth).trim().match(/^(\d{4})-(\d{2})/);
-    if (m) return `${m[1]}-${m[2]}`;
-    return toYearMonthKey(referenceMonth);
+/** Dia civil → `YYYY-MM-DD` (Date PG, ISO, Firestore-like). */
+export function pgDateToIsoDateString(raw: unknown): string | null {
+    if (raw == null || raw === '') return null;
+    const d = movementCivilDate(raw as string | Date);
+    if (!Number.isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+    const s = String(raw).trim();
+    const hit = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (hit) return hit[1];
+    const ym = s.match(/^(\d{4}-\d{2})/);
+    if (ym) return `${ym[1]}-${ym[2]}-01`;
+    return null;
 }
 
-export function toYearMonthKey(dateLike: string | null | undefined): string {
-    const s = String(dateLike ?? '').trim();
-    const prefix = s.match(/^(\d{4})-(\d{2})/);
-    if (prefix) return `${prefix[1]}-${prefix[2]}`;
-    const d = new Date(s);
-    if (Number.isNaN(d.getTime())) return '';
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+export function referenceMonthToYearMonth(referenceMonth: unknown): string {
+    const iso = pgDateToIsoDateString(referenceMonth);
+    return iso ? iso.slice(0, 7) : '';
+}
+
+export function toYearMonthKey(dateLike: unknown): string {
+    const iso = pgDateToIsoDateString(dateLike);
+    if (iso) return iso.slice(0, 7);
+    return '';
 }
 
 export function yearMonthToReferenceMonth(ym: string): string | null {

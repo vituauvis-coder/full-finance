@@ -93,11 +93,29 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
             const chartYear = req.query.chartYear;
             const goalYear = req.query.goalYear;
             const bundle = await buildFinanceDataPayloadReadOnly(uid);
+            const tripIds = [
+                ...new Set(
+                    (bundle.cofrinhoBuckets ?? [])
+                        .map((b) => String(b.tripId ?? '').trim())
+                        .filter(Boolean)
+                )
+            ];
+            const tripFinanceByTripId = {};
+            for (const tripId of tripIds) {
+                try {
+                    const view = await listTripFinanceMovementsReadOnly(uid, tripId);
+                    tripFinanceByTripId[tripId] = { lines: view.lines ?? [] };
+                } catch (tripErr) {
+                    if (tripErr.statusCode === 404) continue;
+                    throw tripErr;
+                }
+            }
             const presentation = await buildCofrinhoReadPresentationFromBundle(bundle, {
                 userId: uid,
                 throughYearMonth,
                 chartYear: chartYear != null && chartYear !== '' ? Number(chartYear) : undefined,
-                goalYear: goalYear != null && goalYear !== '' ? Number(goalYear) : undefined
+                goalYear: goalYear != null && goalYear !== '' ? Number(goalYear) : undefined,
+                tripFinanceByTripId
             });
             res.json({
                 presentation,

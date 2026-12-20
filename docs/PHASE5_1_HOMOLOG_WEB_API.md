@@ -4,6 +4,8 @@
 **Rota:** `GET /api/finance/cofrinhos/read-only`  
 **Sessão:** mesma cookie do portal (não usar valores fixos de fixture).
 
+**Nota:** homologação em `0dc742b` foi **parcial** (rendimentos e `trips[].totals.aportes`). Após correções locais (ver `PHASE5_1_HOMOLOG_FIX_REPORT.md`), repetir os itens abaixo **antes** de novo deploy.
+
 ## Parâmetros por competência
 
 | Competência | `throughYearMonth` | `chartYear` |

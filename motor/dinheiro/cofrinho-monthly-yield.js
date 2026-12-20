@@ -1,9 +1,16 @@
+import { movementCivilDate } from './movement-date.js';
+
 function roundMoney(n) {
     return Math.round(Number(n) * 100) / 100;
 }
 
 function yearMonthKey(referenceMonth) {
-    const s = String(referenceMonth ?? '').trim();
+    if (referenceMonth == null || referenceMonth === '') return '';
+    const d = movementCivilDate(referenceMonth);
+    if (!Number.isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    const s = String(referenceMonth).trim();
     const m = s.match(/^(\d{4}-\d{2})/);
     return m ? m[1] : '';
 }

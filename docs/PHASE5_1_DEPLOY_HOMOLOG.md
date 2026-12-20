@@ -1,6 +1,6 @@
 # Fase 5.1 / 5.1.2 — Plano único de deploy e homologação
 
-**Status:** deploy develop autorizado (20 dez 2026) pós-checklist pré-deploy.
+**Status:** develop `0dc742b` homologado **parcialmente**; correções em branch local — **aguardando aprovação para re-deploy**.
 
 ## Revisões develop
 
