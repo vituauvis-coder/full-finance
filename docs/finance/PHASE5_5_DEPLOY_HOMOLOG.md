@@ -38,7 +38,7 @@ Otimizações aplicadas (sem novas regras financeiras):
 | Papel | SHA | Notas |
 |-------|-----|--------|
 | **Rollback develop (pré-5.5)** | `fbd3c57` (+ docs `de915b1`) | Fase 5.4 homologada |
-| **Deploy 5.5** | _(preencher após push)_ | feat ledger + gates |
+| **Deploy 5.5** | `54654ea` (histórico: `47eecfb` ledger, gates neste SHA) | develop Railway |
 
 ### Rollback develop
 
