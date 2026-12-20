@@ -3,7 +3,7 @@
 **Worktree:** `finance-core-read-only`  
 **Branch sugerida:** `feat/finance-canonical-5a-ledgers`  
 **Versão:** `meta.version = 2` (campos v1 preservados; extensões aditivas)  
-**Sem deploy Railway nesta fase.**
+**Deploy develop:** `e996da0` (04.4B.5A.1) — rollback `9a1c052`.
 
 ## 1. JSON estendido (resumo)
 
@@ -61,14 +61,20 @@ Blocos **inalterados** em semântica: `income.total|fixed|extra`, `outflows.summ
 | `amount` / `grossAmount` | `getExpenseSummaryContributionAmount` / parcela |
 | `sharing` | gross ≠ net (rateio aceito) |
 | `inLedgerMain` | `!expenseIsMarkedCofrinho` |
-| `payment` | `isPaid` (partial reservado — ver limitações) |
+| `payment` | **`expenseRowAppearsPaid`** (+ `payment.basis`) |
+| `dates.competence` | `movementCivilDayFromField` / ocorrência mensal |
+| `dates.due` | vencimento no período (`dueDataAvailable`) |
+| `dates.settlement` | **somente** `cashOutPaidOn` efetivo; `settlementDetail.derived` ≠ liquidação |
+| `bundles[]` | `buildExpenseInvoiceBundles` por cartão (gross/net, linhas, pago agregado) |
+
+**04.4B.5A.2:** ver `docs/SPRINT04_4B5A_2_LEDGER_CORRECTIONS.md`.
 
 ## 2. Funções reutilizadas
 
 | Área | Módulos |
 |------|---------|
 | Entradas | `filterGainsInPeriod`, `gainsWithSyntheticExpectedSplits`, `gainCountsAsIncome`, `gainSummaryStats`, `gainTreemap`, `gainEstorno` |
-| Saídas | `filterExpensesInPeriod`, `expenseListPaymentStatus`, `splitExpenseLedgerRows`, `expense-summary-amount`, `aggregateExpenseTotals` |
+| Saídas | `filterExpensesInPeriod`, `expenseListPaymentStatus`, `splitExpenseLedgerRows`, `expense-summary-amount`, `aggregateExpenseTotals`, **`expenseRowAppearsPaid`**, **`expense-list-period`** (datas) |
 | KPIs v1 | `buildFinanceCanonicalPresentation` (inalterado nos totais homologados) |
 
 Implementação: `financeCanonicalLedger.ts` + composição em `financeCanonicalPresentation.ts`.
@@ -79,16 +85,16 @@ Implementação: `financeCanonicalLedger.ts` + composição em `financeCanonical
 - **Listas Entradas/Saídas na web:** household (`userGains` / `userExpenses` do bundle autenticado), não o recorte pessoal dos KPIs.
 - **Apple 04.4B.4 `snapshotForLists`:** atalho temporário; na integração v2 usar `income.ledger` / `outflows.*.lines` e alinhar escopo por superfície (não recorte pessoal global).
 
-## 4. Testes (21 passing)
+## 4. Testes (31 passing — presentation + read-only)
 
 ```bash
 cd .worktrees/finance-core-read-only
 node --import ./platform/scripts/register-front-ts-hook.mjs --experimental-strip-types --test \
   platform/tests/motor/dinheiro/finance-canonical-presentation.test.js \
-  platform/tests/motor/dinheiro/finance-read-only.test.js
+  platform/tests/back/finance-read-only.test.js
 ```
 
-Novos em v2: soma `statsBasis` × received+pending; estorno fora de categorias; paid+pending por bucket; ledgerMain × `ledgerMainTotal`; rateio gross/net.
+v2 + 5A.2: statsBasis × received+pending; estorno; paid/pending alinhado à lista Saídas; ledgerMain; rateio; recorrente por competência; cartão por vencimento; `categories.scope`.
 
 Checks de regressão cabeçalho×lista em `buildFinanceCanonicalPresentationReferenceChecks`.
 
@@ -97,7 +103,8 @@ Checks de regressão cabeçalho×lista em `buildFinanceCanonicalPresentationRefe
 | Item | Status |
 |------|--------|
 | `partial` em buckets | sempre 0 até regra explícita de fatura parcial na web |
-| `dates.due` em despesas | null nesta entrega |
+| `dates.due` | preenchido quando vencimento no período é computável; senão `dueDataAvailable: false` |
+| `categories.scope` | `household_gainCountsAsIncome_statsBasis` / `household_saidas_list_all_buckets_net` |
 | Expectativas sintéticas | só se `gainsWithSyntheticExpectedSplits` materializar no período |
 | Payload maior | listas completas por bucket — cache Apple por competência |
 | `meta.version=2` | clientes v1 ignoram campos novos; totais v1 compatíveis |

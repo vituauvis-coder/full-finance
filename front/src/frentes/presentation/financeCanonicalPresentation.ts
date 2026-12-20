@@ -40,6 +40,7 @@ import {
     type CanonicalCategorySlice,
     type CanonicalExpenseLine,
     type CanonicalGainLine,
+    type CanonicalInvoicesBucket,
     type CanonicalOutflowBucketExtended
 } from './financeCanonicalLedger';
 
@@ -83,7 +84,9 @@ export type FinanceCanonicalPresentation = {
                 'filterGainsInPeriod + Entradas displayRows (gainCountsAsIncome | __syntheticExpectedSplit)';
             incomeCategories: 'gainTopLevelCategory + subcategorias sobre linhas statsBasis';
             outflowBucketPayments:
-                'isPaid por linha; partial reservado (0 até regra explícita de fatura parcial)';
+                'expenseRowAppearsPaid por linha (parcela/vencimento no período; fixa/recorrente por competência); partial agregado reservado';
+            incomeCategoriesScope: 'gainCountsAsIncome sobre statsBasis (received + pending)';
+            outflowCategoriesScope: 'household lista Saídas — soma líquida das linhas dos quatro buckets';
         };
     };
     income: {
@@ -96,16 +99,16 @@ export type FinanceCanonicalPresentation = {
             display: CanonicalGainLine[];
             statsBasis: CanonicalGainLine[];
         };
-        categories: { slices: CanonicalCategorySlice[] };
+        categories: { scope: string; slices: CanonicalCategorySlice[] };
     };
     outflows: {
         summaryTotal: { amount: string };
         ledgerMainTotal: { amount: string };
         ledgerMain: { lines: CanonicalExpenseLine[] };
-        categories: { slices: CanonicalCategorySlice[] };
+        categories: { scope: string; slices: CanonicalCategorySlice[] };
         buckets: {
             fixed: CanonicalOutflowBucketExtended;
-            invoices: CanonicalOutflowBucketExtended;
+            invoices: CanonicalInvoicesBucket;
             extras: CanonicalOutflowBucketExtended;
             cofrinhos: CanonicalOutflowBucketExtended;
         };
@@ -259,7 +262,8 @@ export function buildFinanceCanonicalPresentation(
         internalPeriod,
         params.civilYear,
         monthKey,
-        splitRequests
+        splitRequests,
+        { now }
     );
 
     return {
@@ -286,7 +290,10 @@ export function buildFinanceCanonicalPresentation(
                     'walletDisplayCashBalance (Carteira por instituição no mês civil; secundárias 0 salvo entrada no mês)',
                 incomeLedger: 'filterGainsInPeriod + Entradas displayRows',
                 incomeCategories: 'gainTopLevelCategory / subcategorias nas linhas de statsBasis',
-                outflowBucketPayments: 'paid/pending por isPaid; partial=0 até extensão fatura parcial'
+                outflowBucketPayments:
+                    'paid/pending por expenseRowAppearsPaid; basis distingue cartão vs conta; partial=0 até extensão fatura agregada',
+                incomeCategoriesScope: 'gainCountsAsIncome / statsBasis',
+                outflowCategoriesScope: 'linhas household lista Saídas (todos os buckets)'
             }
         },
         income: {
@@ -303,13 +310,17 @@ export function buildFinanceCanonicalPresentation(
                 display: incomeLedger.displayLines,
                 statsBasis: incomeLedger.statsLines
             },
-            categories: { slices: incomeLedger.categories }
+            categories: {
+                scope: 'household_gainCountsAsIncome_statsBasis',
+                slices: incomeLedger.categories
+            }
         },
         outflows: {
             summaryTotal: toCanonicalMoney(flow.totalOut),
             ledgerMainTotal: toCanonicalMoney(ledgerTotals.total),
             ledgerMain: { lines: outflowLedger.ledgerMainLines },
             categories: {
+                scope: 'household_saidas_list_all_buckets_net',
                 slices: buildCanonicalExpenseCategories([
                     ...outflowLedger.fixed.lines,
                     ...outflowLedger.invoices.lines,
@@ -397,6 +408,39 @@ export function buildFinanceCanonicalPresentationReferenceChecks(
                 Math.abs(
                     built.outflows.ledgerMain.lines.reduce((s, l) => s + parseFloat(l.amount), 0) -
                         parseFloat(built.outflows.ledgerMainTotal.amount)
+                ) <= 0.02,
+            incomeCategorySlicesSumEqualsStatsBasis:
+                Math.abs(
+                    built.income.categories.slices.reduce((s, c) => s + parseFloat(c.amount), 0) -
+                        built.income.ledger.statsBasis.reduce((s, l) => s + parseFloat(l.amount), 0)
+                ) <= 0.02,
+            outflowCategorySlicesSumEqualsAllBucketLines:
+                Math.abs(
+                    built.outflows.categories.slices.reduce((s, c) => s + parseFloat(c.amount), 0) -
+                        [
+                            ...built.outflows.buckets.fixed.lines,
+                            ...built.outflows.buckets.invoices.lines,
+                            ...built.outflows.buckets.extras.lines,
+                            ...built.outflows.buckets.cofrinhos.lines
+                        ].reduce((s, l) => s + parseFloat(l.amount), 0)
+                ) <= 0.02,
+            invoiceBundlesNetSumEqualsInvoicesBucket:
+                Math.abs(
+                    built.outflows.buckets.invoices.bundles.reduce(
+                        (s, b) => s + parseFloat(b.netAmount),
+                        0
+                    ) - parseFloat(built.outflows.buckets.invoices.amount)
+                ) <= 0.02,
+            invoiceBundlesGrossEqualsLineGrossSum:
+                Math.abs(
+                    built.outflows.buckets.invoices.bundles.reduce(
+                        (s, b) => s + parseFloat(b.grossAmount),
+                        0
+                    ) -
+                        built.outflows.buckets.invoices.lines.reduce(
+                            (s, l) => s + parseFloat(l.grossAmount),
+                            0
+                        )
                 ) <= 0.02
         }
     };

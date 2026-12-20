@@ -516,6 +516,288 @@ test('v2: bucket paid + pending = amount; linhas ledgerMain = ledgerMainTotal', 
     assert.equal(checks.checks.ledgerMainLinesSumEqualsLedgerMainTotal, true);
 });
 
+test('5A.2: recorrente mensal sem confirmação em dez aparece pendente apesar de isPaid global', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-rent',
+                amount: 80,
+                date: '2026-01-11',
+                isPaid: false,
+                accountId: 'acct-1',
+                recurringMonthly: true,
+                installmentCount: 1,
+                cashOutConfirmedPeriods: JSON.stringify([
+                    '2026-01',
+                    '2026-02',
+                    '2026-03',
+                    '2026-04',
+                    '2026-05',
+                    '2026-06',
+                    '2026-07',
+                    '2026-08',
+                    '2026-09',
+                    '2026-10',
+                    '2026-11'
+                ])
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.buckets.fixed.lines.find((l) => l.id === 'exp-rent');
+    assert.ok(line);
+    assert.equal(line.payment.isPaid, false);
+    assert.equal(line.payment.status, 'pending');
+    assert.equal(line.payment.basis, 'account_competence_cash_out_confirm');
+    assert.equal(line.dates.competence, '2026-12-11');
+    assert.equal(pres.outflows.buckets.fixed.pending.count, 1);
+    assert.equal(pres.outflows.buckets.fixed.paid.count, 0);
+});
+
+test('5A.2: cartão parcelado — isPaid global não marca parcela de dez sem cashOut', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1' })],
+        userExpenses: [
+            {
+                id: 'exp-cc',
+                amount: 600,
+                date: '2026-10-05',
+                isPaid: true,
+                accountId: 'card-1',
+                installmentCount: 6,
+                cashOutConfirmedPeriods: JSON.stringify([])
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.buckets.invoices.lines.find((l) => l.id === 'exp-cc');
+    assert.ok(line);
+    assert.equal(line.payment.basis, 'card_installment_due_in_period');
+    assert.equal(line.payment.isPaid, false);
+    assert.equal(line.dates.dueDataAvailable, true);
+    assert.ok(line.dates.due?.startsWith('2026-12-'));
+});
+
+test('5A.2: assinatura cartão com cashOut no vencimento de dez → paga na fatura', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1', closeDay: 1, dueDay: 10 })],
+        userExpenses: [
+            {
+                id: 'exp-sub',
+                amount: 120,
+                date: '2026-11-05',
+                isPaid: false,
+                accountId: 'card-1',
+                installmentCount: 1,
+                category: 'Assinaturas',
+                cashOutConfirmedPeriods: JSON.stringify(['2026-12-10'])
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.buckets.invoices.lines[0];
+    assert.ok(line);
+    assert.equal(line.payment.isPaid, true);
+    assert.equal(pres.outflows.buckets.invoices.paid.amount, '120.00');
+    assert.equal(pres.outflows.buckets.invoices.pending.amount, '0.00');
+});
+
+test('5A.2: categorias com escopo e soma = statsBasis', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 100, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            { id: 'g2', amount: 50, date: '2026-12-06', isPaid: false, category: 'Freela', accountId: 'acct-1' }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.categories.scope, 'household_gainCountsAsIncome_statsBasis');
+    assert.equal(pres.outflows.categories.scope, 'household_saidas_list_all_buckets_net');
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.incomeCategorySlicesSumEqualsStatsBasis, true);
+});
+
+test('5A.2: ganho com date { seconds } — competência civil válida', () => {
+    const sec = Math.floor(new Date(2026, 11, 8, 10, 0, 0, 0).getTime() / 1000);
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            {
+                id: 'g-ts',
+                amount: 200,
+                date: { seconds: sec, nanoseconds: 0 },
+                isPaid: true,
+                category: 'Freela',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.income.ledger.statsBasis[0];
+    assert.ok(line);
+    assert.equal(line.dates.competence, '2026-12-08');
+    assert.equal(line.dates.competenceDataAvailable, true);
+    assert.notEqual(line.dates.competence, '[object Object]');
+});
+
+test('5A.2: liquidação sem cashOutPaidOn — effective null, derived opcional', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-pix',
+                amount: 50,
+                date: '2026-12-04',
+                isPaid: true,
+                accountId: 'acct-1',
+                installmentCount: 1
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.buckets.extras.lines[0];
+    assert.ok(line);
+    assert.equal(line.payment.isPaid, true);
+    assert.equal(line.dates.settlement, null);
+    assert.equal(line.dates.settlementDetail.effective, null);
+    assert.equal(line.dates.settlementDetail.effectiveDataAvailable, false);
+});
+
+test('5A.2: faturas agregadas — bundles batem linhas e bucket líquido', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1', closeDay: 1, dueDay: 10 })],
+        userExpenses: [
+            {
+                id: 'c1',
+                amount: 300,
+                date: '2026-10-05',
+                isPaid: false,
+                accountId: 'card-1',
+                installmentCount: 6
+            },
+            {
+                id: 'c2',
+                amount: 120,
+                date: '2026-11-15',
+                isPaid: false,
+                accountId: 'card-1',
+                installmentCount: 4,
+                referenceOnly: true
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const inv = pres.outflows.buckets.invoices;
+    assert.equal(inv.bundles.length, 1);
+    const bundle = inv.bundles[0];
+    assert.equal(bundle.lineIds.length, inv.lines.length);
+    assert.ok(bundle.lineIds.length >= 2);
+    const grossLines = inv.lines.reduce((s, l) => s + parseFloat(l.grossAmount), 0);
+    assert.ok(Math.abs(parseFloat(bundle.grossAmount) - grossLines) <= 0.02);
+    assert.equal(bundle.netAmount, inv.amount);
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.invoiceBundlesNetSumEqualsInvoicesBucket, true);
+    assert.equal(checks.checks.invoiceBundlesGrossEqualsLineGrossSum, true);
+});
+
+test('5A.2: conciliação monetária — rateio 1/3 com arredondamento half-up', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-split',
+                amount: 100,
+                date: '2026-12-04',
+                isPaid: true,
+                accountId: 'acct-1',
+                installmentCount: 1
+            }
+        ],
+        expenseSplitRequests: {
+            outgoing: [
+                {
+                    id: 'split-1',
+                    status: 'ACCEPTED',
+                    splitScope: 'FULL_EXPENSE',
+                    sourceExpenseId: 'exp-split',
+                    amount: 33.33
+                }
+            ],
+            incoming: []
+        }
+    });
+    const pres = build({}, data);
+    assert.equal(pres.outflows.ledgerMainTotal.amount, '66.67');
+    const catSum = pres.outflows.categories.slices.reduce((s, c) => s + parseFloat(c.amount), 0);
+    const lineSum = pres.outflows.ledgerMain.lines.reduce((s, l) => s + parseFloat(l.amount), 0);
+    assert.ok(Math.abs(catSum - lineSum) <= 0.02);
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.outflowCategorySlicesSumEqualsAllBucketLines, true);
+    assert.equal(checks.checks.ledgerMainLinesSumEqualsLedgerMainTotal, true);
+});
+
+test('5A.2: fixa confirmada por competência — settlement effective do cashOutPaidOn', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-rent',
+                amount: 80,
+                date: '2026-01-11',
+                recurringMonthly: true,
+                isPaid: false,
+                accountId: 'acct-1',
+                installmentCount: 1,
+                cashOutConfirmedPeriods: JSON.stringify(['2026-11', '2026-12-11']),
+                cashOutPaidOn: JSON.stringify({ '2026-12-11': '2026-12-09' })
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.buckets.fixed.lines[0];
+    assert.equal(line.payment.isPaid, true);
+    assert.equal(line.dates.settlement, '2026-12-09');
+    assert.equal(line.dates.settlementDetail.effective, '2026-12-09');
+});
+
+test('5A.2: KPIs v1 inalterados com pagamento corrigido nas linhas', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 5000, date: '2026-12-01', isPaid: true, category: 'Salário', accountId: 'acct-1' }
+        ],
+        userExpenses: [
+            {
+                id: 'exp-rent',
+                amount: 80,
+                date: '2026-01-11',
+                recurringMonthly: true,
+                isPaid: false,
+                accountId: 'acct-1',
+                installmentCount: 1,
+                cashOutConfirmedPeriods: JSON.stringify(['2026-11'])
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.total.amount, '5000.00');
+    assert.equal(pres.outflows.buckets.fixed.amount, '80.00');
+    assert.equal(pres.balance.amount, '4920.00');
+});
+
 test('v2: rateio aceito expõe gross e net na linha', () => {
     const data = emptyFinanceData({
         userAccounts: [checkingAccount('acct-1')],
