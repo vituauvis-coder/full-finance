@@ -77,23 +77,39 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
      */
     app.get('/api/finance/cofrinhos/read-only', requireAuth, async (req, res) => {
         try {
-            const uid = req.session.userId;
+            const uid = String(req.session.userId ?? '').trim();
+            if (!uid) {
+                return res.status(401).json({ error: 'Não autenticado' });
+            }
             const throughYearMonth = String(req.query.throughYearMonth || '9999-12').trim();
-            if (!/^\d{4}-\d{2}$/.test(throughYearMonth)) {
+            const throughMatch = throughYearMonth.match(/^(\d{4})-(\d{2})$/);
+            if (!throughMatch) {
                 return res.status(400).json({ error: 'throughYearMonth inválido (YYYY-MM)' });
             }
+            const throughMonth = parseInt(throughMatch[2], 10);
+            if (throughMonth < 1 || throughMonth > 12) {
+                return res.status(400).json({ error: 'throughYearMonth inválido (mês 01–12)' });
+            }
+            const chartYear = req.query.chartYear;
+            const goalYear = req.query.goalYear;
             const bundle = await buildFinanceDataPayloadReadOnly(uid);
             const presentation = await buildCofrinhoReadPresentationFromBundle(bundle, {
                 userId: uid,
-                throughYearMonth
+                throughYearMonth,
+                chartYear: chartYear != null && chartYear !== '' ? Number(chartYear) : undefined,
+                goalYear: goalYear != null && goalYear !== '' ? Number(goalYear) : undefined
             });
             res.json({
                 presentation,
                 readOnlyMeta: bundle.readOnlyMeta ?? null
             });
         } catch (e) {
+            const msg = e.message || 'Erro ao montar leitura Cofrinhos';
+            if (/inválido|obrigatório/i.test(msg)) {
+                return res.status(400).json({ error: msg });
+            }
             console.error('GET /api/finance/cofrinhos/read-only', e);
-            res.status(500).json({ error: e.message || 'Erro ao montar leitura Cofrinhos' });
+            res.status(500).json({ error: msg });
         }
     });
 

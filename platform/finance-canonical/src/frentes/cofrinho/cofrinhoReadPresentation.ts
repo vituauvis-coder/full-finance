@@ -1,21 +1,42 @@
 /**
- * Fase 5.1 — leitura canônica Cofrinhos (+ vínculo viagem via payload e motores).
+ * Fase 5.1 / 5.1.2 — leitura canônica Cofrinhos (contrato Apple + paridade web).
  */
 import type { FinanceData, Movement } from '../../lib/types/finance';
-import type { CofrinhoApplication, CofrinhoBucket } from '../dinheiro/domain/cofrinhoAggregations';
+import type { CofrinhoApplication, CofrinhoBucket, CofrinhoBucketGoal } from '../dinheiro/domain/cofrinhoAggregations';
 import { cofrinhoExpensesForUser } from '../dinheiro/domain/cofrinhoExpenseScope';
-import type { CofrinhoTripPayloadOutflow } from '../dinheiro/domain/cofrinhoLedgerRows';
-import { computeCofrinhoLedgerNetThroughMonth } from '../dinheiro/domain/cofrinhoLedgerNet';
+import { buildCofrinhoAnnualChartSeries } from '../dinheiro/domain/cofrinhoAnnualChartData';
+import { defaultCofrinhosLedgerFilters } from '../dinheiro/domain/cofrinhoLedgerFilters';
+import {
+    buildCofrinhoLedgerRows,
+    type CofrinhoLedgerRow,
+    type CofrinhoTripPayloadOutflow
+} from '../dinheiro/domain/cofrinhoLedgerRows';
 import { listCofrinhoPoolPendingByMonth, totalCofrinhoPoolPending } from '../dinheiro/domain/cofrinhoPending';
-import { cofrinhoBucketRegisteredYield, cofrinhoHeroSummary } from '../dinheiro/domain/cofrinhoSummaryStats';
+import { cofrinhoHeroSummary } from '../dinheiro/domain/cofrinhoSummaryStats';
 import type { CofrinhoMonthlyBalance } from '../dinheiro/domain/cofrinhoMonthlyBalances';
-import { tripCofrinhoTotalsFromFinance } from '@motor/viagens/trip-cofrinho-finance.js';
+import {
+    accountIdsForBucketReconcile,
+    accountLabel
+} from '../dinheiro/domain/cofrinhoReconcileAccounts';
+import type { CofrinhoPeriodScope } from '../dinheiro/domain/cofrinhoPeriodScope';
+import { mergeCofrinhoLedgerWithYield } from '../dinheiro/domain/cofrinhoYieldLedger';
+import { computeCofrinhoBucketReadProgress } from './cofrinhoBucketReadProgress';
+import {
+    assertCofrinhoReadUserId,
+    parseCofrinhoCivilYear,
+    parseCofrinhoThroughYearMonth
+} from './cofrinhoReadParams';
+import { buildCofrinhoTripFinanceSummaries } from './cofrinhoTripFinanceRead';
 
-export const COFRINHO_READ_PRESENTATION_VERSION = 1 as const;
+export const COFRINHO_READ_PRESENTATION_VERSION = 2 as const;
+
+const ALL_YEARS_SCOPE: CofrinhoPeriodScope = { kind: 'all-years' };
 
 export type BuildCofrinhoReadParams = {
     userId: string;
     throughYearMonth?: string;
+    chartYear?: number;
+    goalYear?: number;
 };
 
 function moneyString(n: number): string {
@@ -30,6 +51,10 @@ function readApplications(data: FinanceData): CofrinhoApplication[] {
     return data.cofrinhoApplications ?? [];
 }
 
+function readGoals(data: FinanceData): CofrinhoBucketGoal[] {
+    return data.cofrinhoBucketGoals ?? [];
+}
+
 function readMonthlyBalances(data: FinanceData): CofrinhoMonthlyBalance[] {
     return data.cofrinhoMonthlyBalances ?? [];
 }
@@ -38,11 +63,67 @@ function readTripPayload(data: FinanceData): CofrinhoTripPayloadOutflow[] {
     return data.cofrinhoTripPayloadOutflows ?? [];
 }
 
+function serializeLedgerRow(row: CofrinhoLedgerRow) {
+    return {
+        id: row.id,
+        kind: row.kind,
+        yearMonth: row.yearMonth,
+        bucketId: row.bucketId,
+        bucketName: row.bucketName,
+        accountId: row.accountId ?? '',
+        accountLabel: row.accountLabel,
+        amount: moneyString(row.amount),
+        title: row.title,
+        recordDate: row.recordDate,
+        isYield: Boolean(row.isYield),
+        deletable: row.deletable,
+        editable: row.editable,
+        expenseId: row.expenseId,
+        applicationId: row.applicationId,
+        yieldSnapshotId: row.yieldSnapshotId,
+        yieldMonthKey: row.yieldMonthKey
+    };
+}
+
+function serializeAnnualChart(series: ReturnType<typeof buildCofrinhoAnnualChartSeries>) {
+    return {
+        year: series.year,
+        buckets: series.buckets,
+        points: series.points.map((p) => {
+            const base: Record<string, string | number> = {
+                index: p.index,
+                label: p.label,
+                yearMonth: p.yearMonth,
+                monthInflow: moneyString(p.monthInflow),
+                monthYield: moneyString(p.monthYield),
+                cumulative: moneyString(p.cumulative)
+            };
+            for (const b of series.buckets) {
+                const v = p[b.stackKey];
+                base[b.stackKey] = moneyString(Number(v) || 0);
+            }
+            return base;
+        })
+    };
+}
+
 export type CofrinhoReadPresentation = {
     meta: {
         version: typeof COFRINHO_READ_PRESENTATION_VERSION;
         scope: 'user-expenses';
         throughYearMonth: string;
+        chartYear: number;
+        goalYear: number;
+        currency: string;
+        semantics: {
+            hero: 'ledger-net-all-buckets-through-9999-12-plus-registered-yield-all-time';
+            heroAverageMonthly: 'gross-inflow-months-all-time';
+            buckets: 'ledger-net-throughYearMonth-plus-yield-throughYearMonth';
+            pool: 'unallocated-pool-fifo-all-competencies';
+            statementRows: 'all-years-ledger-plus-yield-snapshots';
+            annualChart: 'civil-year-chartYear-net-inflows-minus-outflows';
+            tripTotals: 'merge-trip-finance-view-cofrinho-lines';
+        };
     };
     summary: {
         totalContributed: string;
@@ -58,16 +139,45 @@ export type CofrinhoReadPresentation = {
         id: string;
         name: string;
         kind: string;
+        colorKey?: string;
         userId: string;
         tripId?: string;
         netContributed: string;
-        registeredYield: string;
+        registeredYieldAllTime: string;
+        yieldThroughMonth: string;
         netWithYield: string;
+        progress: {
+            targetAmount: string;
+            deadlineIso: string | null;
+            deadlineLabel: string;
+            progressFraction: number;
+            remaining: string;
+            averageMonthlyContribution: string;
+            requiredMonthlyPace: string | null;
+            monthsUntilDeadline: number | null;
+            goalAchieved: boolean;
+            deadlineExpired: boolean;
+        };
+        linkedAccounts: { accountId: string; label: string }[];
     }[];
+    ledger: {
+        defaultFilters: ReturnType<typeof defaultCofrinhosLedgerFilters>;
+        rows: ReturnType<typeof serializeLedgerRow>[];
+    };
+    yieldHistory: ReturnType<typeof serializeLedgerRow>[];
+    annualChart: ReturnType<typeof serializeAnnualChart>;
     trips: {
         tripId: string;
         bucketId?: string;
-        financeLines: { ledgerKind: string; amount: string }[];
+        financeLines: {
+            id: string;
+            ledgerKind: string;
+            amount: string;
+            tripExpenseId?: string | null;
+            description?: string;
+            date?: string | null;
+            source?: string;
+        }[];
         totals: { aportes: string; gastosCofrinho: string; remaining: string };
     }[];
 };
@@ -76,14 +186,20 @@ export function buildCofrinhoReadPresentation(
     data: FinanceData,
     params: BuildCofrinhoReadParams
 ): CofrinhoReadPresentation {
-    const userId = String(params.userId ?? data.userProfile?.id ?? '').trim();
-    const throughYearMonth = String(params.throughYearMonth ?? '9999-12').trim();
+    const userId = assertCofrinhoReadUserId(params.userId);
+    const throughYearMonth = parseCofrinhoThroughYearMonth(params.throughYearMonth);
+    const fallbackYear = new Date().getFullYear();
+    const chartYear = parseCofrinhoCivilYear(params.chartYear, fallbackYear);
+    const goalYear = parseCofrinhoCivilYear(params.goalYear ?? params.chartYear, chartYear);
+
     const buckets = readBuckets(data);
     const applications = readApplications(data);
+    const goals = readGoals(data);
     const monthlyBalances = readMonthlyBalances(data);
     const accounts = data.userAccounts ?? [];
     const tripPayload = readTripPayload(data);
     const expenses = cofrinhoExpensesForUser(data.userExpenses ?? [], userId);
+    const currency = String(data.userProfile?.currency ?? 'BRL');
 
     const summary = cofrinhoHeroSummary(
         buckets,
@@ -97,35 +213,105 @@ export function buildCofrinhoReadPresentation(
     const poolPending = listCofrinhoPoolPendingByMonth(expenses);
 
     const bucketRows = buckets.map((bucket) => {
-        const net = computeCofrinhoLedgerNetThroughMonth({
-            bucketId: bucket.id,
-            throughYearMonth,
+        const progress = computeCofrinhoBucketReadProgress(
+            bucket,
             buckets,
             applications,
             expenses,
+            monthlyBalances,
             accounts,
-            tripPayloadOutflows: tripPayload
-        });
-        const yieldRegistered = cofrinhoBucketRegisteredYield(bucket.id, monthlyBalances);
+            tripPayload,
+            goals,
+            goalYear,
+            throughYearMonth
+        );
+        const reconcileMonth =
+            throughYearMonth === '9999-12'
+                ? `${fallbackYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+                : throughYearMonth;
+        const accountIds = accountIdsForBucketReconcile(
+            bucket.id,
+            buckets,
+            applications,
+            expenses,
+            monthlyBalances,
+            reconcileMonth,
+            accounts,
+            tripPayload
+        );
+
         return {
             id: String(bucket.id),
             name: String(bucket.name ?? ''),
             kind: String(bucket.kind ?? ''),
+            colorKey: bucket.colorKey ? String(bucket.colorKey) : undefined,
             userId: String(bucket.userId ?? ''),
             tripId: bucket.tripId ? String(bucket.tripId) : undefined,
-            netContributed: moneyString(net),
-            registeredYield: moneyString(yieldRegistered),
-            netWithYield: moneyString(Math.max(0, net + yieldRegistered))
+            netContributed: moneyString(progress.netContributed),
+            registeredYieldAllTime: moneyString(progress.registeredYieldAllTime),
+            yieldThroughMonth: moneyString(progress.yieldThroughMonth),
+            netWithYield: moneyString(progress.balanceWithYield),
+            progress: {
+                targetAmount: moneyString(progress.targetAmount),
+                deadlineIso: progress.deadlineIso,
+                deadlineLabel: progress.deadlineLabel,
+                progressFraction: progress.progressFraction,
+                remaining: moneyString(progress.remaining),
+                averageMonthlyContribution: moneyString(progress.averageMonthlyContribution),
+                requiredMonthlyPace:
+                    progress.requiredMonthlyPace == null
+                        ? null
+                        : moneyString(progress.requiredMonthlyPace),
+                monthsUntilDeadline: progress.monthsUntilDeadline,
+                goalAchieved: progress.goalAchieved,
+                deadlineExpired: progress.deadlineExpired
+            },
+            linkedAccounts: accountIds.map((accountId) => ({
+                accountId,
+                label: accountLabel(accounts, accountId)
+            }))
         };
     });
 
-    const trips = buildAuthorizedTripFinance(data, buckets, expenses);
+    const ledgerBase = buildCofrinhoLedgerRows(
+        expenses,
+        applications,
+        buckets,
+        accounts,
+        ALL_YEARS_SCOPE,
+        tripPayload
+    );
+    const ledgerMerged = mergeCofrinhoLedgerWithYield(ledgerBase, monthlyBalances, buckets, ALL_YEARS_SCOPE);
+    const yieldHistory = mergeCofrinhoLedgerWithYield([], monthlyBalances, buckets, ALL_YEARS_SCOPE).filter(
+        (r) => r.isYield
+    );
+
+    const tripSummaries = buildCofrinhoTripFinanceSummaries(buckets, expenses, tripPayload);
+    const annualChartSeries = buildCofrinhoAnnualChartSeries(
+        buckets,
+        applications,
+        expenses,
+        chartYear,
+        monthlyBalances
+    );
 
     return {
         meta: {
             version: COFRINHO_READ_PRESENTATION_VERSION,
             scope: 'user-expenses',
-            throughYearMonth
+            throughYearMonth,
+            chartYear,
+            goalYear,
+            currency,
+            semantics: {
+                hero: 'ledger-net-all-buckets-through-9999-12-plus-registered-yield-all-time',
+                heroAverageMonthly: 'gross-inflow-months-all-time',
+                buckets: 'ledger-net-throughYearMonth-plus-yield-throughYearMonth',
+                pool: 'unallocated-pool-fifo-all-competencies',
+                statementRows: 'all-years-ledger-plus-yield-snapshots',
+                annualChart: 'civil-year-chartYear-net-inflows-minus-outflows',
+                tripTotals: 'merge-trip-finance-view-cofrinho-lines'
+            }
         },
         summary: {
             totalContributed: moneyString(summary.totalContributed),
@@ -142,46 +328,29 @@ export function buildCofrinhoReadPresentation(
             }))
         },
         buckets: bucketRows,
-        trips
-    };
-}
-
-function buildAuthorizedTripFinance(
-    data: FinanceData,
-    buckets: CofrinhoBucket[],
-    expenses: Movement[]
-): CofrinhoReadPresentation['trips'] {
-    const tripIds = new Set(
-        buckets.map((b) => (b.tripId ? String(b.tripId) : '')).filter(Boolean)
-    );
-    const out: CofrinhoReadPresentation['trips'] = [];
-    for (const tripId of tripIds) {
-        const lines = expenses
-            .filter((e) => String(e.tripId ?? '') === tripId)
-            .map((e) => ({
-                ledgerKind: movementCofrinhoLedgerKind(e),
-                amount: moneyString(Number(e.amount) || 0)
-            }));
-        const totals = tripCofrinhoTotalsFromFinance(
-            lines.map((l) => ({ ledgerKind: l.ledgerKind, amount: Number(l.amount) }))
-        );
-        const bucketId = buckets.find((b) => String(b.tripId ?? '') === tripId)?.id;
-        out.push({
-            tripId,
-            bucketId: bucketId ? String(bucketId) : undefined,
-            financeLines: lines,
+        ledger: {
+            defaultFilters: defaultCofrinhosLedgerFilters(),
+            rows: ledgerMerged.map(serializeLedgerRow)
+        },
+        yieldHistory: yieldHistory.map(serializeLedgerRow),
+        annualChart: serializeAnnualChart(annualChartSeries),
+        trips: tripSummaries.map((t) => ({
+            tripId: t.tripId,
+            bucketId: t.bucketId,
+            financeLines: t.financeLines.map((l) => ({
+                id: l.id,
+                ledgerKind: l.ledgerKind,
+                amount: moneyString(l.amount),
+                tripExpenseId: l.tripExpenseId,
+                description: l.description,
+                date: l.date,
+                source: l.source
+            })),
             totals: {
-                aportes: moneyString(totals.aportes),
-                gastosCofrinho: moneyString(totals.gastosCofrinho),
-                remaining: moneyString(totals.remaining)
+                aportes: moneyString(t.totals.aportes),
+                gastosCofrinho: moneyString(t.totals.gastosCofrinho),
+                remaining: moneyString(t.totals.remaining)
             }
-        });
-    }
-    return out;
-}
-
-function movementCofrinhoLedgerKind(e: Movement): string {
-    if (e.paidFromCofrinho) return 'gasto_cofrinho';
-    if (e.isCofrinho || String(e.category ?? '').toLowerCase().includes('cofrinho')) return 'aporte';
-    return 'outro';
+        }))
+    };
 }

@@ -129,7 +129,9 @@ test('rota exige autenticação', async () => {
         );
         assert.equal(core.status, 401);
         assert.equal(trips.status, 401);
+        const cofrinhos = await getJson(server, '/api/finance/cofrinhos/read-only');
         assert.equal(presentation.status, 401);
+        assert.equal(cofrinhos.status, 401);
     } finally {
         server.close();
     }
@@ -257,6 +259,38 @@ test('presentation read-only responde e valida query', async () => {
     }
 });
 
+test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
+    const server = await startTestServer();
+    try {
+        const ok = await getJson(server, '/api/finance/cofrinhos/read-only?chartYear=2026', MILLENA);
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 2);
+        assert.equal(ok.body.presentation.meta.scope, 'user-expenses');
+        assert.ok(ok.body.presentation.meta.semantics);
+        assert.ok(Array.isArray(ok.body.presentation.buckets));
+        assert.ok(Array.isArray(ok.body.presentation.ledger.rows));
+        assert.ok(Array.isArray(ok.body.presentation.annualChart.points));
+        assert.equal(ok.body.readOnlyMeta.readOnly, true);
+
+        const badMonth = await getJson(server, '/api/finance/cofrinhos/read-only?throughYearMonth=2026-13', MILLENA);
+        assert.equal(badMonth.status, 400);
+
+        const outsider = await getJson(server, '/api/finance/cofrinhos/read-only', OUTSIDER);
+        assert.equal(outsider.status, 200);
+        assert.equal(outsider.body.presentation.buckets.length, 0);
+        assert.equal(parseFloat(outsider.body.presentation.summary.totalContributed), 0);
+
+        const alex = await getJson(server, '/api/finance/cofrinhos/read-only', ALEX);
+        assert.equal(alex.status, 200);
+        const millenaContrib = parseFloat(ok.body.presentation.summary.totalContributed);
+        const alexContrib = parseFloat(alex.body.presentation.summary.totalContributed);
+        assert.ok(Number.isFinite(millenaContrib));
+        assert.ok(Number.isFinite(alexContrib));
+    } finally {
+        server.close();
+    }
+});
+
 test('consulta não altera tabelas financeiras e a transação recusa escrita', async () => {
     const db = await import('../../../back/db.js');
     const client = await db.pool.connect();
@@ -273,6 +307,7 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
                 '/api/finance/presentation/read-only?period=month-12&civilYear=2026',
                 MILLENA
             );
+            await getJson(server, '/api/finance/cofrinhos/read-only', MILLENA);
         } finally {
             server.close();
         }

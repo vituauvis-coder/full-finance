@@ -76,6 +76,22 @@ export function cofrinhoBucketRegisteredYield(
     );
 }
 
+/** Rendimento registrado até a competência (paridade Apple `bucketBalanceWithYield`). */
+export function cofrinhoBucketYieldThroughMonth(
+    bucketId: string,
+    throughYearMonth: string,
+    monthlyBalances: CofrinhoMonthlyBalance[] = []
+): number {
+    const id = String(bucketId ?? '').trim();
+    const through = String(throughYearMonth || '9999-12').trim();
+    if (!id) return 0;
+    return roundMoney(
+        buildCofrinhoMonthlyYieldEvents(monthlyBalancesToYieldSnapshots(monthlyBalances))
+            .filter((ev) => String(ev.bucketId) === id && String(ev.yearMonth) <= through)
+            .reduce((s, ev) => s + (Number(ev.amount) || 0), 0)
+    );
+}
+
 function averageGrossMonthlyContribution(
     buckets: CofrinhoBucket[],
     applications: CofrinhoApplication[],

@@ -130,6 +130,110 @@ test('dist ≡ platform: loader bundle', async () => {
     assert.deepEqual(dist, src);
 });
 
+test('userId vazio falha sem fallback de profile', () => {
+    const data = baseData();
+    assert.throws(
+        () => buildCofrinhoReadPresentation(data, { userId: '' }),
+        /obrigatório/i
+    );
+});
+
+test('throughYearMonth inválido rejeita competência', () => {
+    const data = baseData();
+    assert.throws(
+        () => buildCofrinhoReadPresentation(data, { userId: UID_A, throughYearMonth: '2026-13' }),
+        /inválido/i
+    );
+    assert.throws(
+        () => buildCofrinhoReadPresentation(data, { userId: UID_A, throughYearMonth: 'bad' }),
+        /inválido/i
+    );
+});
+
+test('rendimento respeita corte por competência nas caixinhas', () => {
+    const data = baseData({
+        cofrinhoMonthlyBalances: [
+            {
+                id: 'bal-jan',
+                bucketId: 'b-long',
+                referenceMonth: '2026-01',
+                principalAmount: 100,
+                balanceWithYield: 110,
+                accountId: 'acct-1'
+            },
+            {
+                id: 'bal-mar',
+                bucketId: 'b-long',
+                referenceMonth: '2026-03',
+                principalAmount: 100,
+                balanceWithYield: 115,
+                accountId: 'acct-1'
+            }
+        ],
+        userExpenses: [
+            {
+                id: 'e1',
+                amount: 100,
+                date: '2026-01-05',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Longo prazo',
+                isCofrinho: true
+            }
+        ]
+    });
+    const jan = buildCofrinhoReadPresentation(data, {
+        userId: UID_A,
+        throughYearMonth: '2026-01'
+    });
+    const mar = buildCofrinhoReadPresentation(data, {
+        userId: UID_A,
+        throughYearMonth: '2026-03'
+    });
+    assert.equal(jan.buckets[0].yieldThroughMonth, '10.00');
+    assert.equal(mar.buckets[0].yieldThroughMonth, '15.00');
+    assert.equal(jan.meta.version, 2);
+    assert.ok(jan.ledger.rows.length >= 1);
+    assert.ok(jan.annualChart.points.length === 12);
+});
+
+test('household: caixinha do colega não mistura aportes no hero', () => {
+    const data = baseData({
+        cofrinhoBuckets: [
+            { id: 'b-a', name: 'A', kind: 'longo_prazo', userId: UID_A, sortOrder: 1 },
+            { id: 'b-b', name: 'B', kind: 'longo_prazo', userId: UID_B, sortOrder: 2 }
+        ],
+        userExpenses: [
+            {
+                id: 'ea',
+                amount: 80,
+                date: '2026-12-01',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'A',
+                isCofrinho: true,
+                userId: UID_A
+            },
+            {
+                id: 'eb',
+                amount: 320,
+                date: '2026-12-02',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'B',
+                isCofrinho: true,
+                userId: UID_B
+            }
+        ]
+    });
+    const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
+    assert.equal(pres.summary.totalContributed, '80.00');
+    assert.equal(pres.buckets.length, 2);
+});
+
 test('viagem: totais bruto gasto C vs saldo remaining', () => {
     const data = baseData({
         cofrinhoBuckets: [
@@ -163,4 +267,27 @@ test('viagem: totais bruto gasto C vs saldo remaining', () => {
     assert.equal(pres.trips[0].totals.aportes, '1000.00');
     assert.equal(pres.trips[0].totals.gastosCofrinho, '300.00');
     assert.equal(pres.trips[0].totals.remaining, '700.00');
+    assert.equal(pres.trips[0].financeLines.every((l) => l.ledgerKind === 'aporte' || l.ledgerKind === 'gasto_cofrinho'), true);
+});
+
+test('extrato e hero: semânticas distintas documentadas', () => {
+    const data = baseData({
+        userExpenses: [
+            {
+                id: 'e-in',
+                amount: 100,
+                date: '2026-12-01',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Longo prazo',
+                isCofrinho: true
+            }
+        ]
+    });
+    const pres = buildCofrinhoReadPresentation(data, { userId: UID_A, throughYearMonth: '2026-06' });
+    assert.equal(pres.meta.semantics.hero.startsWith('ledger-net'), true);
+    assert.equal(pres.meta.semantics.buckets.includes('throughYearMonth'), true);
+    const inRows = pres.ledger.rows.filter((r) => r.kind === 'in' && !r.isYield);
+    assert.ok(inRows.length >= 1);
 });
