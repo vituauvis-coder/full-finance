@@ -587,13 +587,16 @@ async function finalizeFinancePayloadReadOnly(parts) {
     };
 }
 
+/** Monta bundle read-only — requer `withReadOnlyTransaction` ativo se quiser uma única transação. */
+export async function buildFinanceDataPayloadReadOnlyInContext(uid) {
+    const slices = await fetchParallelUserSlicesReadOnly(uid);
+    const assembled = assemblePayloadFromSlices(slices, { includeLife: false });
+    return finalizeFinancePayloadReadOnly({ ...assembled, uid });
+}
+
 /** Bundle financeiro estritamente de leitura. Não chama ensure/repair/upsert. */
 export async function buildFinanceDataPayloadReadOnly(uid) {
-    return withReadOnlyTransaction(async () => {
-        const slices = await fetchParallelUserSlicesReadOnly(uid);
-        const assembled = assemblePayloadFromSlices(slices, { includeLife: false });
-        return finalizeFinancePayloadReadOnly({ ...assembled, uid });
-    });
+    return withReadOnlyTransaction(() => buildFinanceDataPayloadReadOnlyInContext(uid));
 }
 
 /** Domínio vida/tarefas — segundo request do React após o core. */

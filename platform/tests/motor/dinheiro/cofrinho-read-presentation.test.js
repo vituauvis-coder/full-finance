@@ -273,6 +273,15 @@ test('rendimento: referenceMonth como Date (PostgreSQL) e ISO equivalentes', () 
         { userId: UID_A }
     );
     assert.equal(isoPres.summary.totalYield, pres.summary.totalYield);
+
+    const zString = baseData({
+        cofrinhoMonthlyBalances: [{ ...snapBase, referenceMonth: '2026-11-01T00:00:00.000Z' }]
+    });
+    const zPres = buildCofrinhoReadPresentation(
+        { ...zString, ...normalizeCofrinhoBundleParts(zString) },
+        { userId: UID_A }
+    );
+    assert.equal(zPres.summary.totalYield, pres.summary.totalYield);
 });
 
 test('rendimento respeita corte por competência nas caixinhas', () => {
@@ -357,6 +366,34 @@ test('household: caixinha do colega não mistura aportes no hero', () => {
     const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
     assert.equal(pres.summary.totalContributed, '80.00');
     assert.equal(pres.buckets.length, 2);
+});
+
+test('viagem: officialTripFinanceOnly omite viagem não autorizada', () => {
+    const data = baseData({
+        cofrinhoBuckets: [
+            { id: 'b-trip', name: 'Trip', kind: 'viagem', userId: UID_A, tripId: 'trip-secret', sortOrder: 1 }
+        ],
+        userExpenses: [
+            {
+                id: 'hidden-aporte',
+                amount: 999,
+                date: '2026-12-01',
+                isPaid: true,
+                category: 'Cofrinhos',
+                subcategory: 'Trip',
+                tripId: 'trip-secret',
+                isCofrinho: true
+            }
+        ]
+    });
+    const strict = buildCofrinhoReadPresentation(data, {
+        userId: UID_A,
+        tripFinanceByTripId: { 'trip-secret': null },
+        officialTripFinanceOnly: true
+    });
+    assert.equal(strict.trips.length, 0);
+    const loose = buildCofrinhoReadPresentation(data, { userId: UID_A });
+    assert.equal(loose.trips[0].totals.aportes, '999.00');
 });
 
 test('viagem: totais aportes via view oficial (pool / allocatedExpenseId)', () => {

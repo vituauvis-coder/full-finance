@@ -81,11 +81,14 @@ export function buildCofrinhoTripFinanceLines(
     return mapFinanceLines(lines);
 }
 
+export type TripFinanceByTripId = Record<string, OfficialTripFinanceView | null>;
+
 export function buildCofrinhoTripFinanceSummaries(
     buckets: CofrinhoBucket[],
     expenses: Movement[],
     tripPayload: CofrinhoTripPayloadOutflow[],
-    tripFinanceByTripId?: Record<string, OfficialTripFinanceView>
+    tripFinanceByTripId?: TripFinanceByTripId,
+    officialTripFinanceOnly = false
 ): {
     tripId: string;
     bucketId?: string;
@@ -99,10 +102,18 @@ export function buildCofrinhoTripFinanceSummaries(
     );
     const out = [];
     for (const tripId of tripIds) {
+        const useOfficial = officialTripFinanceOnly || tripFinanceByTripId !== undefined;
+        if (useOfficial) {
+            if (!tripFinanceByTripId || !(tripId in tripFinanceByTripId)) continue;
+            if (tripFinanceByTripId[tripId] === null) continue;
+        }
         const official = tripFinanceByTripId?.[tripId];
-        const financeLines = official
-            ? buildCofrinhoTripFinanceLinesFromOfficialView(official)
-            : buildCofrinhoTripFinanceLines(tripId, expenses, tripPayload);
+        const financeLines =
+            useOfficial && official
+                ? buildCofrinhoTripFinanceLinesFromOfficialView(official)
+                : useOfficial
+                  ? []
+                  : buildCofrinhoTripFinanceLines(tripId, expenses, tripPayload);
         const totals = tripCofrinhoTotalsFromFinance(financeLines);
         const bucketId = buckets.find((b) => String(b.tripId ?? '') === tripId)?.id;
         out.push({

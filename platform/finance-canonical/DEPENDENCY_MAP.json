@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T17:35:50.070Z",
+  "generatedAt": "2026-12-20T17:40:39.205Z",
   "inputs": [
     "legacy-web/js/core/cash-balance.js",
     "legacy-web/js/core/credit-installments.js",
@@ -17,6 +17,7 @@
     "motor/dinheiro/cash-balance-label.js",
     "motor/dinheiro/cash-heatmap.js",
     "motor/dinheiro/cash-out-periods.js",
+    "motor/dinheiro/cofrinho-civil-date.js",
     "motor/dinheiro/cofrinho-goal-pace.js",
     "motor/dinheiro/cofrinho-monthly-yield.js",
     "motor/dinheiro/cofrinho-movement-ledger.js",
