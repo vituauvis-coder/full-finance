@@ -46,6 +46,7 @@ import {
     ACCOUNT_SELECT_FIELDS,
     ACCOUNT_FROM_JOIN
 } from './household.js';
+import { registerFinanceReadOnlyRoutes } from './routes/finance-read-only.routes.js';
 import { registerHealthRoutes } from './routes/health.routes.js';
 import { registerAuthRoutes } from './routes/auth.routes.js';
 import { registerDomainRoutes } from './routes/register-domain-routes.js';
@@ -309,6 +310,8 @@ app.get('/api/data/core', requireAuth, async (req, res) => {
         res.status(500).json({ error: e.message || 'Erro ao carregar dados' });
     }
 });
+
+registerFinanceReadOnlyRoutes(app, { requireAuth });
 
 app.get('/api/data/life', requireAuth, async (req, res) => {
     try {

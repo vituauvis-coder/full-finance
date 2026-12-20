@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import session from 'express-session';
+import EmbeddedPostgres from '/tmp/mm-finance-readonly-pg/node_modules/embedded-postgres/dist/index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MILLENA = '11111111-1111-1111-1111-111111111111';
+const ALEX = '22222222-2222-2222-2222-222222222222';
+const OUTSIDER = '33333333-3333-3333-3333-333333333333';
+const SECRET_TRIP = '72222222-2222-2222-2222-222222222222';
+const LISBON_TRIP = '71111111-1111-1111-1111-111111111111';
+
+const FINANCIAL_TABLES = [
+    'users',
+    'households',
+    'household_members',
+    'accounts',
+    'expenses',
+    'gains',
+    'debts',
+    'debt_updates',
+    'expense_split_requests',
+    'user_notifications',
+    'categories',
+    'subcategories',
+    'cofrinho_buckets',
+    'cofrinho_applications',
+    'cofrinho_bucket_goals',
+    'cofrinho_monthly_balances',
+    'trips',
+    'balance_snapshots'
+];
+
+let pg;
+let query;
+let buildFinanceDataPayloadReadOnly;
+let withReadOnlyTransaction;
+let registerFinanceReadOnlyRoutes;
+let requireAuth;
+
+async function fingerprint(client) {
+    const parts = [];
+    for (const table of FINANCIAL_TABLES) {
+        const { rows } = await client.query(
+            `SELECT md5(COALESCE(string_agg(t::text, '|' ORDER BY t::text), '')) AS hash, COUNT(*)::int AS n FROM ${table} t`
+        );
+        parts.push(`${table}:${rows[0].n}:${rows[0].hash}`);
+    }
+    return parts.join(';');
+}
+
+async function startTestServer() {
+    const app = express();
+    app.use(
+        session({
+            secret: 'finance-read-only-test',
+            resave: false,
+            saveUninitialized: false
+        })
+    );
+    app.use((req, _res, next) => {
+        const uid = req.header('x-test-user');
+        if (uid) req.session.userId = uid;
+        next();
+    });
+    registerFinanceReadOnlyRoutes(app, { requireAuth });
+    return new Promise((resolve) => {
+        const server = app.listen(0, '127.0.0.1', () => resolve(server));
+    });
+}
+
+async function getJson(server, pathName, userId) {
+    const { port } = server.address();
+    const headers = userId ? { 'x-test-user': userId } : {};
+    const response = await fetch(`http://127.0.0.1:${port}${pathName}`, { headers });
+    const body = await response.json();
+    return { status: response.status, body };
+}
+
+test.before(async () => {
+    const dataDir = fs.mkdtempSync(path.join('/tmp', 'mm-finance-ro-'));
+    pg = new EmbeddedPostgres({
+        databaseDir: dataDir,
+        user: 'postgres',
+        password: 'postgres',
+        port: 55432,
+        persistent: false,
+        autoRehydrateSymlinks: true
+    });
+    await pg.initialise();
+    await pg.start();
+    process.env.DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:55432/postgres';
+
+    const db = await import('../../../back/db.js');
+    query = db.query;
+    ({ withReadOnlyTransaction } = db);
+    ({ buildFinanceDataPayloadReadOnly } = await import('../../../back/finance-data-bundle.js'));
+    ({ registerFinanceReadOnlyRoutes } = await import('../../../back/routes/finance-read-only.routes.js'));
+    ({ requireAuth } = await import('../../../back/middleware/auth.js'));
+
+    const schema = fs.readFileSync(path.join(__dirname, 'finance-read-only.schema.sql'), 'utf8');
+    const seed = fs.readFileSync(path.join(__dirname, 'finance-read-only.seed.sql'), 'utf8');
+    await query(schema);
+    await query(seed);
+});
+
+test.after(async () => {
+    try {
+        const db = await import('../../../back/db.js');
+        await db.pool.end();
+    } catch {
+        // O pool pode não ter sido aberto se o setup falhou.
+    }
+    if (pg) await pg.stop();
+});
+
+test('rota exige autenticação', async () => {
+    const server = await startTestServer();
+    try {
+        const core = await getJson(server, '/api/data/core/read-only');
+        const trips = await getJson(server, '/api/trips/read-only');
+        assert.equal(core.status, 401);
+        assert.equal(trips.status, 401);
+    } finally {
+        server.close();
+    }
+});
+
+test('bundle read-only devolve contrato compatível e isola household', async () => {
+    const payload = await buildFinanceDataPayloadReadOnly(MILLENA);
+    assert.equal(payload.userProfile.name, 'Millena Sintetica');
+    assert.equal(payload.userAccounts.length, 3);
+    assert.ok(payload.userAccounts.some((a) => a.holderUserId === ALEX));
+    assert.ok(!payload.userAccounts.some((a) => a.name === 'Conta Outsider'));
+    assert.ok(payload.userExpenses.some((e) => e.description === 'Feira'));
+    assert.ok(payload.userExpenses.some((e) => e.description === 'Cafe Alex'));
+    assert.ok(payload.userExpenses.some((e) => e.description === 'Notebook' && e.installmentCount === 6));
+    assert.ok(payload.userExpenses.some((e) => e.category === 'Cofrinhos' && e.subcategory === 'Pool' && Number(e.amount) === 200));
+    assert.ok(!payload.userExpenses.some((e) => e.description === 'Segredo outsider'));
+    assert.equal(payload.userGains[0].amount, 6200);
+    assert.equal(payload.expenseSplitRequests.incoming.length, 1);
+    assert.equal(Number(payload.expenseSplitRequests.incoming[0].amount), 60.25);
+    assert.equal(payload.cofrinhoBuckets.length, 2);
+    assert.ok(payload.cofrinhoBuckets.some((b) => b.name === 'Fundo Emergencia'));
+    assert.equal(payload.cofrinhoApplications.length, 1);
+    assert.equal(Number(payload.cofrinhoMonthlyBalances[0].balanceWithYield), 203);
+    assert.equal(Number(payload.cofrinhoMonthlyBalances[0].principalAmount), 200);
+    assert.equal(payload.cofrinhoBucketGoals[0].targetAmount, 5000);
+    assert.ok(payload.cofrinhoTripPayloadOutflows.some((row) => row.tripExpenseId === 'te-1' && Number(row.amount) === 90));
+    assert.equal(payload.readOnlyMeta.readOnly, true);
+    assert.ok(Array.isArray(payload.userNotifications));
+
+    const outsider = await buildFinanceDataPayloadReadOnly(OUTSIDER);
+    assert.equal(outsider.userProfile.name, 'Outsider Sintetico');
+    assert.ok(outsider.userAccounts.some((a) => a.name === 'Conta Outsider'));
+    assert.ok(!outsider.userAccounts.some((a) => a.name === 'Conta Millena'));
+    assert.ok(!outsider.userExpenses.some((e) => e.description === 'Feira'));
+    assert.equal(outsider.cofrinhoBuckets.length, 0);
+});
+
+test('viagens read-only respeitam household e participantes', async () => {
+    const server = await startTestServer();
+    try {
+        const millena = await getJson(server, '/api/trips/read-only', MILLENA);
+        const outsider = await getJson(server, '/api/trips/read-only', OUTSIDER);
+        assert.equal(millena.status, 200);
+        assert.deepEqual(
+            millena.body.trips.map((t) => t.id).sort(),
+            [LISBON_TRIP]
+        );
+        assert.equal(outsider.body.trips.some((t) => t.id === LISBON_TRIP), false);
+        assert.equal(outsider.body.trips.some((t) => t.id === SECRET_TRIP), true);
+
+        const forbidden = await getJson(server, `/api/trips/${SECRET_TRIP}/read-only`, MILLENA);
+        assert.equal(forbidden.status, 404);
+
+        const allowed = await getJson(server, `/api/trips/${LISBON_TRIP}/read-only`, ALEX);
+        assert.equal(allowed.status, 200);
+        assert.equal(allowed.body.trip.title, 'Lisboa');
+
+        const millenaMoves = await getJson(server, `/api/trips/${LISBON_TRIP}/finance-movements/read-only`, MILLENA);
+        assert.equal(millenaMoves.status, 200);
+        assert.ok(Array.isArray(millenaMoves.body.movements));
+
+        const forbiddenMoves = await getJson(server, `/api/trips/${LISBON_TRIP}/finance-movements/read-only`, OUTSIDER);
+        assert.equal(forbiddenMoves.status, 404);
+
+        const core = await getJson(server, '/api/data/core/read-only', MILLENA);
+        assert.equal(core.status, 200);
+        assert.equal(core.body.readOnlyMeta.readOnly, true);
+        assert.ok(Array.isArray(core.body.userAccounts));
+        assert.ok(Array.isArray(core.body.userExpenses));
+        assert.ok(Array.isArray(core.body.cofrinhoBuckets));
+        assert.ok(core.body.userExpenses.some((e) => e.description === 'Notebook'));
+    } finally {
+        server.close();
+    }
+});
+
+test('consulta não altera tabelas financeiras e a transação recusa escrita', async () => {
+    const db = await import('../../../back/db.js');
+    const client = await db.pool.connect();
+    try {
+        const before = await fingerprint(client);
+        await buildFinanceDataPayloadReadOnly(MILLENA);
+        const server = await startTestServer();
+        try {
+            await getJson(server, '/api/data/core/read-only', MILLENA);
+            await getJson(server, '/api/trips/read-only', MILLENA);
+            await getJson(server, `/api/trips/${LISBON_TRIP}/finance-movements/read-only`, MILLENA);
+        } finally {
+            server.close();
+        }
+        const after = await fingerprint(client);
+        assert.equal(after, before);
+
+        await assert.rejects(
+            () =>
+                withReadOnlyTransaction(async () => {
+                    await query(`UPDATE expenses SET amount = 1 WHERE id = $1`, [
+                        'e1111111-1111-1111-1111-111111111111'
+                    ]);
+                }),
+            /read-only|somente leitura|cannot execute/i
+        );
+    } finally {
+        client.release();
+    }
+});

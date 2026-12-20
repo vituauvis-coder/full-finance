@@ -1,4 +1,5 @@
 import './load-env.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import dns from 'node:dns';
 import pg from 'pg';
 
@@ -34,9 +35,21 @@ try {
     // Se a URL não for parseável via WHATWG URL, mantemos como veio.
 }
 
+function poolSslOption(cs) {
+    try {
+        const host = new URL(cs).hostname;
+        if (host === 'localhost' || host === '127.0.0.1') return false;
+    } catch {
+        // URL inválida: mantém o SSL exigido pelos ambientes hospedados.
+    }
+    return { rejectUnauthorized: false };
+}
+
+const dbContext = new AsyncLocalStorage();
+
 export const pool = new Pool({
     connectionString,
-    ssl: { rejectUnauthorized: false }
+    ssl: poolSslOption(connectionString)
 });
 
 /** Conexão ociosa caiu (Supabase fecha o socket). Sem listener o processo inteiro morre. */
@@ -50,11 +63,28 @@ pool.on('connect', (client) => {
     });
 });
 
+function activeClient() {
+    return dbContext.getStore()?.client ?? null;
+}
+
+export function isReadOnlyDbContext() {
+    return dbContext.getStore()?.readOnly === true;
+}
+
 export async function query(text, params) {
+    const store = dbContext.getStore();
+    if (store?.client) {
+        // Um único client pg não aceita consultas concorrentes.
+        const run = store.chain.then(() => store.client.query(text, params));
+        store.chain = run.catch(() => {});
+        return run;
+    }
     return pool.query(text, params);
 }
 
 export async function withClient(fn) {
+    const existing = activeClient();
+    if (existing) return fn(existing);
     const client = await pool.connect();
     try {
         return await fn(client);
@@ -64,6 +94,9 @@ export async function withClient(fn) {
 }
 
 export async function withTransaction(fn) {
+    if (isReadOnlyDbContext()) {
+        throw new Error('Transação de escrita bloqueada no modo somente leitura');
+    }
     return withClient(async (client) => {
         await client.query('BEGIN');
         try {
@@ -75,4 +108,28 @@ export async function withTransaction(fn) {
             throw e;
         }
     });
+}
+
+/** Todas as `query()` do callback usam a mesma conexão em transação READ ONLY. */
+export async function withReadOnlyTransaction(fn) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SET TRANSACTION READ ONLY');
+        const result = await dbContext.run(
+            { client, readOnly: true, chain: Promise.resolve() },
+            () => fn(client)
+        );
+        await client.query('COMMIT');
+        return result;
+    } catch (e) {
+        try {
+            await client.query('ROLLBACK');
+        } catch {
+            // A conexão pode já ter sido encerrada pelo erro original.
+        }
+        throw e;
+    } finally {
+        client.release();
+    }
 }

@@ -1,17 +1,23 @@
-import { query } from './db.js';
+import { query, withReadOnlyTransaction } from './db.js';
 import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { repairUserExpenseSeries } from './repair-expense-series.js';
 import { fetchExpenseSplitBundleForUser } from './expense-splits.js';
 import { fetchNotificationsForUser } from './user-notifications.js';
-import { fetchCofrinhoBundle } from './cofrinho-allocation.js';
-import { fetchCofrinhoTripPayloadOutflows } from './cofrinho-trip-outflows.js';
+import { fetchCofrinhoBundle, fetchCofrinhoBundleReadOnly } from './cofrinho-allocation.js';
+import {
+    fetchCofrinhoTripPayloadOutflows,
+    fetchCofrinhoTripPayloadOutflowsReadOnly
+} from './cofrinho-trip-outflows.js';
 import {
     ensureHouseholdForUser,
     expensesOnHouseholdAccountsSql,
     gainsOnHouseholdAccountsSql,
     fetchHouseholdMembers,
+    fetchHouseholdMembersReadOnly,
     fetchHouseholdSummary,
+    fetchHouseholdSummaryReadOnly,
     queryAccountsForUser,
+    queryAccountsForUserReadOnly,
     attachComputedCashBalances
 } from './household.js';
 import { fetchUserLifeTasks } from './life-tasks.js';
@@ -414,6 +420,171 @@ export async function buildFinanceDataPayload(uid, options = {}) {
 
     logFinanceDataTiming(uid, parts, Date.now() - t0);
     return payload;
+}
+
+function deferredMaintenanceNotes(uid, userExpensesRaw, userAccounts) {
+    const notes = [];
+    const groups = groupExpensesByRecurrenceGroupId(userExpensesRaw);
+    const accountById = new Map((userAccounts ?? []).map((a) => [String(a.id), a]));
+    if (recurrenceGroupIdsNeedingScheduleRepair(groups).size > 0) {
+        notes.push('Há grupos de recorrência cujo cronograma a rota web repararia antes de devolver o bundle.');
+    }
+    if (recurrenceGroupIdsNeedingCardSubscriptionConsolidation(groups, accountById).size > 0) {
+        notes.push('Há assinaturas de cartão que a rota web consolidaria antes de devolver o bundle.');
+    }
+    if (!uid) return notes;
+    return notes;
+}
+
+async function fetchParallelUserSlicesReadOnly(uid) {
+    return Promise.all([
+        query(
+            `SELECT
+                id,
+                email,
+                name,
+                password_hash AS "passwordHash",
+                created_at AS "createdAt",
+                currency,
+                has_completed_tour AS "hasCompletedTour",
+                profile_photo_url AS "profilePhotoURL",
+                role,
+                finance_preferences AS "financePreferences",
+                finance_anchor_month AS "financeAnchorMonth",
+                balance_offset AS "balanceOffset"
+             FROM users
+             WHERE id = $1`,
+            [uid]
+        ),
+        queryAccountsForUserReadOnly(uid),
+        query(EXPENSE_SELECT, [uid]),
+        query(
+            `SELECT
+                g.id,
+                g.user_id AS "userId",
+                g.account_id AS "accountId",
+                g.category,
+                g.subcategory,
+                g.amount,
+                g.description,
+                g.date,
+                g.is_paid AS "isPaid",
+                g.recurrence_group_id AS "recurrenceGroupId",
+                g.related_expense_id AS "relatedExpenseId",
+                g.reference_only AS "referenceOnly"
+             FROM gains g
+             WHERE ${gainsOnHouseholdAccountsSql(1)}`,
+            [uid]
+        ),
+        query(
+            `SELECT
+                id,
+                user_id AS "userId",
+                company,
+                notes,
+                created_at AS "createdAt",
+                updated_at AS "updatedAt",
+                is_closed AS "isClosed",
+                color_key AS "colorKey",
+                initial_amount AS "initialAmount",
+                last_offer_discount_percent AS "lastOfferDiscountPercent"
+             FROM debts
+             WHERE user_id = $1
+             ORDER BY LOWER(TRIM(company)) ASC`,
+            [uid]
+        ),
+        query(
+            `SELECT
+                id,
+                user_id AS "userId",
+                debt_id AS "debtId",
+                date,
+                amount,
+                description,
+                created_at AS "createdAt"
+             FROM debt_updates
+             WHERE user_id = $1`,
+            [uid]
+        ),
+        fetchNotificationsForUser(uid),
+        fetchCofrinhoBundleReadOnly(uid),
+        fetchCofrinhoTripPayloadOutflowsReadOnly(uid),
+        fetchHouseholdSummaryReadOnly(uid),
+        fetchHouseholdMembersReadOnly(uid)
+    ]);
+}
+
+async function finalizeFinancePayloadReadOnly(parts) {
+    const userDoc = parts.userDocRes.rows[0] || null;
+    const userAccounts = Array.isArray(parts.accRes) ? parts.accRes : parts.accRes.rows || [];
+    const userExpensesRaw = parts.expRes.rows;
+    const userGainsRaw = parts.gainRes.rows;
+    const userDebts = parts.debtRes.rows;
+    const userDebtUpdatesRaw = parts.debtUpdRes.rows;
+
+    const userExpenses = userExpensesRaw.map(normalizeMovement);
+    const userGains = userGainsRaw.map(normalizeMovement);
+    const userDebtUpdates = userDebtUpdatesRaw.map(normalizeMovement);
+
+    const expenseSplitRequests = await fetchExpenseSplitBundleForUser(parts.uid);
+    const userProfileForPayload = userDoc ? normalizeUserDoc(userSafe(userDoc)) : null;
+    const splitForBalance = (expenseSplitRequests?.outgoing ?? []).filter((s) => s.status === 'accepted');
+    const userAccountsWithBalance = attachComputedCashBalances(
+        userAccounts,
+        userExpenses,
+        userGains,
+        userProfileForPayload,
+        splitForBalance
+    );
+
+    const notes = deferredMaintenanceNotes(parts.uid, userExpensesRaw, userAccounts);
+    if (parts.household?.missingHousehold) {
+        notes.push('Usuário sem household persistido. A rota web criaria a casa e vincularia contas.');
+    }
+    if (parts.cofrinhoBundle?.missingSchema) {
+        notes.push('Schema de cofrinhos incompleto. A rota web tentaria criar tabelas/colunas.');
+    }
+    if ((parts.cofrinhoBundle?.cofrinhoBuckets || []).length === 0) {
+        notes.push('Nenhuma caixinha persistida. A rota web criaria as caixinhas padrão e a subcategoria Pool.');
+    }
+
+    return {
+        userProfile: userProfileForPayload,
+        userAccounts: userAccountsWithBalance,
+        userExpenses,
+        userGains,
+        cofrinhoBuckets: parts.cofrinhoBundle.cofrinhoBuckets || [],
+        cofrinhoApplications: parts.cofrinhoBundle.cofrinhoApplications || [],
+        cofrinhoBucketGoals: parts.cofrinhoBundle.cofrinhoBucketGoals || [],
+        cofrinhoMonthlyBalances: parts.cofrinhoBundle.cofrinhoMonthlyBalances || [],
+        cofrinhoTripPayloadOutflows: Array.isArray(parts.cofrinhoTripPayloadOutflows)
+            ? parts.cofrinhoTripPayloadOutflows
+            : [],
+        userDebts,
+        userDebtUpdates,
+        expenseSplitRequests,
+        userNotifications: Array.isArray(parts.userNotifications) ? parts.userNotifications : [],
+        household: parts.household,
+        householdMembers: parts.householdMembers,
+        userLifeTasks: [],
+        userLifeTaskCategories: [],
+        userLifeProjects: [],
+        userLifeProjectTags: [],
+        readOnlyMeta: {
+            readOnly: true,
+            skippedMaintenance: true,
+            notes
+        }
+    };
+}
+
+/** Bundle financeiro estritamente de leitura. Não chama ensure/repair/upsert. */
+export async function buildFinanceDataPayloadReadOnly(uid) {
+    return withReadOnlyTransaction(async () => {
+        const slices = await fetchParallelUserSlicesReadOnly(uid);
+        const assembled = assemblePayloadFromSlices(slices, { includeLife: false });
+        return finalizeFinancePayloadReadOnly({ ...assembled, uid });
+    });
 }
 
 /** Domínio vida/tarefas — segundo request do React após o core. */

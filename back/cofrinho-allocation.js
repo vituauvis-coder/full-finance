@@ -500,6 +500,43 @@ export async function fetchCofrinhoBundle(userId) {
     };
 }
 
+const EMPTY_COFRINHO_BUNDLE = {
+    cofrinhoBuckets: [],
+    cofrinhoApplications: [],
+    cofrinhoBucketGoals: [],
+    cofrinhoMonthlyBalances: []
+};
+
+/** Lê cofrinhos já persistidos. Não cria caixinhas, subcategorias nem aplica backfill. */
+export async function fetchCofrinhoBundleReadOnly(userId) {
+    try {
+        const [bucketsRes, appsRes, goalsRes, balancesRes] = await Promise.all([
+            query(`${BUCKET_SELECT} WHERE user_id = $1 ORDER BY sort_order ASC, name ASC`, [userId]),
+            query(
+                `${APPLICATION_SELECT} WHERE user_id = $1 ORDER BY reference_month DESC, created_at DESC`,
+                [userId]
+            ),
+            query(`${GOAL_SELECT} WHERE user_id = $1 ORDER BY year DESC, bucket_id ASC`, [userId]),
+            query(
+                `${MONTHLY_BALANCE_SELECT} WHERE user_id = $1 ORDER BY reference_month DESC, bucket_id ASC`,
+                [userId]
+            )
+        ]);
+        return {
+            cofrinhoBuckets: bucketsRes.rows,
+            cofrinhoApplications: appsRes.rows,
+            cofrinhoBucketGoals: goalsRes.rows,
+            cofrinhoMonthlyBalances: balancesRes.rows
+        };
+    } catch (e) {
+        const msg = String(e?.message || e);
+        if (/does not exist|undefined_table|undefined_column/i.test(msg)) {
+            return { ...EMPTY_COFRINHO_BUNDLE, missingSchema: true };
+        }
+        throw e;
+    }
+}
+
 /**
  * @param {import('express').Express} app
  * @param {import('express').RequestHandler} requireAuth

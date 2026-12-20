@@ -386,6 +386,76 @@ export async function queryAccountsForUser(uid) {
     return enrichInstitutionWalletFunctions(reconciled);
 }
 
+/** Mesma regra de conta principal, só em memória — não grava `is_primary_cash`. */
+export function reconcilePrimaryCashAccountsInMemory(accounts) {
+    const list = Array.isArray(accounts) ? accounts : [];
+    const flagged = list.filter((a) => a?.isPrimaryCash === true);
+    const eligible = flagged.filter((a) => isCashBalanceAccountType(a.type));
+
+    if (flagged.length > 0 && eligible.length === 0) {
+        return list.map((a) => ({ ...a, isPrimaryCash: false }));
+    }
+
+    if (eligible.length === 1) {
+        const winner = eligible[0];
+        if (flagged.length > 1) {
+            return list.map((a) => ({ ...a, isPrimaryCash: a.id === winner.id }));
+        }
+        return list;
+    }
+
+    const pick = pickPrimaryCashAccounts(list, isCashBalanceAccountType);
+    const winner = pick?.[0];
+    if (!winner?.id) return list;
+    return list.map((a) => ({ ...a, isPrimaryCash: a.id === winner.id }));
+}
+
+export async function queryAccountsForUserReadOnly(uid) {
+    const { rows } = await query(
+        `SELECT ${ACCOUNT_SELECT_FIELDS}
+         ${ACCOUNT_FROM_JOIN}
+         WHERE ${accountsVisibleToUserSql(1)}
+         ORDER BY LOWER(a.name), a.type`,
+        [uid]
+    );
+    return enrichInstitutionWalletFunctions(reconcilePrimaryCashAccountsInMemory(rows));
+}
+
+export async function fetchHouseholdMembersReadOnly(uid) {
+    const { rows } = await query(
+        `SELECT u.id, u.name, u.email, hm.role, u.profile_photo_url AS "profilePhotoURL",
+                u.finance_preferences AS "financePreferences"
+         FROM household_members hm
+         JOIN users u ON u.id = hm.user_id
+         WHERE hm.household_id IN ${householdIdsForUserSql(1)}
+         ORDER BY LOWER(u.name), u.email`,
+        [uid]
+    );
+    return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        role: r.role,
+        profilePhotoURL: r.profilePhotoURL,
+        travelDocument: travelDocumentFromFinancePreferences(r.financePreferences)
+    }));
+}
+
+export async function fetchHouseholdSummaryReadOnly(uid) {
+    const { rows: mem } = await query(
+        `SELECT household_id AS "householdId" FROM household_members WHERE user_id = $1 LIMIT 1`,
+        [uid]
+    );
+    const householdId = mem[0]?.householdId;
+    if (!householdId) {
+        return { id: null, name: null, missingHousehold: true };
+    }
+    const { rows } = await query(`SELECT id, name, created_at AS "createdAt" FROM households WHERE id = $1`, [
+        householdId
+    ]);
+    return rows[0] || { id: householdId, name: 'Minha casa' };
+}
+
 /** Contas, movimentos e perfil no escopo da casa — mesmo critério que `/api/data` e conta principal. */
 export async function fetchCashBalanceInputs(uid) {
     await ensureHouseholdForUser(uid);

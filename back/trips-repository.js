@@ -91,6 +91,61 @@ export async function getTripForUser(userId, tripId) {
     return row;
 }
 
+/**
+ * Autorização da consulta somente leitura: dono, household ou participante no payload.
+ * Não reutiliza `canAccessTrip`, que hoje libera qualquer login autenticado.
+ */
+export function tripVisibleToUserReadOnlySql(uidParamIndex = 1) {
+    return `(
+        t.user_id = $${uidParamIndex}
+        OR t.household_id IN ${householdIdsForUserSql(uidParamIndex)}
+        OR (
+            t.household_id IS NULL
+            AND EXISTS (
+                SELECT 1
+                FROM household_members viewer
+                JOIN household_members owner ON owner.household_id = viewer.household_id
+                WHERE viewer.user_id = $${uidParamIndex}
+                  AND owner.user_id = t.user_id
+            )
+        )
+        OR (
+            jsonb_typeof(COALESCE(t.payload, '{}'::jsonb)->'participants') = 'array'
+            AND EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(t.payload->'participants') p
+                WHERE COALESCE(p->>'userId', p->>'id') = $${uidParamIndex}::text
+            )
+        )
+    )`;
+}
+
+export async function listTripsForUserReadOnly(userId) {
+    if (!userId) return [];
+    const { rows } = await query(
+        `SELECT ${SELECT_FIELDS}
+         FROM trips t
+         ${CREATOR_JOIN}
+         WHERE ${tripVisibleToUserReadOnlySql(1)}
+         ORDER BY t.updated_at DESC`,
+        [userId]
+    );
+    return rows;
+}
+
+export async function getTripForUserReadOnly(userId, tripId) {
+    if (!userId || !tripId) return null;
+    const { rows } = await query(
+        `SELECT ${SELECT_FIELDS}
+         FROM trips t
+         ${CREATOR_JOIN}
+         WHERE t.id = $2
+           AND ${tripVisibleToUserReadOnlySql(1)}`,
+        [userId, tripId]
+    );
+    return rows[0] ?? null;
+}
+
 export async function assertTripAccess(userId, tripId) {
     const row = await getTripForUser(userId, tripId);
     if (!row) {
