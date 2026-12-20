@@ -42,6 +42,7 @@ Para cada mês **Nov/2026**, **Dez/2026**, **Jan/2027**:
 | Nov/2026 | 2026-12-20 | Millena | OK (4/4) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
 | Dez/2026 | 2026-12-20 | Millena | OK (5/5) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
 | Jan/2027 | 2026-12-20 | Millena | OK (5/5) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
+| Status fatura (`fbd3c57`) | 2026-12-20 | Millena | ✅ Web × API × Apple | develop `fbd3c57` — [encerramento](./PHASE5_4_CLOSURE.md) |
 
 ## Notas
 

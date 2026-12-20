@@ -23,4 +23,4 @@
 |------------|-------|-------|--------|---------|
 | Web | ✅ | ✅ | ✅ | ✅ |
 | API invoices v1 (local) | ✅ | ✅ | ✅ | ✅ (testes) |
-| Apple | 🔲 | 🔲 | 🔲 | ✅ read-only |
+| Apple | ✅ | ✅ | ✅ | ✅ read-only |

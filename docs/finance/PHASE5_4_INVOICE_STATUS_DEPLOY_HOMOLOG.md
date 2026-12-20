@@ -86,7 +86,7 @@ Comparar **Web × API × Apple** (Apple lê API develop; **sem alteração Swift
 
 | Data | Aprovador | Nov Inter PJ | Dez Inter PF + PicPay | Jan pendentes | Monetário preservado | Homolog final |
 |------|-----------|--------------|------------------------|---------------|----------------------|---------------|
-| 20 dez 2026 | — | 🔲 | 🔲 | 🔲 | 🔲 (motor/testes) | 🔲 |
+| 20 dez 2026 | Millena | ✅ | ✅ | ✅ | ✅ (`7c30ec3` + checksum testes) | ✅ integral 5.4 |
 
 ## Referências
 

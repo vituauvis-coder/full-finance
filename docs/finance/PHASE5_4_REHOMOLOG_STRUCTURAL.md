@@ -77,6 +77,6 @@ Paridade com **wallet/presentation** continua em `bucket.amount` (pode diferir 0
 
 | Data | Aprovador | Estrutural 1–4 | Libera Apple |
 |------|-----------|----------------|--------------|
-| | | 🔲 | 🔲 |
+| 20 dez 2026 | Millena | ✅ (pós `fbd3c57`) | ✅ homolog final 5.4 |
 
 Após OK explícito nesta tabela, autorizar integração Apple (fora deste documento).
