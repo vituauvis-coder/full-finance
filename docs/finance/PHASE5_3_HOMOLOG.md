@@ -35,7 +35,7 @@ Para **Nov/2026**, **Dez/2026**, **Jan/2027**:
 2. `GET /api/finance/wallet/read-only?period=month-N&civilYear=YYYY&throughDay=D` **com sessão**.
 3. Conferir grupos, `displayCash`, facets, `summaryStats`, e totais iguais a `presentation/read-only`.
 
-**Estado:** pendente de validação autenticada do utilizador. Sem valores pessoais em git.
+**Estado (20 dez 2026):** develop `a6bfa69` publicado. Smoke sem sessão OK. Homolog autenticada **bloqueada** (portal pede login). Sem valores pessoais em git.
 
 ## Apple
 
