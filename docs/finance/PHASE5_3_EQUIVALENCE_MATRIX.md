@@ -20,7 +20,7 @@
 | `throughDay` | dia de corte UI | meta + saldo | idem presentation | calendário | mock |
 | Investimentos ≠ caixa | regra `walletCashBalance` | facet `investment`; persistido 5000 → caixa 1000 | slices iguais | **teste 11/11** | — |
 | Cofrinho / Pool | aporte sai do caixa; reserva no facet | caixa 800 + `net` 200 = 1000 | regressão 5.1 | **teste 11/11** | — |
-| Benefícios | VA/VR spend nas facets; persistido 400 ≠ caixa | `food`/`meal` + caixa 920 | slices iguais | **teste 11/11** | — |
+| Benefícios | VA/VR spend nas facets; persistido 400 ≠ caixa | `food`/`meal` + `displayCash` 0 mesmo com entrada no mês | slices iguais | adapter usa `displayCash` | — |
 | Consulta read-only | sem POST | sem mutação DB | smoke HTTP | sem write | — |
 
 ## Competências de homolog (checklist)

@@ -95,6 +95,10 @@ export function walletDisplayCashBalance(
     opts: WalletDisplayBalanceOpts = {}
 ): number {
     const inst = cashBalanceAccountForDisplay(account, data.userAccounts) ?? account;
+    /** Benefício, investimento, cofrinho e cartão não entram no caixa exibido — mesmo com entrada no mês. */
+    if (!isCashBalanceAccountType(inst.type)) {
+        return 0;
+    }
     const focus = walletPrimaryCashFocusAccount(data);
     const year = opts.year ?? new Date().getFullYear();
     const monthIndex = opts.monthIndex ?? new Date().getMonth();

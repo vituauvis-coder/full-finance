@@ -9,15 +9,15 @@
 
 | Suíte | Resultado |
 |-------|-----------|
-| `finance-wallet-read-presentation.test.js` | **11/11** (fixtures sintéticas, asserts monetários exactos) |
-| `npm run test:finance-canonical` | **50/50** |
+| `finance-wallet-read-presentation.test.js` | **15/15** (fixtures sintéticas, asserts monetários exactos) |
+| `npm run test:finance-canonical` | **51/51** |
 | `npm run test:finance-read-only` | **8/8** (wallet + fingerprint inclui a nova rota) |
 | `npm run build:finance-canonical` | OK |
 | `npm run build:front` | OK |
 
 Cobertura dos testes de motor:
 
-- Benefícios VA/VR nas facets; saldo persistido 400 fora do caixa.
+- Benefícios VA/VR nas facets; saldo persistido 400 fora do caixa, inclusive com entrada no mês.
 - Investimento persistido 5000 fora do caixa (`displayCash` 0.00 sem entrada no mês).
 - Cofrinho/Pool: aporte 200 sai do caixa (1000→800) e reserva `net` 200 uma vez (património 1000).
 - Limite 5000 / fatura pendente 80 / disponível 4920 / uso 1,6%.

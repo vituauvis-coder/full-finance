@@ -230,6 +230,30 @@ test('benefício no catálogo não replica saldo persistido bruto', () => {
     }
 });
 
+test('benefício com entrada no mês não entra no availableCash', () => {
+    const data = emptyFinanceData({
+        userAccounts: [
+            checkingAccount('acct-1', { balance: 500, initialBalance: 500 }),
+            {
+                id: 'ben-1',
+                name: 'Vale refeição',
+                type: 'refeicao',
+                balance: 9999,
+                initialBalance: 9999
+            }
+        ],
+        userGains: [
+            { id: 'g-ben', amount: 300, date: '2026-12-10', isPaid: true, category: 'VR', accountId: 'ben-1' }
+        ]
+    });
+    const pres = build({}, data);
+    const ben = pres.availableCash.byAccount.find((a) => a.accountId === 'ben-1');
+    if (ben) {
+        assert.equal(ben.amount, '0.00');
+        assert.notEqual(ben.amount, '9999.00');
+    }
+});
+
 test('arredondamento: resumo − lista principal ≈ cofrinhos (tolerância 0,02)', () => {
     const data = emptyFinanceData({
         userAccounts: [checkingAccount('acct-1')],

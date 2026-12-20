@@ -130,6 +130,45 @@ test('wallet read: benefícios VA/VR ficam nas facets e o saldo persistido não 
     assert.equal(built.availableCash.byAccount.find((r) => r.accountId === 'ben-1').amount, '0.00');
 });
 
+test('wallet read: benefício com entrada no mês continua fora do caixa, sem olhar o nome', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1', { name: 'Banco', balance: 1000 }),
+            {
+                id: 'ben-1',
+                name: 'Instituicao beneficio',
+                type: 'alimentacao',
+                balance: 400,
+                initialBalance: 400,
+                holderUserId: 'u1'
+            },
+            { id: 'va-1', name: 'VA', type: 'vale_alimentacao', linkedAccountId: 'ben-1', holderUserId: 'u1' },
+            bank('bank-2', { name: 'Digital', balance: 250, isPrimaryCash: false })
+        ],
+        userGains: [
+            { id: 'g1', amount: 1000, date: '2026-12-10', isPaid: true, category: 'Salário', accountId: 'bank-1' },
+            { id: 'g-ben', amount: 400, date: '2026-12-10', isPaid: true, category: 'VR', accountId: 'ben-1' },
+            { id: 'g-sec', amount: 250, date: '2026-12-11', isPaid: true, category: 'PIX', accountId: 'bank-2' }
+        ]
+    });
+    const built = wallet(data);
+    const benefit = groupById(built, 'ben-1');
+    assert.ok(benefit);
+    assert.equal(benefit.displayCash, '0.00');
+    assert.equal(facet(benefit, 'balance').amount, '0.00');
+    assert.notEqual(benefit.displayCash, '400.00');
+    assert.equal(built.availableCash.byAccount.find((r) => r.accountId === 'ben-1').amount, '0.00');
+    assert.equal(groupById(built, 'bank-2').displayCash, '250.00');
+    const pres = presentation(data);
+    assert.equal(groupById(built, 'bank-1').displayCash, pres.availableCash.byAccount.find((r) => r.accountId === 'bank-1').amount);
+    assert.equal(built.accountBalance.total.amount, pres.accountBalance.total.amount);
+    assert.equal(built.availableCash.total.amount, pres.availableCash.total.amount);
+    assert.equal(
+        built.availableCash.byAccount.find((r) => r.accountId === 'bank-2').amount,
+        pres.availableCash.byAccount.find((r) => r.accountId === 'bank-2').amount
+    );
+});
+
 test('wallet read: investimento persistido não duplica no caixa disponível', () => {
     const data = empty({
         userAccounts: [
