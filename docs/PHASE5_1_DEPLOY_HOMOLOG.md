@@ -2,17 +2,60 @@
 
 **Status:** deploy develop autorizado (20 dez 2026) pós-checklist pré-deploy.
 
-## Pré-requisitos
+## Revisões develop
+
+| Papel | SHA | Notas |
+|-------|-----|-------|
+| **Publicada (`origin/develop`)** | `0dc742b` | Fase 5.1 + 5.1.2 Cofrinhos API v2 |
+| Rollback imediato | `8b4c621` | Último develop pré-Cofrinhos (Fase 4) |
+| Rollback funcional | `bf2e40b` | Pré-Fase 4 |
+
+**Host:** https://portal-financeiro-develop.up.railway.app
+
+---
+
+## Pré-deploy (20 dez 2026)
+
+| Verificação | Resultado |
+|-------------|-----------|
+| Diff vs `8b4c621` | Sem migrations, `.env`, credenciais, SQL de schema novo |
+| `npm run build:finance-canonical` | OK (134 módulos) |
+| `npm run build:front` | OK |
+| `npm run test:finance-canonical` | **45/45** (incl. equivalência presentation) |
+| `npm run test:finance-read-only` | **6/6** |
+| FIFO pool | Pendente `0.00` / `150.00` pós-FIFO simulado; sem dupla contagem inflow |
+| Bruto × líquido × yield | `grossInflowThroughMonth`, `netContributed`, `netWithYield` + testes |
+| Viagem | `mergeTripFinanceView`; legado subcategoria no ledger da caixinha |
+
+## Pré-requisitos (referência)
 
 1. `npm run build:finance-canonical` (134 módulos; bundle sem `front/src`)
 2. `npm run test:finance-canonical` e `npm run test:finance-read-only` verdes
 3. Migrations: nenhuma nesta fase
 
-## Publicação develop (quando autorizado)
+## Publicação develop
 
-1. Merge/commit na branch `feat/finance-canonical-5a-ledgers` (ou PR para `develop`)
-2. Deploy **somente develop**: `portal-financeiro-develop.up.railway.app` (mesmo fluxo Fase 4)
-3. Rollback documentado: commit anterior homologado (`8b4c621` Fase 4) se necessário
+```text
+git push origin 0dc742b:develop
+```
+
+Produção: **não alterada**.
+
+### Rollback develop
+
+```text
+git push origin 8b4c621:develop
+```
+
+### Smoke pós-deploy (sem sessão)
+
+| Rota | Esperado | Observado |
+|------|----------|-----------|
+| `GET /api/health` | 200 | 200 `db` + `front` true |
+| `GET /` | 200 | 200 |
+| `GET /api/data/core/read-only` | 401 | 401 |
+| `GET /api/finance/presentation/read-only?...` | 401 | 401 |
+| `GET /api/finance/cofrinhos/read-only` | 401 | 401 (404 até build Railway concluir) |
 
 ## Homologação autenticada (checklist)
 
