@@ -156,6 +156,7 @@ test('bundle read-only devolve contrato compatível e isola household', async ()
     assert.equal(payload.cofrinhoApplications.length, 1);
     assert.equal(Number(payload.cofrinhoMonthlyBalances[0].balanceWithYield), 203);
     assert.equal(Number(payload.cofrinhoMonthlyBalances[0].principalAmount), 200);
+    assert.match(String(payload.cofrinhoMonthlyBalances[0].referenceMonth), /^\d{4}-\d{2}-\d{2}/);
     assert.equal(payload.cofrinhoBucketGoals[0].targetAmount, 5000);
     assert.ok(payload.cofrinhoTripPayloadOutflows.some((row) => row.tripExpenseId === 'te-1' && Number(row.amount) === 90));
     assert.equal(payload.readOnlyMeta.readOnly, true);
