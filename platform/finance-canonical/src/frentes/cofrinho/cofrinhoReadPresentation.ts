@@ -20,6 +20,7 @@ import {
 } from '../dinheiro/domain/cofrinhoReconcileAccounts';
 import type { CofrinhoPeriodScope } from '../dinheiro/domain/cofrinhoPeriodScope';
 import { mergeCofrinhoLedgerWithYield } from '../dinheiro/domain/cofrinhoYieldLedger';
+import { collectCofrinhoInflowEvents } from '../dinheiro/domain/cofrinhoInflowEvents';
 import { computeCofrinhoBucketReadProgress } from './cofrinhoBucketReadProgress';
 import {
     assertCofrinhoReadUserId,
@@ -119,7 +120,8 @@ export type CofrinhoReadPresentation = {
             hero: 'ledger-net-all-buckets-through-9999-12-plus-registered-yield-all-time';
             heroAverageMonthly: 'gross-inflow-months-all-time';
             buckets: 'ledger-net-throughYearMonth-plus-yield-throughYearMonth';
-            pool: 'unallocated-pool-fifo-all-competencies';
+            bucketGrossInflow: 'sum-inflow-events-throughYearMonth-bruto';
+            pool: 'pool-expense-amounts-post-fifo-read-model';
             statementRows: 'all-years-ledger-plus-yield-snapshots';
             annualChart: 'civil-year-chartYear-net-inflows-minus-outflows';
             tripTotals: 'merge-trip-finance-view-cofrinho-lines';
@@ -142,6 +144,9 @@ export type CofrinhoReadPresentation = {
         colorKey?: string;
         userId: string;
         tripId?: string;
+        /** Aportes brutos (inflows) até a competência — paridade card web `sumAllocatedByBucket` no recorte. */
+        grossInflowThroughMonth: string;
+        /** Principal líquido no ledger até a competência. */
         netContributed: string;
         registeredYieldAllTime: string;
         yieldThroughMonth: string;
@@ -179,8 +184,25 @@ export type CofrinhoReadPresentation = {
             source?: string;
         }[];
         totals: { aportes: string; gastosCofrinho: string; remaining: string };
+        /** Saldo líquido + rendimento da caixinha vinculada (≠ aportes brutos da viagem). */
+        linkedBucketNetWithYield?: string;
     }[];
 };
+
+function grossInflowThroughMonth(
+    bucketId: string,
+    throughYearMonth: string,
+    buckets: CofrinhoBucket[],
+    applications: CofrinhoApplication[],
+    expenses: Movement[]
+): number {
+    const id = String(bucketId);
+    const through = String(throughYearMonth);
+    const sum = collectCofrinhoInflowEvents(buckets, applications, expenses)
+        .filter((ev) => ev.bucketId === id && ev.yearMonth <= through)
+        .reduce((s, ev) => s + ev.amount, 0);
+    return Math.round(sum * 100) / 100;
+}
 
 export function buildCofrinhoReadPresentation(
     data: FinanceData,
@@ -240,6 +262,14 @@ export function buildCofrinhoReadPresentation(
             tripPayload
         );
 
+        const gross = grossInflowThroughMonth(
+            bucket.id,
+            throughYearMonth,
+            buckets,
+            applications,
+            expenses
+        );
+
         return {
             id: String(bucket.id),
             name: String(bucket.name ?? ''),
@@ -247,6 +277,7 @@ export function buildCofrinhoReadPresentation(
             colorKey: bucket.colorKey ? String(bucket.colorKey) : undefined,
             userId: String(bucket.userId ?? ''),
             tripId: bucket.tripId ? String(bucket.tripId) : undefined,
+            grossInflowThroughMonth: moneyString(gross),
             netContributed: moneyString(progress.netContributed),
             registeredYieldAllTime: moneyString(progress.registeredYieldAllTime),
             yieldThroughMonth: moneyString(progress.yieldThroughMonth),
@@ -307,7 +338,8 @@ export function buildCofrinhoReadPresentation(
                 hero: 'ledger-net-all-buckets-through-9999-12-plus-registered-yield-all-time',
                 heroAverageMonthly: 'gross-inflow-months-all-time',
                 buckets: 'ledger-net-throughYearMonth-plus-yield-throughYearMonth',
-                pool: 'unallocated-pool-fifo-all-competencies',
+                bucketGrossInflow: 'sum-inflow-events-throughYearMonth-bruto',
+                pool: 'pool-expense-amounts-post-fifo-read-model',
                 statementRows: 'all-years-ledger-plus-yield-snapshots',
                 annualChart: 'civil-year-chartYear-net-inflows-minus-outflows',
                 tripTotals: 'merge-trip-finance-view-cofrinho-lines'
@@ -334,9 +366,14 @@ export function buildCofrinhoReadPresentation(
         },
         yieldHistory: yieldHistory.map(serializeLedgerRow),
         annualChart: serializeAnnualChart(annualChartSeries),
-        trips: tripSummaries.map((t) => ({
+        trips: tripSummaries.map((t) => {
+            const linked = t.bucketId
+                ? bucketRows.find((b) => b.id === t.bucketId)
+                : undefined;
+            return {
             tripId: t.tripId,
             bucketId: t.bucketId,
+            linkedBucketNetWithYield: linked?.netWithYield,
             financeLines: t.financeLines.map((l) => ({
                 id: l.id,
                 ledgerKind: l.ledgerKind,
@@ -351,6 +388,7 @@ export function buildCofrinhoReadPresentation(
                 gastosCofrinho: moneyString(t.totals.gastosCofrinho),
                 remaining: moneyString(t.totals.remaining)
             }
-        }))
+        };
+        })
     };
 }

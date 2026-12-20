@@ -58,6 +58,7 @@ Erro `401`: sem sessão.
       "colorKey": "fuchsia?",
       "userId": "uuid",
       "tripId": "uuid?",
+      "grossInflowThroughMonth": "0.00",
       "netContributed": "0.00",
       "registeredYieldAllTime": "0.00",
       "yieldThroughMonth": "0.00",
@@ -104,7 +105,8 @@ Erro `401`: sem sessão.
         "date": "YYYY-MM-DD?",
         "source": "finance|payload"
       }],
-      "totals": { "aportes": "0.00", "gastosCofrinho": "0.00", "remaining": "0.00" }
+      "totals": { "aportes": "0.00", "gastosCofrinho": "0.00", "remaining": "0.00" },
+      "linkedBucketNetWithYield": "0.00?"
     }]
   },
   "readOnlyMeta": { "readOnly": true }

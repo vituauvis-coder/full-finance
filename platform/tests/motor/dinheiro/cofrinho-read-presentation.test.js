@@ -70,7 +70,80 @@ test('escopo: despesa de outro uid não entra no total aportado', () => {
     assert.equal(unscoped.summary.totalContributed, '100.00');
 });
 
-test('pool: pendente por mês sem dupla contagem na distribuição', () => {
+test('pool: pendente reflete saldo pool pós-FIFO (integral e parcial)', () => {
+    const allocated = {
+        id: 'alloc-1',
+        amount: 250,
+        date: '2026-11-15',
+        isPaid: true,
+        accountId: 'acct-1',
+        category: 'Cofrinhos',
+        subcategory: 'Longo prazo',
+        isCofrinho: true
+    };
+    const fullFifo = baseData({
+        userExpenses: [
+            {
+                id: 'pool-1',
+                amount: 0,
+                date: '2026-11-10',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Pool',
+                isCofrinho: true
+            },
+            allocated
+        ],
+        cofrinhoApplications: [
+            {
+                id: 'app-1',
+                bucketId: 'b-long',
+                amount: 250,
+                referenceMonth: '2026-11',
+                allocatedExpenseId: 'alloc-1',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const full = buildCofrinhoReadPresentation(fullFifo, { userId: UID_A });
+    assert.equal(full.summary.totalContributed, '250.00');
+    assert.equal(full.pool.pendingTotal, '0.00');
+    assert.equal(full.buckets[0].grossInflowThroughMonth, '250.00');
+    assert.equal(full.buckets[0].netContributed, '250.00');
+
+    const partialFifo = baseData({
+        userExpenses: [
+            {
+                id: 'pool-2',
+                amount: 150,
+                date: '2026-11-20',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Pool',
+                isCofrinho: true
+            },
+            { ...allocated, id: 'alloc-2', amount: 250 }
+        ],
+        cofrinhoApplications: [
+            {
+                id: 'app-2',
+                bucketId: 'b-long',
+                amount: 250,
+                referenceMonth: '2026-11',
+                allocatedExpenseId: 'alloc-2',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const partial = buildCofrinhoReadPresentation(partialFifo, { userId: UID_A });
+    assert.equal(partial.pool.pendingTotal, '150.00');
+    assert.equal(partial.pool.pendingByMonth[0].amount, '150.00');
+    assert.equal(partial.summary.totalContributed, '250.00');
+});
+
+test('pool: sem dupla contagem quando pool e espelho coexistem no bundle legado', () => {
     const data = baseData({
         userExpenses: [
             {
@@ -107,7 +180,7 @@ test('pool: pendente por mês sem dupla contagem na distribuição', () => {
     });
     const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
     assert.equal(pres.summary.totalContributed, '250.00');
-    assert.ok(parseFloat(pres.pool.pendingTotal) >= 0);
+    assert.equal(pres.pool.pendingTotal, '250.00');
 });
 
 test('dist ≡ platform: loader bundle', async () => {
@@ -234,6 +307,67 @@ test('household: caixinha do colega não mistura aportes no hero', () => {
     assert.equal(pres.buckets.length, 2);
 });
 
+test('viagem: aporte via pool (tripId) reconhecido no orçamento financeiro', () => {
+    const data = baseData({
+        cofrinhoBuckets: [
+            { id: 'b-trip', name: 'Lisboa', kind: 'viagem', userId: UID_A, tripId: 'trip-1', sortOrder: 1 }
+        ],
+        userExpenses: [
+            {
+                id: 'alloc-trip',
+                amount: 500,
+                date: '2026-12-05',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Lisboa',
+                tripId: 'trip-1',
+                isCofrinho: true,
+                allocationParentId: 'pool-trip'
+            }
+        ]
+    });
+    const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
+    assert.equal(pres.trips[0].totals.aportes, '500.00');
+    assert.equal(pres.trips[0].linkedBucketNetWithYield, '500.00');
+    assert.equal(pres.buckets[0].grossInflowThroughMonth, '500.00');
+});
+
+test('viagem: gasto C legado (subcategoria) reduz líquido da caixinha via movementLedger', () => {
+    const data = baseData({
+        cofrinhoBuckets: [
+            { id: 'b-trip', name: 'Lisboa', kind: 'viagem', userId: UID_A, tripId: 'trip-1', sortOrder: 1 }
+        ],
+        userExpenses: [
+            {
+                id: 'ap',
+                amount: 500,
+                date: '2026-12-01',
+                isPaid: true,
+                accountId: 'acct-1',
+                category: 'Cofrinhos',
+                subcategory: 'Lisboa',
+                tripId: 'trip-1',
+                isCofrinho: true
+            },
+            {
+                id: 'gc-legacy',
+                amount: 120,
+                date: '2026-12-12',
+                isPaid: true,
+                paidFromCofrinho: true,
+                category: 'Viagens',
+                subcategory: 'Lisboa'
+            }
+        ]
+    });
+    const pres = buildCofrinhoReadPresentation(data, { userId: UID_A });
+    assert.equal(pres.buckets[0].netContributed, '380.00');
+    assert.equal(pres.buckets[0].grossInflowThroughMonth, '500.00');
+    assert.equal(pres.trips[0].totals.gastosCofrinho, '0.00');
+    assert.equal(pres.trips[0].totals.remaining, '500.00');
+});
+
 test('viagem: totais bruto gasto C vs saldo remaining', () => {
     const data = baseData({
         cofrinhoBuckets: [
@@ -268,6 +402,9 @@ test('viagem: totais bruto gasto C vs saldo remaining', () => {
     assert.equal(pres.trips[0].totals.gastosCofrinho, '300.00');
     assert.equal(pres.trips[0].totals.remaining, '700.00');
     assert.equal(pres.trips[0].financeLines.every((l) => l.ledgerKind === 'aporte' || l.ledgerKind === 'gasto_cofrinho'), true);
+    assert.equal(pres.trips[0].linkedBucketNetWithYield, '700.00');
+    assert.equal(pres.buckets[0].grossInflowThroughMonth, '1000.00');
+    assert.equal(pres.buckets[0].netContributed, '700.00');
 });
 
 test('extrato e hero: semânticas distintas documentadas', () => {

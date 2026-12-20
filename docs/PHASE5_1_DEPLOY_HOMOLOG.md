@@ -1,6 +1,6 @@
 # Fase 5.1 / 5.1.2 — Plano único de deploy e homologação
 
-**Status:** consolidado localmente; **sem Railway** até aprovação explícita.
+**Status:** deploy develop autorizado (20 dez 2026) pós-checklist pré-deploy.
 
 ## Pré-requisitos
 
