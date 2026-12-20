@@ -9,7 +9,7 @@
 | Papel | SHA | Notas |
 |-------|-----|-------|
 | **Valores homologados** | `7c30ec3` | Líquidos 14/14 Web × API |
-| **Publicado (contrato)** | *(checkpoint v2)* | `invoices/read-only` v2 — ressalvas [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md) |
+| **Publicado (contrato)** | `db11b49` | `invoices/read-only` v2 — ressalvas [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md) |
 | Rollback imediato | `cc51ef3` | develop anterior (carteira 5.3 sem invoices API) |
 | Carteira homologada | `cc51ef3` | gate benefício + wallet read-only |
 

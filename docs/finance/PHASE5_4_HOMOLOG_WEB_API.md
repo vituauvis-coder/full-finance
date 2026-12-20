@@ -2,7 +2,7 @@
 
 **Host:** https://portal-financeiro-develop.up.railway.app  
 **Revisão develop (valores aprovados):** `7c30ec3`  
-**Revisão develop (ressalvas / contrato v2):** ver commit `feat/finance-canonical-5a-ledgers` após checkpoint desta entrega  
+**Revisão develop (ressalvas / contrato v2):** `db11b49`  
 **Sem valores pessoais neste ficheiro.**
 
 ## Procedimento (por competência)
