@@ -475,6 +475,79 @@ test('wallet read: paridade de saldos com presentation v2 nas três competência
     }
 });
 
+test('wallet read: facetKinds só lista facetas serializadas', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1', {
+                name: 'Banco',
+                walletFunctions: ['bank', 'investment', 'debit']
+            })
+        ]
+    });
+    const built = wallet(data);
+    const g = groupById(built, 'bank-1');
+    assert.deepEqual(g.facetKinds, ['balance']);
+    assert.equal(g.facets.some((f) => f.kind === 'investment'), false);
+    assert.equal(g.facets.some((f) => f.kind === 'debit'), false);
+    assert.equal(g.facetKinds.includes('investment'), false);
+    assert.equal(g.facetKinds.includes('debit'), false);
+});
+
+test('wallet read: KPI de fatura é a soma das faturas já arredondadas', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1', { name: 'Banco' }),
+            {
+                id: 'cc-1',
+                name: 'Visa',
+                type: 'cartao_credito',
+                linkedAccountId: 'bank-1',
+                limit: 1000,
+                closeDay: 3,
+                dueDay: 10
+            },
+            {
+                id: 'cc-2',
+                name: 'Master',
+                type: 'cartao_credito',
+                linkedAccountId: 'bank-1',
+                limit: 1000,
+                closeDay: 3,
+                dueDay: 10
+            }
+        ],
+        userExpenses: [
+            {
+                id: 'a',
+                amount: 10.004,
+                date: '2026-11-12',
+                isPaid: false,
+                accountId: 'cc-1',
+                installmentCount: 1
+            },
+            {
+                id: 'b',
+                amount: 10.004,
+                date: '2026-11-12',
+                isPaid: false,
+                accountId: 'cc-2',
+                installmentCount: 1
+            }
+        ]
+    });
+    const built = wallet(data);
+    const invoices = groupById(built, 'bank-1')
+        .facets.filter((f) => f.kind === 'credit')
+        .map((f) => f.invoice);
+    const sumDisplayed = invoices.reduce((s, v) => s + parseFloat(v), 0).toFixed(2);
+    assert.equal(built.summaryStats.monthInvoices, sumDisplayed);
+});
+
+test('wallet read: meta.timeZone civil America/Recife', () => {
+    const built = wallet(empty({ userAccounts: [bank('bank-1')] }));
+    assert.equal(built.meta.timeZone, 'America/Recife');
+});
+
 test('wallet read: facet desconhecido falha em vez de inventar saldo zero', () => {
     assert.throws(
         () => serializeWalletReadFacet({ kind: 'mystery', accountId: '', label: '', amount: '0.00' }),

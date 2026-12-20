@@ -314,6 +314,7 @@ test('wallet read-only: contrato v1, query e paridade presentation slices', asyn
         assert.equal(ok.body.presentation.meta.version, 1);
         assert.equal(ok.body.presentation.meta.civilMonth, 12);
         assert.equal(ok.body.presentation.meta.throughDay, 20);
+        assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
         assert.ok(Array.isArray(ok.body.presentation.groups));
         assert.ok(ok.body.presentation.summaryStats);
         assert.ok(ok.body.presentation.accountBalance?.total?.amount);

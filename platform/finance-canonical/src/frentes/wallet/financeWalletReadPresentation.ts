@@ -93,7 +93,30 @@ export type FinanceWalletReadPresentation = {
 };
 
 function moneyString(n: number): string {
-    return (Math.round(n * 100) / 100).toFixed(2);
+    return canonicalMoneyAmount(n);
+}
+
+const FACET_KIND_ORDER = [
+    'balance',
+    'savings',
+    'investment',
+    'credit',
+    'store',
+    'debit',
+    'food',
+    'meal',
+    'cofrinho'
+] as const;
+
+/** Índice alinhado às facetas serializadas — não replica `walletFunctions` sem dado. */
+function facetKindsFromFacets(facets: WalletReadFacet[]): string[] {
+    const present = new Set(facets.map((f) => f.kind));
+    return FACET_KIND_ORDER.filter((k) => present.has(k));
+}
+
+function sumRounded(values: string[]): string {
+    const total = values.reduce((acc, raw) => acc + (parseFloat(raw) || 0), 0);
+    return canonicalMoneyAmount(total);
 }
 
 export function serializeWalletReadFacet(f: WalletCatalogFacet): WalletReadFacet {
@@ -162,6 +185,7 @@ function serializeGroup(
         linkedCreditCardIds = row.creditCards.map((c) => String(c.id));
         linkedDebitCardIds = row.debitCards.map((c) => String(c.id));
     }
+    const facets = group.facets.map(serializeWalletReadFacet);
     return {
         id: group.id,
         title: group.title,
@@ -169,8 +193,8 @@ function serializeGroup(
         primaryAccountId: String(group.primaryAccount.id),
         rowKind: row.kind,
         displayCash: moneyString(display),
-        facetKinds: [...group.facetKinds],
-        facets: group.facets.map(serializeWalletReadFacet),
+        facetKinds: facetKindsFromFacets(facets),
+        facets,
         linkedCreditCardIds,
         linkedDebitCardIds
     };
@@ -213,6 +237,14 @@ export function buildFinanceWalletReadPresentation(
         (a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'pt-BR')
     );
     const cashTotal = sumWalletCatalogCashSlices(cashSlices);
+    const serializedGroups = groups.map((g) => serializeGroup(g, data, civilYear, monthIndex, now));
+    const creditFacets = serializedGroups.flatMap((g) => g.facets.filter((f) => f.kind === 'credit'));
+    const monthInvoices = sumRounded(creditFacets.map((f) => (f.kind === 'credit' ? f.invoice : '0.00')));
+    const limitTotal = sumRounded(creditFacets.map((f) => (f.kind === 'credit' ? f.limit : '0.00')));
+    const invoiceNum = parseFloat(monthInvoices) || 0;
+    const limitNum = parseFloat(limitTotal) || 0;
+    const purchasingPower = canonicalMoneyAmount(Math.max(0, limitNum - invoiceNum));
+    const limitUsagePct = limitNum > 0 ? Math.min(100, (invoiceNum / limitNum) * 100) : 0;
 
     return {
         meta: {
@@ -223,13 +255,13 @@ export function buildFinanceWalletReadPresentation(
             monthIndex,
             throughDay,
             currency,
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Recife'
+            timeZone: 'America/Recife'
         },
         summaryStats: {
-            monthInvoices: moneyString(stats.monthInvoices),
-            limitTotal: moneyString(stats.limitTotal),
-            purchasingPower: moneyString(stats.purchasingPower),
-            limitUsagePct: stats.limitUsagePct,
+            monthInvoices,
+            limitTotal,
+            purchasingPower,
+            limitUsagePct,
             creditCardCount: stats.creditCardCount
         },
         accountBalance: {
@@ -249,6 +281,6 @@ export function buildFinanceWalletReadPresentation(
                 amount: canonicalMoneyAmount(s.amount)
             }))
         },
-        groups: groups.map((g) => serializeGroup(g, data, civilYear, monthIndex, now))
+        groups: serializedGroups
     };
 }
