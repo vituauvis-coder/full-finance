@@ -256,6 +256,163 @@ test('cofrinho viagem: presente no extrato, não liquidado em caixa', () => {
     assert.equal(line.pending, false);
 });
 
+test('liquidated distingue pagamento (pending) de impacto no caixa', () => {
+    const now = new Date(2026, 11, 20, 12, 0, 0, 0);
+    const data = baseData({
+        userExpenses: [
+            {
+                id: 'rent',
+                amount: 120,
+                date: '2026-01-11',
+                accountId: 'a1',
+                recurringMonthly: true,
+                installmentCount: 1,
+                isPaid: false,
+                cashOutConfirmedPeriods: JSON.stringify([
+                    '2026-01',
+                    '2026-02',
+                    '2026-03',
+                    '2026-04',
+                    '2026-05',
+                    '2026-06',
+                    '2026-07',
+                    '2026-08',
+                    '2026-09',
+                    '2026-10',
+                    '2026-11',
+                    '2026-12'
+                ])
+            },
+            {
+                id: 'open',
+                amount: 50,
+                date: '2026-01-11',
+                accountId: 'a1',
+                recurringMonthly: true,
+                installmentCount: 1,
+                isPaid: false,
+                cashOutConfirmedPeriods: JSON.stringify([
+                    '2026-01',
+                    '2026-02',
+                    '2026-03',
+                    '2026-04',
+                    '2026-05',
+                    '2026-06',
+                    '2026-07',
+                    '2026-08',
+                    '2026-09',
+                    '2026-10',
+                    '2026-11'
+                ])
+            }
+        ]
+    });
+    const api = extratoApi(data, { now });
+    const paid = lineByExpenseId(api, 'rent');
+    const open = lineByExpenseId(api, 'open');
+    assert.equal(paid.pending, false);
+    assert.equal(paid.liquidated, true);
+    assert.equal(open.pending, true);
+    assert.equal(open.liquidated, false);
+});
+
+test('rateio aceito na despesa: paga no extrato e liquidada no caixa', () => {
+    const now = new Date(2026, 11, 20);
+    const data = baseData({
+        userExpenses: [
+            {
+                id: 'dinner',
+                amount: 200,
+                date: '2026-12-07',
+                isPaid: true,
+                accountId: 'a1',
+                installmentCount: 1
+            }
+        ],
+        expenseSplitRequests: {
+            outgoing: [
+                {
+                    id: 'sr-ok',
+                    status: 'ACCEPTED',
+                    splitScope: 'FULL_EXPENSE',
+                    sourceExpenseId: 'dinner',
+                    amount: 100
+                }
+            ],
+            incoming: []
+        }
+    });
+    const api = extratoApi(data, { now });
+    const line = lineByExpenseId(api, 'dinner');
+    assert.equal(line.pending, false);
+    assert.equal(line.status, 'Pago');
+    assert.equal(line.liquidated, true);
+    assert.ok(!api.some((l) => l.rateioPendente));
+});
+
+test('estorno folha recebido: no extrato com liquidated no caixa', () => {
+    const now = new Date(2026, 11, 20);
+    const data = baseData({
+        userGains: [
+            {
+                id: 'est',
+                amount: 350,
+                date: '2026-12-05',
+                isPaid: true,
+                category: 'Salário',
+                description: 'Estorno empréstimo consignado',
+                accountId: 'a1'
+            }
+        ]
+    });
+    const api = extratoApi(data, { now });
+    const line = api.find((l) => l.id.includes('est'));
+    assert.ok(line);
+    assert.equal(line.pending, false);
+    assert.equal(line.status, 'Recebido');
+    assert.equal(line.liquidated, true);
+});
+
+test('preservação homolog dez: paridade web motor + dayBalances (critério 29 linhas / 12 saldos)', () => {
+    const now = new Date(2026, 11, 20, 12, 0, 0, 0);
+    const data = baseData({
+        userGains: [
+            { id: 'g1', amount: 5000, date: '2026-12-01', accountId: 'a1', isPaid: true, category: 'Salário' }
+        ],
+        userExpenses: Array.from({ length: 8 }, (_, i) => ({
+            id: `e${i}`,
+            amount: 40 + i,
+            date: `2026-12-${String(3 + i).padStart(2, '0')}`,
+            accountId: 'a1',
+            isPaid: i % 2 === 0,
+            installmentCount: 1
+        }))
+    });
+    const web = webExtrato(data, 2026, 11, now);
+    const api = extratoApi(data, { now, throughDay: 20 });
+    const cal = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-12',
+        civilYear: 2026,
+        semantics: 'cashSaldo',
+        now,
+        throughDay: 20,
+        includeLedger: true,
+        ledgerScope: 'month'
+    });
+    assert.equal(api.length, web.length);
+    for (const w of web) {
+        const a = api.find((l) => l.id === w.id);
+        assert.ok(a, w.id);
+        assert.equal(a.amount, (Math.round(Number(w.amount) * 100) / 100).toFixed(2));
+    }
+    const saldoDays = cal.ledger.dayBalances.filter((d) => d.day <= 20);
+    assert.equal(saldoDays.length, cal.month.days.filter((d) => d.day <= 20 && d.balanceEnd != null).length);
+    for (const lb of saldoDays) {
+        const cd = cal.month.days.find((d) => d.day === lb.day);
+        assert.equal(lb.balanceEnd, cd.balanceEnd);
+    }
+});
+
 test('rateio pendente mantém status Pendente e não liquidado', () => {
     const now = new Date(2026, 11, 20);
     const data = baseData({

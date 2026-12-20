@@ -7,75 +7,63 @@
 
 | Gate | Resultado |
 |------|-----------|
-| Consistência `dayBalances` × `semantics=cashSaldo` (mês + `throughDay`) | Teste motor `dayBalances ≡ calendar` |
-| `throughDay` limita `dayBalances` no mês consultado | Teste motor dedicado |
-| `carry` + motores web (`buildMonthLedgerItems`, enrich extrato) | Paridade ids/valores |
-| IDs ano `monthIndex:day:…` | `buildYearLedgerItems` + mapa mensal |
-| Sem zerar inválidos | `amountDataAvailable: false`, `amount: null` |
-| Desempenho sintético | Ver tabela abaixo |
-| Regressão | `test:finance-statement` 8/8, calendar 14/14, read-only 9/9, invoices 22, canonical 51, wallet 16 |
+| Consistência `dayBalances` × `semantics=cashSaldo` | Teste motor dedicado |
+| `throughDay` limita `dayBalances` | Teste motor |
+| Status extrato × web (`applyOfficialLedgerPaymentPresentation`) | `finance-ledger-payment-presentation.test.js` |
+| Semântica `liquidated` ≠ `pending` | `isSettledCashMovement` — [PHASE5_5_LEDGER_LIQUIDATED_SEMANTICS.md](./PHASE5_5_LEDGER_LIQUIDATED_SEMANTICS.md) |
+| Homolog dez (estrutural, sem PII) | Paridade 29-equivalente motor + 12 saldos no fixture |
+| Regressão | `test:finance-statement` 19/19, calendar 14/14, read-only 9/9, invoices 22, canonical 51, wallet 16 |
 
-### Benchmark sintético (fixture espalhada no ano civil 2026, `now` = 20/dez)
+### Benchmark sintético
 
-| N lançamentos | Escopo | Latência (ms) | Payload JSON (bytes) | Linhas |
-|---------------|--------|---------------|----------------------|--------|
-| 100 | month | ~57 | ~12 400 | 6 |
-| 100 | year | ~344 | ~74 300 | 94 |
-| 500 | month | ~283 | ~25 000 | 30 |
-| 500 | year | ~1 555 | ~262 000 | 471 |
-| 2 000 | month | ~1 175 | ~71 600 | 119 |
-| 2 000 | year | ~6 119 | ~965 000 | 1 881 |
-
-Otimizações aplicadas (sem novas regras financeiras):
-
-- `dayGroups[]` usa `lineIds` (sem duplicar objetos de `lines`).
-- `buildYearLedgerItems` usa `buildMonthDayDetailItemsMap` (paridade mensal).
-- Visão **anual**: `dayBalances` só nos dias com movimento no extrato (alinhado a `dayGroups`).
-- Cache de seções `cashSaldo` por mês no builder mensal.
+Ver tabela em revisões anteriores (`FINANCE_LEDGER_BENCH_LOG=1 npm run test:finance-statement`).
 
 ## Checkpoint Git
 
 | Papel | SHA | Notas |
 |-------|-----|--------|
-| **Rollback develop (pré-5.5)** | `fbd3c57` (+ docs `de915b1`) | Fase 5.4 homologada |
-| **Deploy 5.5** | `54654ea` (histórico: `47eecfb` ledger, gates neste SHA) | develop Railway |
+| **Rollback develop (pré-status-fix)** | `b16038b` | 5.5 ledger sem `applyOfficial…` |
+| **Rollback develop (ledger + gates)** | `54654ea` | Primeiro deploy 5.5 |
+| **Deploy develop atual** | _(ver último push)_ | Inclui `87ef730` + `liquidated` via `isSettledCashMovement` |
 
 ### Rollback develop
 
 ```bash
+# Voltar só correção de status / liquidated
+git push origin b16038b:develop
+
+# Voltar pré-5.5 (fatura 5.4)
 git push origin fbd3c57:develop
-# ou só código: git push origin <sha-anterior-ledger>:develop
 ```
 
-Revalidar smoke abaixo após rollback.
-
-## Smoke pós-deploy (anônimo / sem escrita)
+## Smoke pós-deploy
 
 ```bash
 BASE=https://portal-financeiro-develop.up.railway.app
 
-# Health / auth
-curl -s -o /dev/null -w "%{http_code}" "$BASE/api/finance/invoices/read-only"
-# esperado: 401
+curl -s -o /dev/null -w "%{http_code}\n" "$BASE/api/finance/invoices/read-only"
+# → 401
 
-# Calendário v1 inalterado (autenticado — substituir cookie/token)
-# GET .../calendar/read-only?period=month-12&civilYear=2026 → meta.version 1, sem ledger
+curl -s -o /dev/null -w "%{http_code}\n" "$BASE/api/health"
+# → 200
 
-# Ledger opt-in
-# GET .../calendar/read-only?period=month-12&civilYear=2026&includeLedger=1&ledgerScope=month
-# → meta.version 2, ledger.lines[], ledger.dayBalances[], dayGroups[].lineIds
+# Autenticado — Extrato 5.5
+# GET $BASE/api/finance/calendar/read-only?period=month-12&civilYear=2026&includeLedger=1&ledgerScope=month
+# meta.version=2, ledger.lines[], ledger.meta.lineFields.liquidated documentado
+
+# Calendário v1 inalterado
+# GET .../calendar/read-only?period=month-12&civilYear=2026  (sem includeLedger)
+# meta.version=1, sem ledger
 ```
 
-## Homologação autenticada — competências
+## Homologação autenticada (pós-publicação)
 
-Titular valida **Web × API** (mesmos totais previsto/liquidado, saldos, faturas, cofrinhos, rateios).
+| Competência | Status |
+|-------------|--------|
+| Nov/2026 | 🔲 Re-homolog titular |
+| Dez/2026 | 🔲 Re-homolog (29/29, 12/12, status fixas) |
+| Jan/2027 | 🔲 Re-homolog titular |
 
-| Competência | Web (referência) | API |
-|-------------|------------------|-----|
-| Nov/2026 | Extrato + calendário `cashSaldo` | `includeLedger=1&ledgerScope=month` + `semantics=cashSaldo` |
-| Dez/2026 | Idem | Idem |
-| Jan/2027 | Idem (projeções/recorrências) | Idem |
+Checklist: [PHASE5_5_HOMOLOG.md](./PHASE5_5_HOMOLOG.md) · parcial dez: [PHASE5_5_HOMOLOG_PARTIAL_DEC2026.md](./PHASE5_5_HOMOLOG_PARTIAL_DEC2026.md)
 
-Checklist detalhado: [PHASE5_5_HOMOLOG.md](./PHASE5_5_HOMOLOG.md).
-
-**Aguardar OK explícito da titular após homologação** antes de Apple / produção / 5.6.
+**Aguardar OK explícito** antes de Apple / produção / 5.6.

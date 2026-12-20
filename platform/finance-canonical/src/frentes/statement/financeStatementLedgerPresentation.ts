@@ -23,6 +23,7 @@ import { canonicalMoneyAmount, roundMoneyHalfUp } from '../presentation/canonica
 import { calendarWalletGains } from '../calendar/calendarWalletGains';
 import type { BuildDayDetailOptions } from '../dashboard/domain/cashHeatmap';
 import { buildCashBalanceMonthDaySections } from '../dashboard/domain/cashBalanceMonthHistory';
+import { isSettledCashMovement } from '../dashboard/domain/confirmedCashSaldo';
 
 export const FINANCE_STATEMENT_LEDGER_PRESENTATION_VERSION = 1 as const;
 
@@ -97,8 +98,10 @@ function movementRef(item: EnrichedLedgerItem): {
 
 function serializeLine(
     item: EnrichedLedgerItem & { bucket?: string },
+    data: FinanceData,
     civilYear: number,
-    defaultMonthIndex: number
+    defaultMonthIndex: number,
+    now: Date
 ) {
     const mi = item.monthIndex ?? defaultMonthIndex;
     const civilDate =
@@ -121,13 +124,17 @@ function serializeLine(
         status: item.status ?? '',
         bucket: item.bucket ?? 'other',
         pending: Boolean(item.pending),
+        /** Impacto efetivo no caixa (`isSettledCashMovement`) — distinto de `pending`/`status`. */
         liquidated:
-            !item.paidFromCofrinho &&
-            !item.rateioPendente &&
-            !item.estornoExpectativa &&
-            !item.pending &&
-            item.status !== 'Confirmar pagamento' &&
-            item.status !== 'Pendente',
+            item.day > 0 &&
+            isSettledCashMovement(
+                item,
+                data,
+                civilYear,
+                mi,
+                item.day,
+                now
+            ),
         estornoExpectativa: Boolean(item.estornoExpectativa),
         rateioPendente: Boolean(item.rateioPendente),
         rateioDirection: item.rateioDirection ?? '',
@@ -214,7 +221,7 @@ export function buildFinanceStatementLedgerPresentation(
     const carryAmount = walletMonthFlowCarryBeforeCivilMonth(data, civilYear, monthIndex, undefined, now);
     const carryItem = buildMonthCarryLedgerItem(carryAmount, civilYear, monthIndex);
 
-    const lines = enriched.map((it) => serializeLine(it, civilYear, monthIndex));
+    const lines = enriched.map((it) => serializeLine(it, data, civilYear, monthIndex, now));
 
     const walletGains = calendarWalletGains(data, {
         view: scope === 'year' && params.fullCivilYear ? 'year' : 'month',
@@ -331,6 +338,13 @@ export function buildFinanceStatementLedgerPresentation(
                     'cashSaldo: buildCashBalanceMonthDaySections (mês) ou saldo por dia com movimento (ano civil)',
                 carry: 'walletMonthFlowCarryBeforeCivilMonth',
                 dayGroups: 'agrupamento por civilDate; lineIds referenciam ledger.lines (sem duplicar payload)'
+            },
+            lineFields: {
+                pending: 'pagamento/recebimento do lançamento (extrato web)',
+                status: 'rótulo legível (Pago, Pendente, Recebido, Confirmar pagamento, …)',
+                liquidated:
+                    'impacto efetivo no caixa — isSettledCashMovement; ver PHASE5_5_LEDGER_LIQUIDATED_SEMANTICS.md',
+                paidFromCofrinho: 'gasto sem débito na conta corrente (Cofrinho viagem)'
             }
         },
         carry: carryItem
