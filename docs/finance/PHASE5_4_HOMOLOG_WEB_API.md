@@ -39,9 +39,9 @@ Para cada mês **Nov/2026**, **Dez/2026**, **Jan/2027**:
 
 | Competência | Data | Aprovador | Valores líquidos | Estrutura (pós-v2) |
 |-------------|------|-----------|------------------|---------------------|
-| Nov/2026 | 2026-12-20 | Millena | OK (4/4) | Aguarda develop v2 |
-| Dez/2026 | 2026-12-20 | Millena | OK (5/5) | Aguarda develop v2 |
-| Jan/2027 | 2026-12-20 | Millena | OK (5/5) | Aguarda develop v2 |
+| Nov/2026 | 2026-12-20 | Millena | OK (4/4) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
+| Dez/2026 | 2026-12-20 | Millena | OK (5/5) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
+| Jan/2027 | 2026-12-20 | Millena | OK (5/5) | develop `dc19a53` — [checklist](./PHASE5_4_REHOMOLOG_STRUCTURAL.md) |
 
 ## Notas
 
