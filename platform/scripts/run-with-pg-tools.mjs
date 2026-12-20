@@ -5,7 +5,7 @@
  */
 import { spawn } from 'child_process';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { envWithPgToolsPath, logPgToolsPathHint } from './pg-tools-path.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +20,14 @@ if (!entry) {
 const target = path.isAbsolute(entry) ? entry : path.join(root, entry);
 const env = envWithPgToolsPath(process.env);
 logPgToolsPathHint();
+
+const hookRegister = path.join(root, 'platform/scripts/register-front-ts-hook.mjs');
+const hookImport = `--import ${pathToFileURL(hookRegister).href}`;
+const nodeOptions = env.NODE_OPTIONS ?? '';
+const parts = [nodeOptions];
+if (!nodeOptions.includes('front-ts-resolve-hook.mjs')) parts.push(hookImport);
+if (!nodeOptions.includes('--experimental-strip-types')) parts.push('--experimental-strip-types');
+env.NODE_OPTIONS = parts.filter(Boolean).join(' ').trim();
 
 const child = spawn(process.execPath, [target], {
     cwd: root,

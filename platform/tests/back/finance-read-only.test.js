@@ -123,8 +123,13 @@ test('rota exige autenticação', async () => {
     try {
         const core = await getJson(server, '/api/data/core/read-only');
         const trips = await getJson(server, '/api/trips/read-only');
+        const presentation = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-12&civilYear=2026'
+        );
         assert.equal(core.status, 401);
         assert.equal(trips.status, 401);
+        assert.equal(presentation.status, 401);
     } finally {
         server.close();
     }
@@ -201,6 +206,36 @@ test('viagens read-only respeitam household e participantes', async () => {
     }
 });
 
+test('presentation read-only responde e valida query', async () => {
+    const server = await startTestServer();
+    try {
+        const ok = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-12&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.period, 'month-12');
+        assert.equal(ok.body.readOnlyMeta.readOnly, true);
+        assert.ok(parseFloat(ok.body.presentation.income.total.amount) >= 6200);
+        assert.ok(
+            ok.body.presentation.outflows.buckets.cofrinhos.count >= 0 &&
+                parseFloat(ok.body.presentation.outflows.summaryTotal.amount) >=
+                    parseFloat(ok.body.presentation.outflows.ledgerMainTotal.amount)
+        );
+
+        const badPeriod = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=year&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(badPeriod.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('consulta não altera tabelas financeiras e a transação recusa escrita', async () => {
     const db = await import('../../../back/db.js');
     const client = await db.pool.connect();
@@ -212,6 +247,11 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
             await getJson(server, '/api/data/core/read-only', MILLENA);
             await getJson(server, '/api/trips/read-only', MILLENA);
             await getJson(server, `/api/trips/${LISBON_TRIP}/finance-movements/read-only`, MILLENA);
+            await getJson(
+                server,
+                '/api/finance/presentation/read-only?period=month-12&civilYear=2026',
+                MILLENA
+            );
         } finally {
             server.close();
         }

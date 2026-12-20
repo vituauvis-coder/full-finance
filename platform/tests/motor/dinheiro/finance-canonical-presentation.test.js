@@ -1,0 +1,398 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildFinanceCanonicalPresentation, buildFinanceCanonicalPresentationReferenceChecks } from '../../../../front/src/frentes/presentation/financeCanonicalPresentation.ts';
+import { compareWebDashboardToCanonicalPresentation } from '../../../../front/src/frentes/presentation/financeCanonicalWebParity.ts';
+import { computeDashboardMetrics } from '../../../../front/src/frentes/dashboard/domain/dashboardMetrics.ts';
+import { computeMonthWalletFlowTotals } from '../../../../front/src/frentes/dashboard/domain/monthWalletFlow.ts';
+import { DEFAULT_DASHBOARD_FACETS } from '../../../../front/src/frentes/dashboard/domain/dashboardFacetStorage.ts';
+import { gainsWithSyntheticExpectedSplits } from '../../../../front/src/frentes/dashboard/domain/syntheticSplitGains.ts';
+import { gainCountsAsIncome } from '../../../../front/src/frentes/dinheiro/domain/gainIncome.ts';
+import { isGainFixedCategory } from '../../../../front/src/frentes/dinheiro/domain/gainSummaryStats.ts';
+import { emptyFinanceData, checkingAccount, creditCard } from './finance-canonical-presentation.fixtures.js';
+
+const PERIOD = 'month-12';
+const YEAR = 2026;
+const NOW = new Date(2026, 11, 20, 12, 0, 0, 0);
+
+function build(params, data) {
+    return buildFinanceCanonicalPresentation(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW,
+        ...params
+    });
+}
+
+test('paridade: saídas resumo inclui cofrinhos; lista principal não', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-fix',
+                amount: 100,
+                date: '2026-12-05',
+                isPaid: true,
+                accountId: 'acct-1',
+                isFixed: true
+            },
+            {
+                id: 'exp-piggy',
+                amount: 50,
+                date: '2026-12-08',
+                isPaid: true,
+                accountId: 'acct-1',
+                isCofrinho: true,
+                category: 'Cofrinhos'
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.summaryEqualsFlowTotalOut, true);
+    assert.equal(checks.checks.bucketsSumApproxSummary, true);
+    assert.ok(parseFloat(pres.outflows.summaryTotal.amount) > parseFloat(pres.outflows.ledgerMainTotal.amount));
+    assert.equal(pres.outflows.buckets.cofrinhos.amount, '50.00');
+});
+
+test('renda: estorno de rateio e expectativa não entram; salário e VR são fixos', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 3000, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            { id: 'g2', amount: 700, date: '2026-12-05', isPaid: true, category: 'VR', accountId: 'acct-1' },
+            {
+                id: 'g3',
+                amount: 200,
+                date: '2026-12-10',
+                isPaid: true,
+                category: 'Reembolsos',
+                relatedExpenseId: 'exp-x',
+                description: 'Estorno parcial jantar',
+                accountId: 'acct-1'
+            },
+            {
+                id: 'g4',
+                amount: 99,
+                date: '2026-12-11',
+                isPaid: true,
+                category: 'Outros',
+                description: 'Expectativa de estorno viagem',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.total.amount, '3700.00');
+    assert.equal(pres.income.fixed.amount, '3700.00');
+    assert.equal(pres.income.extra.amount, '0.00');
+    assert.equal(gainCountsAsIncome(data.userGains[2]), false);
+    assert.equal(isGainFixedCategory('VR'), true);
+});
+
+test('despesa recorrente mensal com data em novembro aparece em dezembro (fixa)', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-rec',
+                amount: 80,
+                date: '2026-11-15',
+                isPaid: true,
+                accountId: 'acct-1',
+                recurringMonthly: true,
+                installmentCount: 1
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.outflows.buckets.fixed.amount, '80.00');
+    assert.equal(pres.outflows.buckets.extras.amount, '0.00');
+});
+
+test('balanço = entradas − fixas − faturas (fórmula preservada)', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1' })],
+        userGains: [
+            { id: 'g1', amount: 1000, date: '2026-12-01', isPaid: true, category: 'Salário', accountId: 'acct-1' }
+        ],
+        userExpenses: [
+            {
+                id: 'exp-fix',
+                amount: 200,
+                date: '2026-12-02',
+                isPaid: true,
+                accountId: 'acct-1',
+                isFixed: true
+            },
+            {
+                id: 'exp-card',
+                amount: 150,
+                date: '2026-12-03',
+                isPaid: true,
+                accountId: 'card-1',
+                installmentCount: 1
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const flow = computeMonthWalletFlowTotals(
+        data.userExpenses,
+        data.userAccounts,
+        PERIOD,
+        YEAR,
+        data.expenseSplitRequests
+    );
+    const gainsForIncome = gainsWithSyntheticExpectedSplits({
+        period: PERIOD,
+        civilYear: YEAR,
+        gains: data.userGains,
+        expenses: data.userExpenses,
+        accounts: data.userAccounts,
+        splitBundle: data.expenseSplitRequests
+    });
+    const dash = computeDashboardMetrics({
+        period: PERIOD,
+        civilYear: YEAR,
+        facets: DEFAULT_DASHBOARD_FACETS,
+        gains: data.userGains,
+        gainsForIncome,
+        expenses: data.userExpenses,
+        accounts: data.userAccounts,
+        currency: 'BRL',
+        splitBundle: data.expenseSplitRequests,
+        financeData: data,
+        expenseTotalSource: 'saidas-list',
+        balanceMode: 'month-flow'
+    });
+    const expectedBal = (1000 - flow.mandatoryOut).toFixed(2);
+    assert.equal(pres.balance.amount, expectedBal);
+    assert.ok(dash.projectionReady);
+});
+
+test('conta benefício excluída do caixa disponível canônico', () => {
+    const data = emptyFinanceData({
+        userAccounts: [
+            checkingAccount('acct-1', { balance: 500, initialBalance: 500 }),
+            {
+                id: 'ben-1',
+                name: 'Vale refeição',
+                type: 'refeicao',
+                balance: 9999,
+                initialBalance: 9999
+            }
+        ],
+        userGains: []
+    });
+    const pres = build({}, data);
+    assert.equal(pres.availableCash.byAccount.length, 1);
+    assert.equal(pres.availableCash.byAccount[0].accountId, 'acct-1');
+});
+
+test('arredondamento: resumo − lista principal ≈ cofrinhos (tolerância 0,02)', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            { id: 'a', amount: 33.33, date: '2026-12-01', isPaid: true, accountId: 'acct-1', isFixed: true },
+            { id: 'b', amount: 33.34, date: '2026-12-02', isPaid: true, accountId: 'acct-1', isFixed: true },
+            {
+                id: 'c',
+                amount: 1000,
+                date: '2026-12-03',
+                isPaid: true,
+                accountId: 'acct-1',
+                isCofrinho: true,
+                category: 'Cofrinhos'
+            }
+        ]
+    });
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.summaryMinusLedgerEqualsCofrinhosApprox, true);
+});
+
+test('exceção: estorno de empréstimo na folha conta como renda', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 5000, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            {
+                id: 'g2',
+                amount: 350,
+                date: '2026-12-05',
+                isPaid: true,
+                category: 'Salário',
+                description: 'Estorno empréstimo consignado',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.total.amount, '5350.00');
+});
+
+test('rateio aceito FULL reduz contribuição na saída do mês', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-dinner',
+                amount: 200,
+                date: '2026-12-07',
+                isPaid: true,
+                accountId: 'acct-1',
+                installmentCount: 1
+            }
+        ],
+        expenseSplitRequests: {
+            outgoing: [
+                {
+                    id: 'split-1',
+                    status: 'ACCEPTED',
+                    splitScope: 'FULL_EXPENSE',
+                    sourceExpenseId: 'exp-dinner',
+                    amount: 100
+                }
+            ],
+            incoming: []
+        }
+    });
+    const pres = build({}, data);
+    assert.equal(pres.outflows.ledgerMainTotal.amount, '100.00');
+});
+
+test('compra parcelada 12×: só a parcela de dezembro entra no período', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1' })],
+        userExpenses: [
+            {
+                id: 'exp-shop',
+                amount: 1200,
+                date: '2026-01-10',
+                isPaid: true,
+                accountId: 'card-1',
+                installmentCount: 12
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.outflows.buckets.invoices.amount, '100.00');
+});
+
+test('entradas pagas e pendentes na composição canônica', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 100, date: '2026-12-01', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            { id: 'g2', amount: 50, date: '2026-12-15', isPaid: false, category: 'Freela', accountId: 'acct-1' }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.total.amount, '150.00');
+    assert.equal(pres.income.total.received, '100.00');
+    assert.equal(pres.income.total.pending, '50.00');
+    assert.equal(pres.income.counts.received, 1);
+    assert.equal(pres.income.counts.pending, 1);
+});
+
+test('investimento e reservado fora do caixa disponível', () => {
+    const data = emptyFinanceData({
+        userAccounts: [
+            checkingAccount('acct-1', { balance: 200, initialBalance: 200 }),
+            {
+                id: 'inv-1',
+                name: 'CDB',
+                type: 'investimento',
+                balance: 50000,
+                initialBalance: 50000
+            },
+            { id: 'pig-acct', name: 'Meta viagem', type: 'cofrinho', balance: 300, initialBalance: 300 }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.availableCash.total.amount, '200.00');
+    assert.equal(pres.availableCash.byAccount.length, 1);
+});
+
+test('fatura parcial: parcela com cashOut confirmado conta no mês; restante aberto', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1', closeDay: 1, dueDay: 10 })],
+        userExpenses: [
+            {
+                id: 'exp-sub',
+                amount: 120,
+                date: '2026-11-05',
+                isPaid: false,
+                accountId: 'card-1',
+                installmentCount: 1,
+                category: 'Assinaturas',
+                cashOutConfirmedPeriods: JSON.stringify(['2026-12-10'])
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(parseFloat(pres.outflows.buckets.invoices.amount), 120);
+});
+
+test('paridade web×canônico no mesmo bundle (dashboard saidas-list)', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1'), creditCard('card-1', { linkedAccountId: 'acct-1' })],
+        userGains: [
+            { id: 'g1', amount: 6200, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' }
+        ],
+        userExpenses: [
+            { id: 'e1', amount: 120.5, date: '2026-12-01', isPaid: true, accountId: 'acct-1', installmentCount: 1 },
+            {
+                id: 'e2',
+                amount: 180,
+                date: '2026-11-15',
+                isPaid: false,
+                accountId: 'card-1',
+                installmentCount: 6,
+                referenceOnly: true
+            }
+        ]
+    });
+    const { allZeroDelta, rows } = compareWebDashboardToCanonicalPresentation(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(allZeroDelta, true, JSON.stringify(rows));
+});
+
+test('rateio pendente não altera total líquido até aceite', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-x',
+                amount: 80,
+                date: '2026-12-04',
+                isPaid: true,
+                accountId: 'acct-1',
+                installmentCount: 1
+            }
+        ],
+        expenseSplitRequests: {
+            outgoing: [
+                {
+                    id: 'split-p',
+                    status: 'PENDING',
+                    splitScope: 'FULL_EXPENSE',
+                    sourceExpenseId: 'exp-x',
+                    amount: 40
+                }
+            ],
+            incoming: []
+        }
+    });
+    const pres = build({}, data);
+    assert.equal(pres.outflows.ledgerMainTotal.amount, '80.00');
+});

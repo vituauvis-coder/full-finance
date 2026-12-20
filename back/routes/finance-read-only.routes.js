@@ -1,4 +1,5 @@
 import { buildFinanceDataPayloadReadOnly } from '../finance-data-bundle.js';
+import { buildFinanceCanonicalPresentationFromBundle } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
     getTripForUserReadOnly,
@@ -21,6 +22,49 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
         } catch (e) {
             console.error('GET /api/data/core/read-only', e);
             res.status(500).json({ error: e.message || 'Erro ao carregar dados' });
+        }
+    });
+
+    /**
+     * Indicadores financeiros canônicos (Fase A — Sprint 04.4B.2).
+     * Query: period=month-12&civilYear=2026&throughDay=20 (throughDay opcional).
+     */
+    app.get('/api/finance/presentation/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = req.session.userId;
+            const period = String(req.query.period || 'month-12').trim();
+            const civilYear = parseInt(String(req.query.civilYear || new Date().getFullYear()), 10);
+            const throughDayRaw = req.query.throughDay;
+            const throughDay =
+                throughDayRaw == null || throughDayRaw === ''
+                    ? undefined
+                    : parseInt(String(throughDayRaw), 10);
+            if (!Number.isFinite(civilYear) || civilYear < 1970 || civilYear > 2100) {
+                return res.status(400).json({ error: 'civilYear inválido' });
+            }
+            if (!/^month-\d{1,2}$/.test(period)) {
+                return res.status(400).json({ error: 'period inválido (use month-N)' });
+            }
+            const monthN = parseInt(period.slice(6), 10);
+            if (monthN < 1 || monthN > 12) {
+                return res.status(400).json({ error: 'period inválido (mês 1–12)' });
+            }
+            if (throughDay != null && (!Number.isFinite(throughDay) || throughDay < 1 || throughDay > 31)) {
+                return res.status(400).json({ error: 'throughDay inválido' });
+            }
+            const bundle = await buildFinanceDataPayloadReadOnly(uid);
+            const presentation = await buildFinanceCanonicalPresentationFromBundle(bundle, {
+                period,
+                civilYear,
+                throughDay
+            });
+            res.json({
+                presentation,
+                readOnlyMeta: bundle.readOnlyMeta ?? null
+            });
+        } catch (e) {
+            console.error('GET /api/finance/presentation/read-only', e);
+            res.status(500).json({ error: e.message || 'Erro ao montar apresentação financeira' });
         }
     });
 

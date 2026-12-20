@@ -3,7 +3,7 @@
 nixPkgs = ["postgresql"]
 
 [variables]
-NIXPACKS_NODE_VERSION = "20"
+NIXPACKS_NODE_VERSION = "22"
 
 [phases.build]
 cmds = ["NODE_OPTIONS=--max-old-space-size=4096 npm run build:front"]
