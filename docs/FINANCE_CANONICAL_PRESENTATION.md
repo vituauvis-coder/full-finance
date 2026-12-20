@@ -2,7 +2,7 @@
 
 **Worktree:** `finance-core-read-only`  
 **Branch:** `feat/finance-canonical-presentation` (a partir de `origin/develop`)  
-**Versão do contrato:** `meta.version = 1`  
+**Versão do contrato:** `meta.version = 2` — ver extensão **04.4B.5A** em [`FINANCE_CANONICAL_PRESENTATION_V2.md`](./FINANCE_CANONICAL_PRESENTATION_V2.md) (campos v1 preservados).  
 **Endpoint (isolado, não publicado em Railway nesta etapa):**  
 `GET /api/finance/presentation/read-only?period=month-12&civilYear=2026&throughDay=`
 
@@ -181,7 +181,7 @@ O servidor local exige `--experimental-strip-types` (via `platform/scripts/run-w
 | Rollback | Republicar revisão anterior de `develop` (sem migrations nesta entrega) |
 | NODE | Garantir `NODE_OPTIONS` com `--experimental-strip-types` e hook no start command Railway (ou empacotar build pré-compilado em fase futura) |
 
-**Deploy develop (04.4B.2.1):** revisão `eb14e7e` em `portal-financeiro-develop.up.railway.app`; rollback `2e52555`. Homologação com valores reais: procedimento Apple `Docs/local/HOMOLOG_CANONICAL_API_PROCEDURE.md`.
+**Deploy develop:** revisão atual `9a1c052` (04.4B.2.2); rollback `eb14e7e`. Competência externa `month-1…12`; `meta.civilMonth` + `monthIndex`. `availableCash` = catálogo Carteira (`walletCatalogCashSlices`).
 
 ---
 

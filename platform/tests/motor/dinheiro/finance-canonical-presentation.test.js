@@ -439,3 +439,113 @@ test('rateio pendente não altera total líquido até aceite', () => {
     const pres = build({}, data);
     assert.equal(pres.outflows.ledgerMainTotal.amount, '80.00');
 });
+
+test('v2: meta.version e soma statsBasis = received + pending', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 100, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            { id: 'g2', amount: 50, date: '2026-12-06', isPaid: false, category: 'Freela', accountId: 'acct-1' }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.meta.version, 2);
+    const statsSum = pres.income.ledger.statsBasis.reduce((s, l) => s + parseFloat(l.amount), 0);
+    const recvPending =
+        parseFloat(pres.income.total.received) + parseFloat(pres.income.total.pending);
+    assert.ok(Math.abs(statsSum - recvPending) <= 0.02);
+});
+
+test('v2: estorno na display não entra em statsBasis nem categorias', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userGains: [
+            { id: 'g1', amount: 100, date: '2026-12-05', isPaid: true, category: 'Salário', accountId: 'acct-1' },
+            {
+                id: 'g2',
+                amount: 40,
+                date: '2026-12-06',
+                isPaid: true,
+                category: 'Reembolsos',
+                relatedExpenseId: 'exp-a',
+                description: 'Estorno parcial almoço',
+                accountId: 'acct-1'
+            }
+        ]
+    });
+    const pres = build({}, data);
+    assert.equal(pres.income.ledger.statsBasis.length, 1);
+    assert.ok(pres.income.ledger.display.every((l) => l.kind !== 'income' || l.countsAsIncome));
+    assert.equal(pres.income.categories.slices.reduce((s, c) => s + parseFloat(c.amount), 0), 100);
+});
+
+test('v2: bucket paid + pending = amount; linhas ledgerMain = ledgerMainTotal', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-paid',
+                amount: 60,
+                date: '2026-12-02',
+                isPaid: true,
+                accountId: 'acct-1',
+                isFixed: true
+            },
+            {
+                id: 'exp-pend',
+                amount: 40,
+                date: '2026-12-03',
+                isPaid: false,
+                accountId: 'acct-1',
+                isFixed: true
+            }
+        ]
+    });
+    const pres = build({}, data);
+    const b = pres.outflows.buckets.fixed;
+    const paidPending =
+        parseFloat(b.paid.amount) + parseFloat(b.pending.amount) + parseFloat(b.partial.amount);
+    assert.ok(Math.abs(paidPending - parseFloat(b.amount)) <= 0.02);
+    assert.equal(b.paid.count, 1);
+    assert.equal(b.pending.count, 1);
+    const checks = buildFinanceCanonicalPresentationReferenceChecks(data, {
+        period: PERIOD,
+        civilYear: YEAR,
+        now: NOW
+    });
+    assert.equal(checks.checks.ledgerMainLinesSumEqualsLedgerMainTotal, true);
+});
+
+test('v2: rateio aceito expõe gross e net na linha', () => {
+    const data = emptyFinanceData({
+        userAccounts: [checkingAccount('acct-1')],
+        userExpenses: [
+            {
+                id: 'exp-split',
+                amount: 100,
+                date: '2026-12-04',
+                isPaid: true,
+                accountId: 'acct-1',
+                installmentCount: 1
+            }
+        ],
+        expenseSplitRequests: {
+            outgoing: [
+                {
+                    id: 'split-1',
+                    status: 'ACCEPTED',
+                    splitScope: 'FULL_EXPENSE',
+                    sourceExpenseId: 'exp-split',
+                    amount: 40
+                }
+            ],
+            incoming: []
+        }
+    });
+    const pres = build({}, data);
+    const line = pres.outflows.ledgerMain.lines.find((l) => l.id === 'exp-split');
+    assert.ok(line);
+    assert.ok(line.sharing);
+    assert.equal(line.sharing.grossAmount, '100.00');
+    assert.equal(line.sharing.netAmount, '60.00');
+});

@@ -215,12 +215,17 @@ test('presentation read-only responde e valida query', async () => {
             MILLENA
         );
         assert.equal(ok.status, 200);
-        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.version, 2);
         assert.equal(ok.body.presentation.meta.period, 'month-12');
         assert.equal(ok.body.presentation.meta.civilMonth, 12);
         assert.equal(ok.body.presentation.meta.monthIndex, 11);
         assert.equal(ok.body.readOnlyMeta.readOnly, true);
         assert.ok(parseFloat(ok.body.presentation.income.total.amount) >= 6200);
+        assert.ok(Array.isArray(ok.body.presentation.income.ledger.display));
+        assert.ok(Array.isArray(ok.body.presentation.income.ledger.statsBasis));
+        assert.ok(Array.isArray(ok.body.presentation.income.categories.slices));
+        assert.ok(ok.body.presentation.outflows.buckets.fixed.paid);
+        assert.equal(ok.body.presentation.outflows.buckets.fixed.partial.dataAvailable, false);
         assert.ok(
             ok.body.presentation.outflows.buckets.cofrinhos.count >= 0 &&
                 parseFloat(ok.body.presentation.outflows.summaryTotal.amount) >=

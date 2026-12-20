@@ -13,7 +13,6 @@ import {
     balancoFromIncomeAndMandatory,
     computeMonthWalletFlowTotals
 } from '../dashboard/domain/monthWalletFlow';
-import { computeDashboardWalletBuckets } from '../dashboard/domain/dashboardWalletBuckets';
 import { gainsWithSyntheticExpectedSplits } from '../dashboard/domain/syntheticSplitGains';
 import { aggregateGainTotals } from '../dinheiro/domain/gainSummaryStats';
 import {
@@ -34,8 +33,17 @@ import {
 } from './walletCatalogCashSlices';
 import { gainCountsAsIncome } from '../dinheiro/domain/gainIncome';
 import { canonicalMoneyAmount, roundMoneyHalfUp, toCanonicalMoney } from './canonicalMoney';
+import {
+    buildCanonicalExpenseCategories,
+    buildCanonicalIncomeLedger,
+    buildCanonicalOutflowBuckets,
+    type CanonicalCategorySlice,
+    type CanonicalExpenseLine,
+    type CanonicalGainLine,
+    type CanonicalOutflowBucketExtended
+} from './financeCanonicalLedger';
 
-export const FINANCE_CANONICAL_PRESENTATION_VERSION = 1 as const;
+export const FINANCE_CANONICAL_PRESENTATION_VERSION = 2 as const;
 
 export type BuildFinanceCanonicalPresentationParams = {
     /** API externa: month-1 … month-12 (mês civil) */
@@ -60,6 +68,7 @@ export type FinanceCanonicalPresentation = {
         currency: string;
         asOfInstant: string;
         bundleScope: 'authenticated_household_finance_data';
+        ledgerScope: 'household_finance_data_with_web_selectors_per_surface';
         semantics: {
             income: 'gainsWithSyntheticExpectedSplits + gainCountsAsIncome + facetas pagas/não pagas';
             incomeFixedExtra: 'isGainFixedCategory sobre linhas de renda';
@@ -70,6 +79,11 @@ export type FinanceCanonicalPresentation = {
             accountBalanceThroughDay: 'computeWalletSaldoThroughCivilDay — extrato liquidado por instituição';
             availableCashTotal:
                 'Carteira web: buildWalletCatalogGroups + walletDisplayCashBalance (não saldo persistido/global)';
+            incomeLedger:
+                'filterGainsInPeriod + Entradas displayRows (gainCountsAsIncome | __syntheticExpectedSplit)';
+            incomeCategories: 'gainTopLevelCategory + subcategorias sobre linhas statsBasis';
+            outflowBucketPayments:
+                'isPaid por linha; partial reservado (0 até regra explícita de fatura parcial)';
         };
     };
     income: {
@@ -77,15 +91,23 @@ export type FinanceCanonicalPresentation = {
         fixed: { amount: string };
         extra: { amount: string };
         counts: { received: number; pending: number };
+        ledger: {
+            scope: 'household_entradas_list_rules';
+            display: CanonicalGainLine[];
+            statsBasis: CanonicalGainLine[];
+        };
+        categories: { slices: CanonicalCategorySlice[] };
     };
     outflows: {
         summaryTotal: { amount: string };
         ledgerMainTotal: { amount: string };
+        ledgerMain: { lines: CanonicalExpenseLine[] };
+        categories: { slices: CanonicalCategorySlice[] };
         buckets: {
-            fixed: { amount: string; count: number };
-            invoices: { amount: string; count: number };
-            extras: { amount: string; count: number };
-            cofrinhos: { amount: string; count: number };
+            fixed: CanonicalOutflowBucketExtended;
+            invoices: CanonicalOutflowBucketExtended;
+            extras: CanonicalOutflowBucketExtended;
+            cofrinhos: CanonicalOutflowBucketExtended;
         };
         /** Resumo: fixas + faturas + extras + cofrinhos (buckets). */
         mandatoryOut: { amount: string };
@@ -151,14 +173,6 @@ function ledgerMainRows(data: FinanceData, period: string, civilYear: number): M
     );
 }
 
-function bucketAmount(
-    buckets: ReturnType<typeof computeDashboardWalletBuckets>,
-    key: 'fixed' | 'invoices' | 'extra' | 'cofrinhos'
-): { amount: number; count: number } {
-    const row = buckets.find((b) => b.key === key);
-    return { amount: row?.amount ?? 0, count: row?.count ?? 0 };
-}
-
 export function buildFinanceCanonicalPresentation(
     data: FinanceData,
     params: BuildFinanceCanonicalPresentationParams
@@ -197,18 +211,6 @@ export function buildFinanceCanonicalPresentation(
         params.civilYear,
         splitBundle
     );
-    const buckets = computeDashboardWalletBuckets(
-        data.userExpenses ?? [],
-        data.userAccounts ?? [],
-        internalPeriod,
-        params.civilYear,
-        splitRequests
-    );
-    const fixedBucket = bucketAmount(buckets, 'fixed');
-    const invBucket = bucketAmount(buckets, 'invoices');
-    const extraBucket = bucketAmount(buckets, 'extra');
-    const piggyBucket = bucketAmount(buckets, 'cofrinhos');
-
     const ledgerRows = ledgerMainRows(data, internalPeriod, params.civilYear).filter(
         (m) => !expenseIsMarkedCofrinho(m)
     );
@@ -251,6 +253,15 @@ export function buildFinanceCanonicalPresentation(
     );
     const cashTotal = sumWalletCatalogCashSlices(cashSlices);
 
+    const incomeLedger = buildCanonicalIncomeLedger(data, internalPeriod, params.civilYear);
+    const outflowLedger = buildCanonicalOutflowBuckets(
+        data,
+        internalPeriod,
+        params.civilYear,
+        monthKey,
+        splitRequests
+    );
+
     return {
         meta: {
             version: FINANCE_CANONICAL_PRESENTATION_VERSION,
@@ -262,6 +273,7 @@ export function buildFinanceCanonicalPresentation(
             currency,
             asOfInstant: now.toISOString(),
             bundleScope: 'authenticated_household_finance_data',
+            ledgerScope: 'household_finance_data_with_web_selectors_per_surface',
             semantics: {
                 income: 'gainsWithSyntheticExpectedSplits + gainCountsAsIncome + facetas pagas/não pagas',
                 incomeFixedExtra: 'isGainFixedCategory sobre linhas de renda',
@@ -271,7 +283,10 @@ export function buildFinanceCanonicalPresentation(
                 balance: 'renda − obrigatório (fixas + faturas); não subtrai extras nem cofrinhos',
                 accountBalanceThroughDay: 'computeWalletSaldoThroughCivilDay — extrato liquidado por instituição',
                 availableCashTotal:
-                    'walletDisplayCashBalance (Carteira por instituição no mês civil; secundárias 0 salvo entrada no mês)'
+                    'walletDisplayCashBalance (Carteira por instituição no mês civil; secundárias 0 salvo entrada no mês)',
+                incomeLedger: 'filterGainsInPeriod + Entradas displayRows',
+                incomeCategories: 'gainTopLevelCategory / subcategorias nas linhas de statsBasis',
+                outflowBucketPayments: 'paid/pending por isPaid; partial=0 até extensão fatura parcial'
             }
         },
         income: {
@@ -282,28 +297,31 @@ export function buildFinanceCanonicalPresentation(
             },
             fixed: toCanonicalMoney(gainStats.fixed),
             extra: toCanonicalMoney(gainStats.extra),
-            counts: { received: gainStats.receivedCount, pending: gainStats.pendingCount }
+            counts: { received: gainStats.receivedCount, pending: gainStats.pendingCount },
+            ledger: {
+                scope: 'household_entradas_list_rules',
+                display: incomeLedger.displayLines,
+                statsBasis: incomeLedger.statsLines
+            },
+            categories: { slices: incomeLedger.categories }
         },
         outflows: {
             summaryTotal: toCanonicalMoney(flow.totalOut),
             ledgerMainTotal: toCanonicalMoney(ledgerTotals.total),
+            ledgerMain: { lines: outflowLedger.ledgerMainLines },
+            categories: {
+                slices: buildCanonicalExpenseCategories([
+                    ...outflowLedger.fixed.lines,
+                    ...outflowLedger.invoices.lines,
+                    ...outflowLedger.extras.lines,
+                    ...outflowLedger.cofrinhos.lines
+                ])
+            },
             buckets: {
-                fixed: {
-                    amount: canonicalMoneyAmount(fixedBucket.amount),
-                    count: fixedBucket.count
-                },
-                invoices: {
-                    amount: canonicalMoneyAmount(invBucket.amount),
-                    count: invBucket.count
-                },
-                extras: {
-                    amount: canonicalMoneyAmount(extraBucket.amount),
-                    count: extraBucket.count
-                },
-                cofrinhos: {
-                    amount: canonicalMoneyAmount(piggyBucket.amount),
-                    count: piggyBucket.count
-                }
+                fixed: outflowLedger.fixed,
+                invoices: outflowLedger.invoices,
+                extras: outflowLedger.extras,
+                cofrinhos: outflowLedger.cofrinhos
             },
             mandatoryOut: toCanonicalMoney(flow.mandatoryOut),
             discretionaryOut: toCanonicalMoney(flow.discretionaryOut)
@@ -368,7 +386,18 @@ export function buildFinanceCanonicalPresentationReferenceChecks(
                         parseFloat(built.outflows.ledgerMainTotal.amount) -
                         parseFloat(built.outflows.buckets.cofrinhos.amount)
                 ) <= 0.02,
-            bucketsSumApproxSummary: Math.abs(sumBuckets - parseFloat(built.outflows.summaryTotal.amount)) <= 0.02
+            bucketsSumApproxSummary: Math.abs(sumBuckets - parseFloat(built.outflows.summaryTotal.amount)) <= 0.02,
+            incomeStatsLinesSumEqualsTotal:
+                Math.abs(
+                    built.income.ledger.statsBasis.reduce((s, l) => s + parseFloat(l.amount), 0) -
+                        parseFloat(built.income.total.received) -
+                        parseFloat(built.income.total.pending)
+                ) <= 0.02,
+            ledgerMainLinesSumEqualsLedgerMainTotal:
+                Math.abs(
+                    built.outflows.ledgerMain.lines.reduce((s, l) => s + parseFloat(l.amount), 0) -
+                        parseFloat(built.outflows.ledgerMainTotal.amount)
+                ) <= 0.02
         }
     };
 }
