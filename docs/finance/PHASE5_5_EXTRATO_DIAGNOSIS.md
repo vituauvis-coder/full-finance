@@ -98,8 +98,8 @@ Ver [PHASE5_5_EXTRATO_API_PROPOSAL.md](./PHASE5_5_EXTRATO_API_PROPOSAL.md).
 | Diagnóstico | este documento | ✅ |
 | Matriz | [PHASE5_5_EQUIVALENCE_MATRIX.md](./PHASE5_5_EQUIVALENCE_MATRIX.md) | ✅ |
 | Proposta API | [PHASE5_5_EXTRATO_API_PROPOSAL.md](./PHASE5_5_EXTRATO_API_PROPOSAL.md) | ✅ |
-| Backend local | — | 🔲 após revisão |
-| Testes | — | 🔲 com implementação |
+| Backend local | [PHASE5_5_IMPLEMENTATION.md](./PHASE5_5_IMPLEMENTATION.md) | ✅ aguarda revisão |
+| Testes | `npm run test:finance-statement` + regressão | ✅ |
 | Apple | — | 🔲 após homolog backend |
 
 ## 7. Referências cruzadas

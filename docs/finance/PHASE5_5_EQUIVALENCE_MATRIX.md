@@ -6,7 +6,7 @@
 |---|--------|----------------------------------------|---------------------------|--------------|----------------------|
 | E1 | Competência civil `month-N` / ano | `year`, `monthIndex`, `period` | ✅₂ `meta`, `throughDay` | `ledgerScope` + period | `FinancePeriod` |
 | E2 | Extrato diário | `scope=day` + `selectedDay` | ✅₂ `detailDay` + `semantics=extrato` | `ledgerScope=day` | Calendário → dia |
-| E3 | Extrato mensal | `buildMonthLedgerItems` | ❌ | `includeLedger` month | **FinanceStatementScreen** |
+| E3 | Extrato mensal | `buildMonthLedgerItems` | ✅ local `includeLedger=1` | `ledgerScope=month` | **FinanceStatementScreen** |
 | E4 | Histórico ano civil | `buildYearLedgerItems` | ✅₂ `view=year` map only | `ledgerScope=year` | Toolbar ano |
 | E5 | Agrupamento cronológico | por `day`, sort extrato | ❌ lista | `dayGroups[]` ou flat + `day` | List sections |
 | E6 | Saldo acumulado / dia | `LedgerExtratoDayBalanceLine`, carry | ⚠️ `cumulativeNetFlow` heatmap only | `carry` + `dayBalance` | Figma saldo linha |
