@@ -39,7 +39,12 @@ for (const rel of sources) {
 const reexportBanner = (targetRel) =>
     `/** Reexport Fase 4 — implementação em platform/finance-canonical/src */\nexport * from '${targetRel}';\n`;
 
-const skipFrontStub = new Set(['front/src/frentes/dashboard/domain/dashboardFacetStorage.ts']);
+const skipFrontStub = new Set([
+    'front/src/frentes/dashboard/domain/dashboardFacetStorage.ts',
+    'front/src/frentes/dashboard/domain/walletMonthFlowSaldo.ts',
+    'front/src/frentes/dinheiro/domain/expensePeriodListTotal.ts',
+    'front/src/lib/uiChipPreferences.ts'
+]);
 
 for (const rel of sources) {
     if (skipFrontStub.has(rel)) continue;

@@ -28,9 +28,22 @@ Backend Node deixa de importar TypeScript em runtime de `front/src` para o build
 1. **Deploy:** merge na branch de release → `npm run build:finance-canonical` → smoke `node -e "import('./back/finance-canonical-loader.js').then(m=>m.financeCanonicalPresentationVersion())"` → `npm run test:finance-canonical` → publicar artefato `dist` com o build Node.
 2. **Rollback:** reverter commit da fase 4; restaurar loader que importava TS + hook (commit anterior); redeploy sem exigir `dist/`.
 
-## Critérios de aceite (esta sessão)
+## Resultados de teste / build (20 dez 2026)
 
-- [x] Mesmos JSON (equivalência testada)
-- [x] Backend não importa `front/src` no loader canônico
-- [x] Sem migrations, sem v3, sem escrita
-- [ ] Homolog Railway — **aguarda aprovação explícita**
+| Comando | Resultado |
+|---------|-----------|
+| `npm run build:finance-canonical` | OK — 118 módulos, 0 deps `front/src` |
+| `npm run test:finance-canonical` | **33/33** |
+| `npm run test:finance-read-only` | **5/5** (Postgres embedded) |
+| `npm run build:front` | OK |
+| `npm test` (regressão) | **206/208** — falhas pré-existentes (não introduzidas na Fase 4): `agent-auth.test.js`, `expense-list-period.test.js` (dia 10 vs 11 — TD-18) |
+
+## Critérios de aceite
+
+- [x] Mesmos JSON (matriz de equivalência dist ≡ platform)
+- [x] Backend/runtime sem `front/src` e sem hook TS no `back/index.js`
+- [x] Pipeline build + guard de artefato ausente
+- [x] Contrato v1/v2 inalterado (`finance-read-only` + canônico)
+- [ ] Deploy Railway — **aguarda aprovação explícita**
+
+Ver também: `PHASE4_ARCHITECTURE_MAP.md`, `PHASE5_READ_MIGRATION_ORDER.md`.
