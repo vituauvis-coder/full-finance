@@ -41,6 +41,8 @@
 
 401 ≠ homologação financeira.
 
+**Observado (20 dez 2026, pós-deploy):** `health` 200 · `invoices/read-only` 401 · `wallet/read-only` 401 (após breve 404 na transição de revisão).
+
 ## Rollback develop
 
 ```text

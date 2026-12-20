@@ -1,7 +1,7 @@
 # Fase 5.4 — Homologação autenticada Web × API (Faturas)
 
 **Host:** https://portal-financeiro-develop.up.railway.app  
-**Revisão:** *(SHA develop pós-deploy)*  
+**Revisão develop:** `7c30ec3`  
 **Sem valores pessoais neste ficheiro.**
 
 ## Procedimento (por competência)
