@@ -120,18 +120,20 @@ function resolveMovement(
     return expenses.find((e) => String(e.id) === base);
 }
 
-/** Paridade Carteira: `invoiceAmountInPeriod` é o aberto; `grossAmount` é a fatura do mês. */
+/** Paridade Saídas: `expenseCreditCardInvoiceFullyPaid` — parcial só com linhas pagas e pendentes na fatura. */
 function bundleAggregateStatus(
     bundle: CanonicalInvoiceBundle,
-    invoiceAmountInPeriod: number
+    purchasesInBundle: InvoiceReadPurchase[]
 ): 'paid' | 'pending' | 'partial' {
-    const gross = parseFloat(bundle.grossAmount) || 0;
-    const open = Math.max(0, invoiceAmountInPeriod);
-    if (open <= 0.001) {
-        return bundle.payment.isPaid || gross <= 0.001 ? 'paid' : 'pending';
+    if (bundle.payment.isPaid) return 'paid';
+    let paidLines = 0;
+    let pendingLines = 0;
+    for (const p of purchasesInBundle) {
+        if (p.invoicePayment.isPaid) paidLines += 1;
+        else pendingLines += 1;
     }
-    if (open >= gross - 0.001) return 'pending';
-    return 'partial';
+    if (paidLines > 0 && pendingLines > 0) return 'partial';
+    return 'pending';
 }
 
 function buildInstallmentSchedule(
@@ -275,6 +277,9 @@ export function buildFinanceInvoicesReadPresentation(
         const invoiceNum = card ? creditCardDueAmount(card, data, civilYear, monthIndex) : 0;
         const available = Math.max(0, limitNum - invoiceNum);
         const purchaseIds = bundle.lineIds.map(String);
+        const bundlePurchases = purchaseIds
+            .map((id) => purchaseById.get(id))
+            .filter((p): p is InvoiceReadPurchase => Boolean(p));
         return {
             ...bundle,
             cardName: card?.name ? String(card.name) : 'Cartão',
@@ -286,7 +291,7 @@ export function buildFinanceInvoicesReadPresentation(
             limit: canonicalMoneyAmount(limitNum),
             invoiceAmountInPeriod: canonicalMoneyAmount(invoiceNum),
             availableCredit: canonicalMoneyAmount(available),
-            aggregateStatus: bundleAggregateStatus(bundle, invoiceNum),
+            aggregateStatus: bundleAggregateStatus(bundle, bundlePurchases),
             purchaseIds
         };
     });

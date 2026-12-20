@@ -17,7 +17,7 @@
 
 Cenários cobertos nos testes de motor:
 
-- Fatura **parcial** (linha paga + pendente) → `aggregateStatus: partial`.
+- Fatura **parcial** — `invoicePayment` misto na mesma fatura (não por bruto≠aberto/rateio).
 - Parcela **6×** — índice no mês (dez/2026 e jan/2027) e cronograma 6 entradas.
 - **Assinatura** no cartão — `subscriptionOnCard`, parcela efetiva 1.
 - Paridade **bundles** e linhas vs `presentation/read-only` v2.

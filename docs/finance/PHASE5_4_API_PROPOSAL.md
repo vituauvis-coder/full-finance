@@ -53,7 +53,7 @@ GET /api/finance/invoices/read-only
         "cardName": "Visa",
         "grossAmount": "0.00",
         "netAmount": "0.00",
-        "aggregateStatus": "paid|pending|partial (parcial = fatura bruta do mês com valor aberto menor que o gross, alinhado à Carteira)",
+        "aggregateStatus": "paid|pending|partial (parcial = linhas com `invoicePayment` pago e pendente na mesma fatura; bruto≠líquido/rateio não implica parcial)",
         "billing": { "closeDay": 3, "dueDay": 10 },
         "limit": "5000.00",
         "invoiceAmountInPeriod": "80.00",
