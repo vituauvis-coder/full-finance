@@ -24,7 +24,7 @@
 
 `serializeLine` derivava `liquidated` só de `pending` + `status`, amplificando o desvio.
 
-**Correção:** `applyOfficialLedgerPaymentPresentation` após cálculo do `cashOutPaySlot`; `liquidated` no serializer exclui pendências explícitas e cofrinho/rateio/estorno.
+**Correção:** `applyOfficialLedgerPaymentPresentation` após `cashOutPaySlot`; `liquidated` via `isSettledCashMovement` (impacto no caixa), documentado em [PHASE5_5_LEDGER_LIQUIDATED_SEMANTICS.md](./PHASE5_5_LEDGER_LIQUIDATED_SEMANTICS.md).
 
 ## Pendente de homologação autenticada
 

@@ -50,5 +50,5 @@ Presentation v2, wallet v1, calendar v1 (sem flag), invoices v2, cofrinhos v2 �
 
 | Data | Aprovador | Web × API | Apple | Deploy develop |
 |------|-----------|-----------|-------|----------------|
-| 20 dez 2026 | Titular | 🔶 Parcial — [dez/2026](./PHASE5_5_HOMOLOG_PARTIAL_DEC2026.md) (29/29 valores; 9 status fixas → corrigido local, re-homolog pendente) | 🔲 | `b16038b` (sem novo push até OK) |
-| | | 🔲 Nov/2026, Jan/2027 | | |
+| 20 dez 2026 | Titular | 🔶 Parcial [dez/2026](./PHASE5_5_HOMOLOG_PARTIAL_DEC2026.md) → correção status publicada develop | 🔲 | Ver [DEPLOY_HOMOLOG](./PHASE5_5_DEPLOY_HOMOLOG.md) |
+| | | 🔲 Re-homolog Nov/Dez/2026 + Jan/2027 (titular, pós-deploy) | | |
