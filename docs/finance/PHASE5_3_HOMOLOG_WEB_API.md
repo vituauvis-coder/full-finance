@@ -15,7 +15,7 @@ Competências **Nov/2026**, **Dez/2026**, **Jan/2027**:
 | Saldos por instituição, faturas, limites, Cofrinhos | alinhados à web |
 | `accountBalance` e `availableCash` vs presentation v2 | idênticos, incluindo detalhe por conta |
 
-Homologação **aprovada** com ressalvas (abaixo). 401 não fez parte deste resultado.
+Homologação **final aprovada** (20 dez 2026). Ressalvas técnicas 1–3 tratadas; ressalva 4 (Caju) encerrada por reclassificação cadastral na web — Web × API × Apple com saldo zerado na instituição. 401 não fez parte deste resultado.
 
 ## Ressalvas
 
@@ -40,12 +40,12 @@ O processo Node em Railway resolve `Intl` como UTC. O calendário já fixa `Amer
 
 ### 4. Saldo de instituição de benefício no Apple
 
-Na homologação visual Apple, o cartão de benefício mostrou caixa diferente de zero, enquanto a Carteira web mostrava zero.
+Na homologação visual Apple, o cartão Caju mostrou caixa diferente de zero. A Carteira web e o contrato usam o mesmo seletor `walletDisplayCashBalance`. O mapper Apple só lê `groups[].displayCash`.
 
-Causa: o mapper Apple exibe `groups[].displayCash` do contrato, sem recalcular. `walletDisplayCashBalance` zerava contas secundárias só quando não havia entrada no mês; com crédito de benefício na competência, devolvia o saldo persistido da instituição. Benefício não é `isCashBalanceAccountType`. A web em fuso civil BR podia não contar data só-dia como entrada do mês; a API em UTC contava e serializava o persistido. O Apple não inventou o valor.
+Causa revista com o cadastro real: Caju está gravado como `conta_corrente` (função `bank`), não como `alimentacao`/`refeicao`. Há crédito VR na competência, em timestamp `{seconds}` no dia 1 ao meio-dia UTC — o mesmo dia civil em America/Recife. Conta corrente secundária com entrada no mês exibe o saldo persistido. O gate `isCashBalanceAccountType` zera só tipos fora de caixa; não se aplica a esta conta. Não se zera pelo nome Caju.
 
-Tratamento: o seletor oficial passa a devolver 0 quando a instituição resolvida não é conta de caixa (`isCashBalanceAccountType`). Não se usa o nome da instituição. Conta corrente secundária com entrada no mês, conta principal e `accountBalance` permanecem. VA/VR continuam nas facetas `food`/`meal`.
+Tratamento já no seletor: tipos `alimentacao`/`refeicao` ficam fora do caixa mesmo com entrada no mês. A divergência Apple foi resolvida na **web** (classificação correta da conta benefício). Após atualizar o Apple, **web e Apple exibem saldo zerado**, confirmando sincronização sem exceções no motor.
 
 ## Apple
 
-Integração C.6 remota feita após esta homologação. Totais da UI vêm do contrato (`availableCash`, `summaryStats`), sem resomar linhas. Validação final Apple pendente, incluindo o caixa de benefício após a correção do seletor.
+Integração C.6 remota concluída. Totais da UI vêm do contrato (`availableCash`, `summaryStats`), sem resomar linhas. **Homologação final aprovada** — paridade carteira incluindo benefício após cadastro web. Ver [PHASE5_3_CLOSURE.md](./PHASE5_3_CLOSURE.md).

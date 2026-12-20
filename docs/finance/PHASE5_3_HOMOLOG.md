@@ -9,7 +9,7 @@
 
 | Suíte | Resultado |
 |-------|-----------|
-| `finance-wallet-read-presentation.test.js` | **15/15** (fixtures sintéticas, asserts monetários exactos) |
+| `finance-wallet-read-presentation.test.js` | **16/16** (fixtures sintéticas, asserts monetários exactos) |
 | `npm run test:finance-canonical` | **51/51** |
 | `npm run test:finance-read-only` | **8/8** (wallet + fingerprint inclui a nova rota) |
 | `npm run build:finance-canonical` | OK |
@@ -18,6 +18,7 @@
 Cobertura dos testes de motor:
 
 - Benefícios VA/VR nas facets; saldo persistido 400 fora do caixa, inclusive com entrada no mês.
+- Conta corrente secundária com crédito VR no mês continua no caixa; instituição `alimentacao` com o mesmo crédito permanece 0. Sem regra por nome.
 - Investimento persistido 5000 fora do caixa (`displayCash` 0.00 sem entrada no mês).
 - Cofrinho/Pool: aporte 200 sai do caixa (1000→800) e reserva `net` 200 uma vez (património 1000).
 - Limite 5000 / fatura pendente 80 / disponível 4920 / uso 1,6%.
@@ -39,11 +40,11 @@ Para **Nov/2026**, **Dez/2026**, **Jan/2027**:
 
 ## Apple
 
-Integração C.6 remota autorizada após a homologação. Validação final Apple pendente.
+Integração C.6 remota concluída. **Homologação final aprovada:** após reclassificação da conta benefício na web, Web × API × Apple exibem saldo zerado na instituição (paridade confirmada). Encerramento em [PHASE5_3_CLOSURE.md](./PHASE5_3_CLOSURE.md).
 
 ## Critérios de aceite
 
 - [x] Testes automatizados wallet + canonical + read-only.
 - [x] 3 competências homologadas Web × API com sessão.
-- [ ] Apple remoto sem zeros falsos em erro — validação final Simulator.
+- [x] Apple remoto — paridade carteira (incl. benefício após cadastro web correto).
 - [x] Fingerprint: consulta wallet não altera tabelas financeiras.

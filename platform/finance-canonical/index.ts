@@ -38,3 +38,10 @@ export {
     type FinanceWalletReadPresentation,
     type WalletReadFacet
 } from './src/frentes/wallet/financeWalletReadPresentation.ts';
+
+export {
+    buildFinanceInvoicesReadPresentation,
+    FINANCE_INVOICES_READ_PRESENTATION_VERSION,
+    type BuildFinanceInvoicesReadParams,
+    type FinanceInvoicesReadPresentation
+} from './src/frentes/invoices/financeInvoicesReadPresentation.ts';

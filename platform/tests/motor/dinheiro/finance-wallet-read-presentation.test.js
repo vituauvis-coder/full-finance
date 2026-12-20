@@ -169,6 +169,58 @@ test('wallet read: benefício com entrada no mês continua fora do caixa, sem ol
     );
 });
 
+test('wallet read: conta corrente secundária com crédito VR no mês continua no caixa', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1', { name: 'Banco', balance: 1000 }),
+            bank('bank-aux', {
+                name: 'Carteira auxiliar',
+                balance: 400,
+                isPrimaryCash: false,
+                walletFunctions: ['bank']
+            }),
+            {
+                id: 'ben-1',
+                name: 'Instituicao beneficio',
+                type: 'alimentacao',
+                balance: 400,
+                initialBalance: 400,
+                holderUserId: 'u1'
+            }
+        ],
+        userGains: [
+            { id: 'g1', amount: 1000, date: '2026-12-10', isPaid: true, category: 'Salário', accountId: 'bank-1' },
+            {
+                id: 'g-aux',
+                amount: 400,
+                date: { seconds: 1796126400 },
+                isPaid: true,
+                category: 'VR',
+                accountId: 'bank-aux'
+            },
+            {
+                id: 'g-ben',
+                amount: 400,
+                date: { seconds: 1796126400 },
+                isPaid: true,
+                category: 'VR',
+                accountId: 'ben-1'
+            }
+        ]
+    });
+    const built = wallet(data);
+    assert.equal(groupById(built, 'bank-aux').displayCash, '400.00');
+    assert.equal(groupById(built, 'ben-1').displayCash, '0.00');
+    assert.notEqual(groupById(built, 'bank-aux').displayCash, '0.00');
+    const pres = presentation(data);
+    assert.equal(
+        groupById(built, 'bank-aux').displayCash,
+        pres.availableCash.byAccount.find((r) => r.accountId === 'bank-aux').amount
+    );
+    assert.equal(built.availableCash.total.amount, pres.availableCash.total.amount);
+    assert.equal(built.accountBalance.total.amount, pres.accountBalance.total.amount);
+});
+
 test('wallet read: investimento persistido não duplica no caixa disponível', () => {
     const data = empty({
         userAccounts: [

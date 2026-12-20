@@ -61,3 +61,13 @@ export async function financeWalletReadPresentationVersion() {
     const mod = await loadModule();
     return mod.FINANCE_WALLET_READ_PRESENTATION_VERSION;
 }
+
+export async function buildFinanceInvoicesReadPresentationFromBundle(financeData, params) {
+    const mod = await loadModule();
+    return mod.buildFinanceInvoicesReadPresentation(financeData, params);
+}
+
+export async function financeInvoicesReadPresentationVersion() {
+    const mod = await loadModule();
+    return mod.FINANCE_INVOICES_READ_PRESENTATION_VERSION;
+}

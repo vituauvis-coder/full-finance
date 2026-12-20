@@ -6,7 +6,8 @@ import {
     buildFinanceCanonicalPresentationFromBundle,
     buildCofrinhoReadPresentationFromBundle,
     buildFinanceCalendarReadPresentationFromBundle,
-    buildFinanceWalletReadPresentationFromBundle
+    buildFinanceWalletReadPresentationFromBundle,
+    buildFinanceInvoicesReadPresentationFromBundle
 } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
@@ -225,6 +226,44 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 return res.status(400).json({ error: msg });
             }
             console.error('GET /api/finance/wallet/read-only', e);
+            res.status(500).json({ error: msg });
+        }
+    });
+
+    /**
+     * Fase 5.4 — Faturas e parcelas read-only (bundles + compras + cronograma de parcelas).
+     * Query: period=month-12&civilYear=2026&throughDay= (opcional; throughDay só em meta).
+     */
+    app.get('/api/finance/invoices/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = String(req.session.userId ?? '').trim();
+            if (!uid) {
+                return res.status(401).json({ error: 'Não autenticado' });
+            }
+            const period = String(req.query.period || 'month-12').trim();
+            const civilYear = parseInt(String(req.query.civilYear || new Date().getFullYear()), 10);
+            const throughDayRaw = req.query.throughDay;
+            const throughDay =
+                throughDayRaw == null || throughDayRaw === ''
+                    ? undefined
+                    : parseInt(String(throughDayRaw), 10);
+
+            const payload = await withReadOnlyTransaction(async () => {
+                const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
+                const presentation = await buildFinanceInvoicesReadPresentationFromBundle(bundle, {
+                    period,
+                    civilYear,
+                    throughDay
+                });
+                return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
+            });
+            res.json(payload);
+        } catch (e) {
+            const msg = e.message || 'Erro ao montar leitura de faturas';
+            if (/inválido|obrigatório/i.test(msg)) {
+                return res.status(400).json({ error: msg });
+            }
+            console.error('GET /api/finance/invoices/read-only', e);
             res.status(500).json({ error: msg });
         }
     });

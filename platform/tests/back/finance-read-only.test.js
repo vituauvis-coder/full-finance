@@ -131,9 +131,11 @@ test('rota exige autenticação', async () => {
         assert.equal(trips.status, 401);
         const cofrinhos = await getJson(server, '/api/finance/cofrinhos/read-only');
         const wallet = await getJson(server, '/api/finance/wallet/read-only?period=month-12&civilYear=2026');
+        const invoices = await getJson(server, '/api/finance/invoices/read-only?period=month-12&civilYear=2026');
         assert.equal(presentation.status, 401);
         assert.equal(cofrinhos.status, 401);
         assert.equal(wallet.status, 401);
+        assert.equal(invoices.status, 401);
     } finally {
         server.close();
     }
@@ -405,6 +407,65 @@ test('wallet read-only: contrato v1, query e paridade presentation slices', asyn
     }
 });
 
+test('invoices read-only: contrato v1 e paridade presentation bundles', async () => {
+    const server = await startTestServer();
+    try {
+        const unauth = await getJson(server, '/api/finance/invoices/read-only?period=month-12&civilYear=2026');
+        assert.equal(unauth.status, 401);
+
+        const ok = await getJson(
+            server,
+            '/api/finance/invoices/read-only?period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.civilMonth, 12);
+        assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
+        assert.ok(Array.isArray(ok.body.presentation.bundles));
+        assert.ok(Array.isArray(ok.body.presentation.purchases));
+        assert.ok(ok.body.presentation.summaryStats);
+        assert.ok(ok.body.presentation.bucket);
+        assert.equal(ok.body.readOnlyMeta.readOnly, true);
+
+        const pres = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(pres.status, 200);
+        assert.equal(
+            ok.body.presentation.bucket.amount,
+            pres.body.presentation.outflows.buckets.invoices.amount
+        );
+        if (ok.body.presentation.bundles.length > 0 && pres.body.presentation.outflows.buckets.invoices.bundles.length > 0) {
+            assert.equal(
+                ok.body.presentation.bundles[0].grossAmount,
+                pres.body.presentation.outflows.buckets.invoices.bundles[0].grossAmount
+            );
+        }
+
+        const wallet = await getJson(
+            server,
+            '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(
+            ok.body.presentation.summaryStats.monthInvoices,
+            wallet.body.presentation.summaryStats.monthInvoices
+        );
+
+        const bad = await getJson(
+            server,
+            '/api/finance/invoices/read-only?period=month-99&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(bad.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
     const server = await startTestServer();
     try {
@@ -462,6 +523,11 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
             await getJson(
                 server,
                 '/api/finance/wallet/read-only?period=month-12&civilYear=2026&throughDay=20',
+                MILLENA
+            );
+            await getJson(
+                server,
+                '/api/finance/invoices/read-only?period=month-12&civilYear=2026&throughDay=20',
                 MILLENA
             );
         } finally {
