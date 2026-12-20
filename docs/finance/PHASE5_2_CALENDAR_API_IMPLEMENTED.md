@@ -37,4 +37,5 @@ node --test platform/tests/motor/dinheiro/finance-calendar-read-presentation.tes
 node --test platform/tests/back/finance-read-only.test.js
 ```
 
-Deploy Railway e integração Apple: **aguardar aprovação explícita** (ver `PHASE5_2_DEPLOY_HOMOLOG.md`).
+**Deploy develop:** `fa36378` (20 dez 2026) — ver `PHASE5_2_DEPLOY_HOMOLOG.md`.  
+**Apple:** aguarda homolog autenticada (ver `PHASE5_2_HOMOLOG_WEB_API.md`).

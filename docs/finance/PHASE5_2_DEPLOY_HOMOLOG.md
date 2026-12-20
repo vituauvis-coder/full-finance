@@ -1,41 +1,68 @@
 # Fase 5.2 Calendário — deploy, rollback e homologação
 
-**Status:** plano apenas — **não executar deploy** até sign-off pós-backend.
+**Status develop:** publicado **20 dez 2026** — homologação autenticada **pendente**.
 
-## Pré-requisitos
+## Revisões develop
 
-1. Merge do branch `feat/finance-canonical-5a-ledgers` (ou PR equivalente) em `develop`.
-2. `npm run build:finance-canonical` no pipeline CI verde.
-3. Nenhuma migration (esta entrega não altera schema).
+| Papel | SHA | Notas |
+|-------|-----|-------|
+| **Anterior (`origin/develop`)** | `9bd7511` | Doc publish pós TZ / viagem RO |
+| **Publicado** | `fa36378` | `GET /api/finance/calendar/read-only` v1 |
+| Rollback imediato | `9bd7511` | Pré-calendário 5.2 |
+| Rollback funcional | `e7f4a71` / `8b4c621` | Referência fases anteriores |
 
-## Deploy (quando autorizado)
+**Host:** https://portal-financeiro-develop.up.railway.app  
+**Produção:** não alterada.
 
-1. Push `develop` → Railway (mesmo fluxo Cofrinhos 5.1).
-2. Confirmar health do backend e versão do bundle `platform/dist/finance-canonical/index.mjs` no artefato.
-3. Smoke autenticado:
-   - `GET /api/finance/calendar/read-only?period=month-12&civilYear=2026&detailDay=1`
-   - Comparar um dia com Carteira web (entrada/saída + fatura).
-   - Repetir `semantics=cashSaldo` em dia com movimento liquidado vs pendente.
+### Publicação
 
-## Rollback
+```text
+# Worktree feat/finance-canonical-5a-ledgers (preserva working tree do repo principal)
+git push origin fa36378:develop
+```
 
-1. Reverter deploy Railway para revisão anterior (`develop` commit anterior).
-2. Endpoint ausente ou versão antiga — Apple continua mock/local até nova homologação.
-3. Sem rollback de banco (read-only, sem DDL).
+## Pré-deploy (20 dez 2026 — fa36378)
 
-## Homologação autenticada (checklist)
+| Verificação | Resultado |
+|-------------|-----------|
+| Diff vs `origin/develop` (`9bd7511…fa36378`) | 12 ficheiros; **sem** migrations, `.env`, credenciais ou SQL |
+| `npm run build:finance-canonical` | OK (137 módulos) |
+| `npm run build:front` | OK |
+| `npm run test:finance-canonical` | **50/50** (presentation v2, cofrinhos, equivalência, TZ) |
+| `npm run test:finance-read-only` | **7/7** (incl. calendar + fingerprint mutação) |
+| `finance-calendar-read-presentation.test.js` | **8/8** |
+| Contratos Resumo/Entradas/Saídas/Cofrinhos | Sem alteração de código nos builders homologados; regressões cobertas pelos testes acima |
 
-- [ ] Dez/2026 — paridade heatmap dia a dia com web
-- [ ] `throughDay` — corte em mês corrente vs fechado
-- [ ] Rateio aceito / pendente / recusado no `detailDay`
-- [ ] Parcela, fatura vencimento, pagamento fatura (`cashSaldo`)
-- [ ] Aporte cofrinho, gasto `paidFromCofrinho`, viagem no extrato
-- [ ] Estorno empréstimo folha fora de `filterGainsAsIncome`
-- [ ] Usuário household vs outsider (isolamento no bundle)
-- [ ] Fingerprint DB inalterado após N consultas calendar
+## Smoke pós-deploy (sem sessão)
 
-## Fora de escopo desta homologação
+| Rota | Esperado | Observado (20 dez 2026) |
+|------|----------|-------------------------|
+| `GET /api/health` | 200 | 200 `ok/db/front` |
+| `GET /` | 200 | 200 |
+| `GET /api/data/core/read-only` | 401 | 401 |
+| `GET /api/finance/presentation/read-only?...` | 401 | 401 |
+| `GET /api/finance/cofrinhos/read-only` | 401 | 401 |
+| `GET /api/finance/calendar/read-only?...` | 401 | 401 |
+| Consultas calendar repetidas (3×) | 401 estável | 401 ×3 |
+
+## Rollback develop
+
+```text
+git push origin 9bd7511:develop
+```
+
+Confirmar no painel Railway que o deploy ativo referencia o SHA desejado após o build Nixpacks.
+
+## Homologação autenticada
+
+Procedimento e checklist (sem valores pessoais em git): [PHASE5_2_HOMOLOG_WEB_API.md](./PHASE5_2_HOMOLOG_WEB_API.md).
+
+Competências: **Nov/2026**, **Dez/2026**, **Jan/2027**.
+
+**Bloqueio Apple:** integração Swift aguarda homolog assinada + aprovação explícita.
+
+## Fora de escopo
 
 - TD-29 / próximos compromissos (5.2.1)
-- Swift / SwiftUI
 - Escrita financeira
+- Integração `FinanceCalendarScreen` remota
