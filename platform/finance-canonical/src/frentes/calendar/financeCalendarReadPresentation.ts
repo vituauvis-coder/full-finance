@@ -23,10 +23,12 @@ import {
     parseCalendarSemantics,
     parseCalendarThroughDay,
     parseCalendarView,
+    type CalendarLedgerScope,
     type CalendarReadSemantics,
     type CalendarReadView
 } from './financeCalendarReadParams';
 import { calendarWalletGains } from './calendarWalletGains';
+import { buildFinanceStatementLedgerPresentation } from '../statement/financeStatementLedgerPresentation';
 
 export const FINANCE_CALENDAR_READ_PRESENTATION_VERSION = 1 as const;
 
@@ -37,6 +39,10 @@ export type BuildFinanceCalendarReadParams = {
     view?: CalendarReadView;
     detailDay?: number;
     semantics?: CalendarReadSemantics;
+    /** Fase 5.5 — extrato completo (opcional; não roda sem `true`). */
+    includeLedger?: boolean;
+    ledgerScope?: CalendarLedgerScope;
+    ledgerDay?: number;
     /** Testes — default `new Date()`. */
     now?: Date;
 };
@@ -273,9 +279,34 @@ export function buildFinanceCalendarReadPresentation(
             ? 'civil-year'
             : `month-${civilMonth}`;
 
+    const includeLedger = params.includeLedger === true;
+    const ledgerScope = params.ledgerScope ?? 'month';
+    let ledgerBlock: ReturnType<typeof buildFinanceStatementLedgerPresentation> | null = null;
+    if (includeLedger) {
+        const fullCivilYear =
+            ledgerScope === 'year' && isCivilYearPeriod(periodParsed.externalPeriod);
+        const filterDay =
+            ledgerScope === 'day'
+                ? (params.ledgerDay ?? detailDay ?? (() => {
+                      throw new Error('ledgerDay ou detailDay obrigatório para ledgerScope=day');
+                  })())
+                : null;
+        ledgerBlock = buildFinanceStatementLedgerPresentation({
+            data,
+            civilYear,
+            monthIndex,
+            scope: ledgerScope,
+            filterDay,
+            fullCivilYear,
+            now
+        });
+    }
+
+    const presentationVersion = includeLedger ? 2 : FINANCE_CALENDAR_READ_PRESENTATION_VERSION;
+
     return {
         meta: {
-            version: FINANCE_CALENDAR_READ_PRESENTATION_VERSION,
+            version: presentationVersion,
             period: externalPeriod,
             civilYear,
             civilMonth,
@@ -286,15 +317,26 @@ export function buildFinanceCalendarReadPresentation(
             view,
             semantics,
             semanticsDoc: semanticsDoc(semantics),
+            ...(includeLedger
+                ? {
+                      ledger: {
+                          included: true,
+                          scope: ledgerScope,
+                          semantics: 'extrato' as const
+                      }
+                  }
+                : {}),
             sources: {
                 gains: 'calendarWalletGains → gainsWithSyntheticExpectedSplits',
                 monthMap: 'buildMonthDayMapTyped',
                 yearMap: 'buildYearMonthMapTyped',
-                dayDetail: 'buildDayDetailItemsTyped'
+                dayDetail: 'buildDayDetailItemsTyped',
+                ...(includeLedger ? { ledger: 'buildFinanceStatementLedgerPresentation' } : {})
             }
         },
         month: monthBlock,
         year: yearBlock,
-        dayDetail: dayDetailBlock
+        dayDetail: dayDetailBlock,
+        ...(ledgerBlock ? { ledger: ledgerBlock } : {})
     };
 }

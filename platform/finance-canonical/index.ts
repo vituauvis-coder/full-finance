@@ -28,6 +28,12 @@ export {
     type FinanceCalendarReadPresentation
 } from './src/frentes/calendar/financeCalendarReadPresentation.ts';
 
+export {
+    buildFinanceStatementLedgerPresentation,
+    FINANCE_STATEMENT_LEDGER_PRESENTATION_VERSION,
+    type BuildFinanceStatementLedgerParams
+} from './src/frentes/statement/financeStatementLedgerPresentation.ts';
+
 export { calendarWalletGains } from './src/frentes/calendar/calendarWalletGains.ts';
 
 export {

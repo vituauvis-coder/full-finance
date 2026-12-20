@@ -144,6 +144,7 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
     /**
      * Fase 5.2 — Calendário financeiro read-only (heatmap / detalhe civil).
      * Query: period=month-12|civil-year&civilYear=2026&throughDay=&view=month|year&detailDay=&semantics=cashFlow|cashSaldo|extrato
+     * Fase 5.5: includeLedger=1&ledgerScope=day|month|year&ledgerDay= (opcional; ledger só quando includeLedger=1)
      */
     app.get('/api/finance/calendar/read-only', requireAuth, async (req, res) => {
         try {
@@ -168,6 +169,17 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 detailDayRaw == null || detailDayRaw === ''
                     ? undefined
                     : parseInt(String(detailDayRaw), 10);
+            const includeLedgerRaw = String(req.query.includeLedger ?? '').trim();
+            const includeLedger =
+                includeLedgerRaw === '1' ||
+                includeLedgerRaw.toLowerCase() === 'true' ||
+                includeLedgerRaw.toLowerCase() === 'yes';
+            const ledgerScope = String(req.query.ledgerScope || 'month').trim();
+            const ledgerDayRaw = req.query.ledgerDay;
+            const ledgerDay =
+                ledgerDayRaw == null || ledgerDayRaw === ''
+                    ? undefined
+                    : parseInt(String(ledgerDayRaw), 10);
 
             const payload = await withReadOnlyTransaction(async () => {
                 const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
@@ -177,7 +189,10 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                     throughDay,
                     view,
                     detailDay,
-                    semantics
+                    semantics,
+                    includeLedger,
+                    ledgerScope,
+                    ledgerDay
                 });
                 return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
             });

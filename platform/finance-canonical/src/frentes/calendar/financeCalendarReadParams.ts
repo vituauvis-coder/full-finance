@@ -82,3 +82,26 @@ export function parseCalendarSemantics(raw: unknown): CalendarReadSemantics {
     if (s === 'cashFlow' || s === 'cashSaldo' || s === 'extrato') return s;
     throw new Error('semantics inválido (cashFlow | cashSaldo | extrato)');
 }
+
+export type CalendarLedgerScope = 'day' | 'month' | 'year';
+
+export function parseCalendarIncludeLedger(raw: unknown): boolean {
+    if (raw == null || raw === '') return false;
+    const s = String(raw).trim().toLowerCase();
+    return s === '1' || s === 'true' || s === 'yes';
+}
+
+export function parseCalendarLedgerScope(raw: unknown): CalendarLedgerScope {
+    const s = String(raw ?? 'month').trim().toLowerCase();
+    if (s === 'day' || s === 'month' || s === 'year') return s;
+    throw new Error('ledgerScope inválido (day | month | year)');
+}
+
+export function parseCalendarLedgerDay(
+    raw: unknown,
+    civilYear: number,
+    monthIndex: number
+): number | undefined {
+    if (raw == null || raw === '') return undefined;
+    return parseCalendarDetailDay(raw, civilYear, monthIndex);
+}

@@ -275,6 +275,18 @@ test('calendar read-only: contrato v1, query e semânticas', async () => {
         assert.equal(ok.status, 200);
         assert.equal(ok.body.presentation.meta.version, 1);
         assert.equal(ok.body.presentation.meta.semantics, 'cashFlow');
+        assert.equal(ok.body.presentation.ledger, undefined);
+
+        const ledger = await getJson(
+            server,
+            '/api/finance/calendar/read-only?period=month-12&civilYear=2026&throughDay=20&includeLedger=1&ledgerScope=month',
+            MILLENA
+        );
+        assert.equal(ledger.status, 200);
+        assert.equal(ledger.body.presentation.meta.version, 2);
+        assert.equal(ledger.body.presentation.meta.ledger?.included, true);
+        assert.ok(Array.isArray(ledger.body.presentation.ledger.lines));
+        assert.ok(Array.isArray(ledger.body.presentation.ledger.dayBalances));
         assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
         assert.ok(Array.isArray(ok.body.presentation.month.days));
         assert.ok(ok.body.presentation.dayDetail);
