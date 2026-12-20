@@ -4,7 +4,10 @@ import {
     buildDayDetailItems,
     buildMonthDayMap
 } from '../../../../motor/dinheiro/cash-heatmap.js';
-import { buildFinanceCalendarReadPresentation } from '../../../../platform/dist/finance-canonical/index.mjs';
+import {
+    buildFinanceCalendarReadPresentation,
+    calendarWalletGains
+} from '../../../../platform/dist/finance-canonical/index.mjs';
 import { buildFinanceCalendarReadPresentationFromBundle } from '../../../../back/finance-canonical-loader.js';
 
 const accounts = [{ id: 'a1', name: 'Conta', type: 'conta_corrente', balance: 0, initialBalance: 0, isPrimaryCash: true }];
@@ -172,4 +175,199 @@ test('meta fixa timeZone America/Recife', () => {
         now: new Date('2026-12-20')
     });
     assert.equal(built.meta.timeZone, 'America/Recife');
+});
+
+function salarySeriesThreeMonths({ gid = 'g-salary', amount = 5000, day = 5, lastMonth = 12 }) {
+    return [
+        {
+            id: 'g1',
+            amount,
+            description: 'Salário série',
+            category: 'Salário',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: `2026-01-${String(day).padStart(2, '0')}`,
+            isPaid: true
+        },
+        {
+            id: 'g2',
+            amount,
+            description: 'Salário série',
+            category: 'Salário',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: `2026-06-${String(day).padStart(2, '0')}`,
+            isPaid: true
+        },
+        {
+            id: 'g3',
+            amount,
+            description: 'Salário série',
+            category: 'Salário',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: `2026-${String(lastMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+            isPaid: false
+        }
+    ];
+}
+
+test('jan/2027: heatmap inclui projeção de série (paridade WalletTriPanel)', () => {
+    const now = new Date('2027-01-20T12:00:00');
+    const data = baseData({ userGains: salarySeriesThreeMonths({ amount: 5000, day: 5 }) });
+    const built = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-1',
+        civilYear: 2027,
+        now
+    });
+    const wallet = calendarWalletGains(data, {
+        view: 'month',
+        monthIndex: 0,
+        civilYear: 2027,
+        now
+    });
+    assert.equal(wallet.length, 1);
+    assert.equal(wallet[0].amount, 5000);
+    const d5 = built.month.days.find((d) => d.day === 5);
+    assert.equal(d5.totalEntrada, '5000.00');
+});
+
+test('jan/2027: VR projetado no dia civil da âncora (virada de ano)', () => {
+    const gid = 'vr-series';
+    const amount = 1200;
+    const gains = [
+        {
+            id: 'v10',
+            amount,
+            description: 'VR série',
+            category: 'VR',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: '2026-10-15',
+            isPaid: true
+        },
+        {
+            id: 'v11',
+            amount,
+            description: 'VR série',
+            category: 'VR',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: '2026-11-15',
+            isPaid: true
+        },
+        {
+            id: 'v12',
+            amount,
+            description: 'VR série',
+            category: 'VR',
+            accountId: 'a1',
+            recurrenceGroupId: gid,
+            date: '2026-12-15',
+            isPaid: false
+        }
+    ];
+    const now = new Date('2027-01-20');
+    const data = baseData({ userGains: gains });
+    const built = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-1',
+        civilYear: 2027,
+        detailDay: 15,
+        semantics: 'cashFlow',
+        now
+    });
+    const d15 = built.month.days.find((d) => d.day === 15);
+    assert.equal(d15.totalEntrada, amount.toFixed(2));
+    const gainLine = built.dayDetail.items.find((i) => i.kind === 'gain');
+    assert.ok(gainLine);
+    assert.equal(gainLine.amount, amount.toFixed(2));
+});
+
+test('dez/2026 gravado e jan/2027 projetado sem alterar dezembro', () => {
+    const gains = salarySeriesThreeMonths({ amount: 4000, day: 5, lastMonth: 12 });
+    const data = baseData({ userGains: gains });
+    const dec = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-12',
+        civilYear: 2026,
+        now: new Date('2026-12-20')
+    });
+    assert.equal(dec.month.days.find((d) => d.day === 5).totalEntrada, '4000.00');
+    const jan = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-1',
+        civilYear: 2027,
+        now: new Date('2027-01-10')
+    });
+    assert.equal(jan.month.days.find((d) => d.day === 5).totalEntrada, '4000.00');
+});
+
+test('jan/2027: série «mês seguinte» no dia 15 (regressão homolog)', () => {
+    const gains = [];
+    for (let m = 0; m < 11; m += 1) {
+        gains.push({
+            id: `vi-${m}`,
+            amount: 1000,
+            description: 'Valor inteiro',
+            category: 'Salário',
+            accountId: 'a1',
+            recurrenceGroupId: 'sal-a',
+            date: `2026-${String(m + 1).padStart(2, '0')}-01`,
+            isPaid: true
+        });
+    }
+    for (let m = 8; m < 12; m += 1) {
+        gains.push({
+            id: `ms-${m}`,
+            amount: 1300,
+            description: 'Mês seguinte',
+            category: 'Salário',
+            accountId: 'a1',
+            recurrenceGroupId: 'sal-b',
+            date: `2026-${String(m + 1).padStart(2, '0')}-15`,
+            isPaid: m < 11
+        });
+    }
+    const data = baseData({ userGains: gains });
+    const built = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-1',
+        civilYear: 2027,
+        now: new Date('2027-01-20')
+    });
+    const d15 = built.month.days.find((d) => d.day === 15);
+    assert.equal(d15.totalEntrada, '1300.00');
+});
+
+test('semantics extrato: dayDetail com flag extrato no builder', () => {
+    const data = baseData({
+        userExpenses: [
+            {
+                id: 'e-trip',
+                amount: 90,
+                date: '2026-12-10T12:00:00',
+                accountId: 'a1',
+                paidFromCofrinho: true,
+                category: 'Viagens'
+            }
+        ]
+    });
+    const ex = buildFinanceCalendarReadPresentation(data, {
+        period: 'month-12',
+        civilYear: 2026,
+        detailDay: 10,
+        semantics: 'extrato',
+        now: new Date('2026-12-31')
+    });
+    assert.equal(ex.meta.semantics, 'extrato');
+    assert.ok(ex.dayDetail.items.some((i) => i.paidFromCofrinho));
+});
+
+test('visão anual: projeções em meses futuros do ano civil', () => {
+    const data = baseData({ userGains: salarySeriesThreeMonths({ amount: 2500, day: 1 }) });
+    const built = buildFinanceCalendarReadPresentation(data, {
+        period: 'civil-year',
+        civilYear: 2027,
+        view: 'year',
+        now: new Date('2027-01-10')
+    });
+    const jan = built.year.months.find((m) => m.monthIndex === 0);
+    assert.equal(jan.totalEntrada, '2500.00');
 });

@@ -24,9 +24,9 @@ import {
     parseCalendarThroughDay,
     parseCalendarView,
     type CalendarReadSemantics,
-    type CalendarReadView,
-    CALENDAR_DEFAULT_SEMANTICS
+    type CalendarReadView
 } from './financeCalendarReadParams';
+import { calendarWalletGains } from './calendarWalletGains';
 
 export const FINANCE_CALENDAR_READ_PRESENTATION_VERSION = 1 as const;
 
@@ -109,7 +109,7 @@ function serializeDayDetailItem(item: DayDetailItem) {
 function semanticsDoc(semantics: CalendarReadSemantics) {
     const base = {
         cashFlow:
-            'buildMonthDayMapTyped — entradas filterGainsAsIncome; saídas na data civil do movimento; faturas no vencimento (previsto no heatmap, não confundir com caixa liquidado)',
+            'buildMonthDayMapTyped — entradas: calendarWalletGains (= Carteira walletGains / filterGainsInPeriod + projeção); saídas na data civil; faturas no vencimento',
         cashSaldo:
             'Saldo em conta: balanceEnd e totais liquidados por dia via getCashBalanceDaySnapshot; mapa mensal segue heatmap cashFlow',
         extrato:
@@ -161,9 +161,14 @@ export function buildFinanceCalendarReadPresentation(
     const detailDay = parseCalendarDetailDay(params.detailDay, year, monthIndex);
 
     const expenses = data.userExpenses ?? [];
-    const gains = data.userGains ?? [];
     const accounts = data.userAccounts ?? [];
     const currency = data.userProfile?.currency?.trim() || 'BRL';
+    const walletGains = calendarWalletGains(data, {
+        view,
+        monthIndex,
+        civilYear: view === 'year' ? civilYear : year,
+        now
+    });
 
     const detailOpts = dayDetailOptions(data, semantics);
 
@@ -180,7 +185,7 @@ export function buildFinanceCalendarReadPresentation(
     } | null = null;
 
     if (view === 'month') {
-        const dayMap = buildMonthDayMapTyped(expenses, gains, accounts, year, monthIndex);
+        const dayMap = buildMonthDayMapTyped(expenses, walletGains, accounts, year, monthIndex);
         const daysInMonth = daysInCivilMonth(year, monthIndex);
         let cumulativeNet = 0;
         const days: Array<{ day: number; [key: string]: unknown }> = [];
@@ -219,7 +224,7 @@ export function buildFinanceCalendarReadPresentation(
     }
 
     if (view === 'year') {
-        const monthMap = buildYearMonthMapTyped(expenses, gains, accounts, civilYear);
+        const monthMap = buildYearMonthMapTyped(expenses, walletGains, accounts, civilYear);
         const months: Array<{ monthIndex: number; [key: string]: unknown }> = [];
         for (let mi = 0; mi < 12; mi++) {
             const agg =
@@ -249,7 +254,7 @@ export function buildFinanceCalendarReadPresentation(
     if (detailDay != null) {
         const items = buildDayDetailItemsTyped(
             expenses,
-            gains,
+            walletGains,
             accounts,
             year,
             monthIndex,
@@ -282,6 +287,7 @@ export function buildFinanceCalendarReadPresentation(
             semantics,
             semanticsDoc: semanticsDoc(semantics),
             sources: {
+                gains: 'calendarWalletGains → gainsWithSyntheticExpectedSplits',
                 monthMap: 'buildMonthDayMapTyped',
                 yearMap: 'buildYearMonthMapTyped',
                 dayDetail: 'buildDayDetailItemsTyped'

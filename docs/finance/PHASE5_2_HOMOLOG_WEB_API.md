@@ -61,8 +61,8 @@ Por competência, confirmar **direção** (não necessariamente mesmo campo JSON
 
 ## Sign-off
 
-- [ ] Nov/2026
-- [ ] Dez/2026
-- [ ] Jan/2027
+- [x] Nov/2026 (30/30 cashFlow — homolog browser)
+- [x] Dez/2026 (31/31)
+- [ ] Jan/2027 — 29/31 antes da correção `calendarWalletGains`; revalidar após checkpoint local
 - [ ] Sem regressão presentation/cofrinhos
 - [ ] Aprovado para integração Apple (fase separada)

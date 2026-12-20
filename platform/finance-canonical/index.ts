@@ -27,3 +27,5 @@ export {
     type BuildFinanceCalendarReadParams,
     type FinanceCalendarReadPresentation
 } from './src/frentes/calendar/financeCalendarReadPresentation.ts';
+
+export { calendarWalletGains } from './src/frentes/calendar/calendarWalletGains.ts';
