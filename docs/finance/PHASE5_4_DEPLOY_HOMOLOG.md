@@ -8,7 +8,7 @@
 
 | Papel | SHA | Notas |
 |-------|-----|-------|
-| **Publicado** | *(preencher após push)* | `invoices/read-only` v1 + testes pré-deploy |
+| **Publicado** | `7c30ec3` | `invoices/read-only` v1 + testes pré-deploy |
 | Rollback imediato | `cc51ef3` | develop anterior (carteira 5.3 sem invoices API) |
 | Carteira homologada | `cc51ef3` | gate benefício + wallet read-only |
 
