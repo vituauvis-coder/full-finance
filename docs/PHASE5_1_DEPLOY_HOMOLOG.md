@@ -6,8 +6,9 @@
 
 | Papel | SHA | Notas |
 |-------|-----|-------|
-| **Publicada (`origin/develop`)** | `0dc742b` | Fase 5.1 + 5.1.2 Cofrinhos API v2 |
-| Rollback imediato | `8b4c621` | Último develop pré-Cofrinhos (Fase 4) |
+| **Publicada (`origin/develop`)** | `e7f4a71` | Rendimentos TZ + viagem RO tx (pós `81645f9`) |
+| Rollback imediato | `eccc385` / `0dc742b` | Homolog parcial pré-fix TZ |
+| Rollback funcional | `8b4c621` | Pré-Cofrinhos (Fase 4) |
 | Rollback funcional | `bf2e40b` | Pré-Fase 4 |
 
 **Host:** https://portal-financeiro-develop.up.railway.app
@@ -21,7 +22,7 @@
 | Diff vs `8b4c621` | Sem migrations, `.env`, credenciais, SQL de schema novo |
 | `npm run build:finance-canonical` | OK (134 módulos) |
 | `npm run build:front` | OK |
-| `npm run test:finance-canonical` | **45/45** (incl. equivalência presentation) |
+| `npm run test:finance-canonical` | **50/50** (incl. TZ Recife/UTC + equivalência) |
 | `npm run test:finance-read-only` | **6/6** |
 | FIFO pool | Pendente `0.00` / `150.00` pós-FIFO simulado; sem dupla contagem inflow |
 | Bruto × líquido × yield | `grossInflowThroughMonth`, `netContributed`, `netWithYield` + testes |
