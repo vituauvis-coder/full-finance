@@ -1,4 +1,8 @@
 import { isInstallmentDuePaidForCashOut } from '@motor/dinheiro/credit-installments.js';
+import {
+    expenseDueInListPeriod,
+    type ExpenseListPeriod
+} from '../../../lib/expenseRowCashOut';
 import { expenseIsFiniteFixedCommitment } from '@motor/dinheiro/expense-fixed-commitment.js';
 import {
     expenseListDisplayDueDate,
@@ -139,7 +143,10 @@ function resolveExpenseForInvoiceLine(
     return allExpenses?.find((e) => e.id === baseId) ?? m;
 }
 
-/** Linha da fatura no período listado aparece como paga (paridade com `buildExpenseInvoiceBundles`). */
+/**
+ * Linha da fatura no período listado aparece como paga.
+ * Com `listPeriod`, paridade com Extrato (`expenseDueInListPeriod` + cashOut).
+ */
 export function expenseInvoiceLineAppearsPaid(
     m: Movement,
     accountById: Map<string, Account>,
@@ -147,12 +154,18 @@ export function expenseInvoiceLineAppearsPaid(
     userProfile: UserProfile | null | undefined,
     allExpenses: Movement[] | null | undefined,
     overrides?: Map<string, Movement>,
+    listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ): boolean {
     const expense = resolveExpenseForInvoiceLine(m, allExpenses, overrides);
     const accountId = String(expense.accountId ?? m.accountId ?? '');
     const acc = accountId ? accountById.get(accountId) : undefined;
     if (acc && isCreditCardType(acc.type)) {
+        if (listPeriod) {
+            const due = expenseDueInListPeriod(expense, acc, userProfile, listPeriod, now);
+            if (!due) return false;
+            return !!isInstallmentDuePaidForCashOut(expense, acc, due, userProfile, now);
+        }
         const iso = displayDateIso(m);
         const due = iso && !Number.isNaN(new Date(iso).getTime()) ? new Date(iso) : null;
         if (due) {
@@ -171,6 +184,7 @@ export function expenseCreditCardInvoiceFullyPaid(
     userProfile: UserProfile | null | undefined,
     allExpenses: Movement[] | null | undefined,
     overrides?: Map<string, Movement>,
+    listPeriod?: ExpenseListPeriod | null,
     now: Date = new Date()
 ): boolean {
     const acc = accountById.get(accountId);
@@ -185,6 +199,7 @@ export function expenseCreditCardInvoiceFullyPaid(
             userProfile,
             allExpenses,
             overrides,
+            listPeriod,
             now
         )
     );
@@ -253,7 +268,8 @@ export function buildExpenseInvoiceBundles(
     periodStart?: Date,
     periodEnd?: Date,
     userProfile?: UserProfile | null,
-    allExpenses?: Movement[] | null
+    allExpenses?: Movement[] | null,
+    now: Date = new Date()
 ): ExpenseInvoiceBundle[] {
     const groups = new Map<string, Movement[]>();
     for (const m of faturaLines) {
@@ -265,7 +281,8 @@ export function buildExpenseInvoiceBundles(
     }
 
     const bundles: ExpenseInvoiceBundle[] = [];
-    const now = new Date();
+    const listPeriod: ExpenseListPeriod | null =
+        periodStart && periodEnd ? { startDate: periodStart, endDate: periodEnd } : null;
     for (const [accountId, lines] of groups) {
         let total = 0;
         let latestDue = 0;
@@ -284,7 +301,18 @@ export function buildExpenseInvoiceBundles(
                 const fallback = iso ? new Date(iso).getTime() : 0;
                 if (!Number.isNaN(fallback) && fallback > latestDue) latestDue = fallback;
             }
-            if (!expenseInvoiceLineAppearsPaid(m, accountById, displayDateIso, userProfile, allExpenses, undefined, now)) {
+            if (
+                !expenseInvoiceLineAppearsPaid(
+                    m,
+                    accountById,
+                    displayDateIso,
+                    userProfile,
+                    allExpenses,
+                    undefined,
+                    listPeriod,
+                    now
+                )
+            ) {
                 allPaid = false;
             }
         }

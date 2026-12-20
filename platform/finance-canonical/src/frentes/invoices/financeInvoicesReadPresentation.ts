@@ -269,6 +269,7 @@ function enrichPurchase(
             expenseRowDisplayDate(m, acc, internalPeriod, civilYear);
         return civilDayFromDate(d).iso ?? '';
     };
+    const listPeriod = { startDate, endDate };
     const appearsPaidOnInvoice = expenseInvoiceLineAppearsPaid(
         expense,
         accountById,
@@ -276,6 +277,7 @@ function enrichPurchase(
         data.userProfile,
         data.userExpenses,
         undefined,
+        listPeriod,
         now
     );
     const listLabel = expenseListDisplayLabelDate(expense, account, startDate, endDate);

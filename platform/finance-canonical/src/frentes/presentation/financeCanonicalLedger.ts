@@ -544,7 +544,8 @@ export function buildCanonicalOutflowBuckets(
         startDate,
         endDate,
         ctx.userProfile,
-        expenses
+        expenses,
+        ctx.now
     );
     const bundles: CanonicalInvoiceBundle[] = invoiceBundlesRaw.map((b) => {
         const card = accountById.get(String(b.accountId));

@@ -558,7 +558,9 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                     accountById,
                     invoiceDisplayDateIso,
                     userProfile,
-                    allExpenses
+                    allExpenses,
+                    undefined,
+                    listPeriod
                 );
                 if (!wasFull) {
                     const persisted =
@@ -573,7 +575,8 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         invoiceDisplayDateIso,
                         userProfile,
                         allExpenses,
-                        overrides
+                        overrides,
+                        listPeriod
                     );
                 }
             }
@@ -585,6 +588,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             data?.userExpenses,
             invoiceDisplayDateIso,
             ledgerSplit.faturaLines,
+            listPeriod,
             userProfile
         ]
     );

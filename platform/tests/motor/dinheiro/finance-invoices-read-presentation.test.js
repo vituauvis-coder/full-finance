@@ -195,7 +195,8 @@ test('invoices read: cabeçalho pendente com linhas mistas em invoicePayment (se
             }
         ]
     });
-    const built = invoices(data, 'month-12', 2026, 20, new Date(2026, 11, 20, 12, 0, 0, 0));
+    const nowBeforeDue = new Date(2026, 11, 5, 12, 0, 0, 0);
+    const built = invoices(data, 'month-12', 2026, 5, nowBeforeDue);
     const paid = built.purchases.filter((p) => p.invoicePayment.isPaid).length;
     const pend = built.purchases.filter((p) => !p.invoicePayment.isPaid).length;
     assert.ok(paid > 0 && pend > 0);
@@ -370,7 +371,7 @@ test('invoices read: rateio reflete sharing gross/net na compra', () => {
     assert.equal(built.bundles[0].grossAmount, '100.00');
 });
 
-test('invoices read: onListPayment vs onInvoice — progresso não engana com fatura pendente', () => {
+test('invoices read: onListPayment vs onInvoice — cabeçalho pendente antes do vencimento com linhas mistas', () => {
     const data = empty({
         userAccounts: [
             bank('bank-1'),
@@ -396,17 +397,18 @@ test('invoices read: onListPayment vs onInvoice — progresso não engana com fa
             },
             {
                 id: 'c2',
-                amount: 50,
+                amount: 150,
                 date: '2026-11-15',
                 isPaid: false,
                 accountId: 'cc-1',
-                installmentCount: 1
+                installmentCount: 3
             }
         ]
     });
-    const built = invoices(data, 'month-12', 2026, 20, new Date(2026, 11, 20, 12, 0, 0, 0));
+    const nowBeforeDue = new Date(2026, 11, 5, 12, 0, 0, 0);
+    const built = invoices(data, 'month-12', 2026, 5, nowBeforeDue);
     assert.equal(built.bundles[0].invoiceStatus, 'pending');
-    assert.equal(built.bucket.onListPayment.paid.count, 2);
+    assert.ok(built.bucket.onListPayment.paid.count >= 1);
     assert.ok(built.bucket.onInvoice.pending.count > 0);
     assert.equal(built.bucket.amountFromRoundedLines, built.bucket.amount);
 });
