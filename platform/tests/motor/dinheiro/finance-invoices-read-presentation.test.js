@@ -126,7 +126,7 @@ test('invoices read: bruto ≠ aberto e rateio não caracterizam pagamento parci
             }
         ]
     });
-    const mix = invoices(rateio);
+    const mix = invoices(rateio, 'month-12', 2026, 20, new Date(2026, 11, 5, 12, 0, 0, 0));
     assert.equal(parseFloat(mix.bundles[0].grossAmount) > parseFloat(mix.bundles[0].invoiceAmountInPeriod), true);
     assert.notEqual(mix.bundles[0].aggregateStatus, 'partial');
 
@@ -155,13 +155,13 @@ test('invoices read: bruto ≠ aberto e rateio não caracterizam pagamento parci
             incoming: []
         }
     });
-    const split = invoices(splitData);
+    const split = invoices(splitData, 'month-12', 2026, 20, new Date(2026, 11, 5, 12, 0, 0, 0));
     assert.equal(split.bundles[0].grossAmount, '100.00');
     assert.equal(split.bundles[0].netAmount, '60.00');
     assert.notEqual(split.bundles[0].aggregateStatus, 'partial');
 });
 
-test('invoices read: fatura parcial quando linhas têm invoicePayment misto (motor Saídas)', () => {
+test('invoices read: cabeçalho pendente com linhas mistas em invoicePayment (sem partial no status)', () => {
     const data = empty({
         userAccounts: [
             bank('bank-1'),
@@ -199,7 +199,9 @@ test('invoices read: fatura parcial quando linhas têm invoicePayment misto (mot
     const paid = built.purchases.filter((p) => p.invoicePayment.isPaid).length;
     const pend = built.purchases.filter((p) => !p.invoicePayment.isPaid).length;
     assert.ok(paid > 0 && pend > 0);
-    assert.equal(built.bundles[0].aggregateStatus, 'partial');
+    assert.equal(built.bundles[0].invoiceStatus, 'pending');
+    assert.equal(built.bundles[0].aggregateStatus, 'pending');
+    assert.equal(built.bundles[0].lineSettlementOnInvoice.mixed, true);
 });
 
 test('invoices read: parcela 6x expõe índice no mês e cronograma futuro', () => {
@@ -231,7 +233,7 @@ test('invoices read: parcela 6x expõe índice no mês e cronograma futuro', () 
     const dec = invoices(data);
     const purchase = dec.purchases.find((p) => p.baseExpenseId === 'inst-6');
     assert.ok(purchase);
-    assert.equal(purchase.amount, '100.00');
+    assert.equal(purchase.amounts.billedNet, '100.00');
     assert.equal(purchase.installmentIndexInPeriod, 2);
     assert.equal(purchase.installments.length, 6);
     assert.equal(purchase.installments[2].amount, '100.00');
@@ -362,10 +364,51 @@ test('invoices read: rateio reflete sharing gross/net na compra', () => {
     assert.ok(purchase.sharing);
     assert.equal(purchase.sharing.grossAmount, '100.00');
     assert.equal(purchase.sharing.netAmount, '60.00');
-    assert.equal(purchase.amount, '60.00');
+    assert.equal(purchase.amounts.billedNet, '60.00');
+    assert.equal(purchase.amounts.purchaseTotal, '100.00');
     assert.equal(built.bundles[0].netAmount, '60.00');
     assert.equal(built.bundles[0].grossAmount, '100.00');
-    assert.notEqual(built.bundles[0].aggregateStatus, 'partial');
+});
+
+test('invoices read: onListPayment vs onInvoice — progresso não engana com fatura pendente', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1'),
+            {
+                id: 'cc-1',
+                name: 'Visa',
+                type: 'cartao_credito',
+                linkedAccountId: 'bank-1',
+                limit: 5000,
+                closeDay: 3,
+                dueDay: 10
+            }
+        ],
+        userExpenses: [
+            {
+                id: 'c1',
+                amount: 100,
+                date: '2026-11-12',
+                isPaid: false,
+                accountId: 'cc-1',
+                installmentCount: 1,
+                cashOutConfirmedPeriods: JSON.stringify(['2026-12-10'])
+            },
+            {
+                id: 'c2',
+                amount: 50,
+                date: '2026-11-15',
+                isPaid: false,
+                accountId: 'cc-1',
+                installmentCount: 1
+            }
+        ]
+    });
+    const built = invoices(data, 'month-12', 2026, 20, new Date(2026, 11, 20, 12, 0, 0, 0));
+    assert.equal(built.bundles[0].invoiceStatus, 'pending');
+    assert.equal(built.bucket.onListPayment.paid.count, 2);
+    assert.ok(built.bucket.onInvoice.pending.count > 0);
+    assert.equal(built.bucket.amountFromRoundedLines, built.bucket.amount);
 });
 
 test('invoices read: compra 3x — primeira, última parcela e arredondamento half-up', () => {
@@ -538,8 +581,8 @@ test('invoices read: estorno na renda não duplica saída na fatura', () => {
     });
     const built = invoices(data);
     assert.equal(built.purchases.length, 1);
-    assert.equal(built.purchases[0].amount, '80.00');
-    assert.equal(built.purchases[0].grossAmount, '80.00');
+    assert.equal(built.purchases[0].amounts.billedNet, '80.00');
+    assert.equal(built.purchases[0].amounts.billedGross, '80.00');
     assert.equal(built.purchases.some((p) => p.id === 'g-est'), false);
     assert.equal(data.userGains.length, 1);
 });
@@ -581,7 +624,7 @@ test('invoices read: rateio pendente, recusado e parcela específica', () => {
             incoming: []
         }
     });
-    assert.equal(invoices(pending).purchases[0].amount, '80.00');
+    assert.equal(invoices(pending).purchases[0].amounts.billedNet, '80.00');
     assert.equal(invoices(pending).purchases[0].sharing, null);
 
     const rejected = empty({
@@ -599,7 +642,7 @@ test('invoices read: rateio pendente, recusado e parcela específica', () => {
             incoming: []
         }
     });
-    assert.equal(invoices(rejected).purchases[0].amount, '80.00');
+    assert.equal(invoices(rejected).purchases[0].amounts.billedNet, '80.00');
 
     const instSplit = empty({
         userAccounts: pending.userAccounts,
@@ -630,8 +673,57 @@ test('invoices read: rateio pendente, recusado e parcela específica', () => {
     const dec = invoices(instSplit);
     const line = dec.purchases.find((p) => p.baseExpenseId === 'e1');
     assert.ok(line);
-    assert.equal(line.grossAmount, '80.00');
-    assert.ok(parseFloat(line.amount) < 80);
+    assert.equal(line.amounts.billedGross, '80.00');
+    assert.ok(parseFloat(line.amounts.billedNet) < 80);
+});
+
+test('invoices read: assinatura — cardInvoiceDue na competência vs próximo ciclo', () => {
+    const data = empty({
+        userAccounts: [
+            bank('bank-1'),
+            {
+                id: 'inter',
+                name: 'Inter',
+                type: 'cartao_credito',
+                linkedAccountId: 'bank-1',
+                limit: 2000,
+                closeDay: 1,
+                dueDay: 7
+            }
+        ],
+        userExpenses: [
+            {
+                id: 'amazon',
+                amount: 21.9,
+                date: '2026-11-28',
+                isPaid: false,
+                accountId: 'inter',
+                installmentCount: 1,
+                category: 'Assinaturas',
+                description: 'Amazon Music'
+            },
+            {
+                id: 'disney',
+                amount: 27.9,
+                date: '2026-12-26',
+                isPaid: false,
+                accountId: 'inter',
+                installmentCount: 1,
+                category: 'Assinaturas',
+                description: 'DisneyPlus'
+            }
+        ]
+    });
+    const dec = invoices(data, 'month-12', 2026, 20, NOW);
+    const amz = dec.purchases.find((p) => p.baseExpenseId === 'amazon');
+    assert.ok(amz?.subscriptionOnCard);
+    assert.equal(amz.dates.cardInvoiceDueInCompetence?.slice(0, 7), '2026-12');
+    assert.equal(amz.amounts.purchaseTotal, '21.90');
+    assert.equal(amz.dates.cardInvoiceDueInCompetence, amz.dates.periodParcelDue);
+    const jan = invoices(data, 'month-1', 2027, 31, new Date(2027, 0, 15, 12, 0, 0, 0));
+    const dis = jan.purchases.find((p) => p.baseExpenseId === 'disney');
+    assert.ok(dis);
+    assert.equal(dis.dates.cardInvoiceDueInCompetence?.slice(0, 7), '2027-01');
 });
 
 test('invoices read: competência futura vazia e virada de ano', () => {

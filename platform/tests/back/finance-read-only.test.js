@@ -407,7 +407,7 @@ test('wallet read-only: contrato v1, query e paridade presentation slices', asyn
     }
 });
 
-test('invoices read-only: contrato v1 e paridade presentation bundles', async () => {
+test('invoices read-only: contrato v2 e paridade presentation bundles', async () => {
     const server = await startTestServer();
     try {
         const unauth = await getJson(server, '/api/finance/invoices/read-only?period=month-12&civilYear=2026');
@@ -419,13 +419,16 @@ test('invoices read-only: contrato v1 e paridade presentation bundles', async ()
             MILLENA
         );
         assert.equal(ok.status, 200);
-        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.version, 2);
         assert.equal(ok.body.presentation.meta.civilMonth, 12);
         assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
+        assert.ok(ok.body.presentation.meta.semantics);
         assert.ok(Array.isArray(ok.body.presentation.bundles));
         assert.ok(Array.isArray(ok.body.presentation.purchases));
         assert.ok(ok.body.presentation.summaryStats);
-        assert.ok(ok.body.presentation.bucket);
+        assert.ok(ok.body.presentation.bucket.onInvoice);
+        assert.ok(ok.body.presentation.bucket.onListPayment);
+        assert.ok(ok.body.presentation.bucket.amountFromRoundedLines);
         assert.equal(ok.body.readOnlyMeta.readOnly, true);
 
         const pres = await getJson(

@@ -1,7 +1,8 @@
 # Fase 5.4 — Homologação autenticada Web × API (Faturas)
 
 **Host:** https://portal-financeiro-develop.up.railway.app  
-**Revisão develop:** `7c30ec3`  
+**Revisão develop (valores aprovados):** `7c30ec3`  
+**Revisão develop (ressalvas / contrato v2):** ver commit `feat/finance-canonical-5a-ledgers` após checkpoint desta entrega  
 **Sem valores pessoais neste ficheiro.**
 
 ## Procedimento (por competência)
@@ -16,28 +17,33 @@ Para cada mês **Nov/2026**, **Dez/2026**, **Jan/2027**:
 
 ## Matriz de conferência
 
-| Critério | Web | API `invoices/read-only` |
-|----------|-----|---------------------------|
+| Critério | Web | API `invoices/read-only` v2 |
+|----------|-----|-----------------------------|
 | Total por cartão / instituição | Lista fatura Saídas | `bundles[].grossAmount` / `netAmount` |
-| Bruto vs líquido (rateio aceito) | Coluna líquida | `purchases[].sharing` |
-| Pagamento agregado | Estado fatura | `bundles[].payment` + `aggregateStatus` (parcial só com `invoicePayment` misto) |
+| Cabeçalho fatura | Pago / pendente | `invoiceStatus`, `aggregateStatus` (`paid` \| `pending` apenas) |
+| Linhas mistas na mesma fatura | Detalhe por compra | `lineSettlementOnInvoice`, `bucket.onInvoice` |
+| Bruto vs líquido (rateio aceito) | Coluna líquida | `purchases[].amounts.*`, `sharing` |
+| Progresso lista vs fatura | Saídas / fechamento | `bucket.onListPayment` vs `bucket.onInvoice` |
 | Aberto no mês (carteira) | KPI / facet crédito | `invoiceAmountInPeriod`, `summaryStats.monthInvoices` |
-| Compra à vista / parcela | UI parcelas | `installmentIndexInPeriod`, `installments[]` |
-| Assinatura | Chip recorrente | `subscriptionOnCard` |
-| Fechamento / vencimento | Cadastro cartão | `bundles[].billing`, `dates.due` |
+| Compra à vista / parcela | UI parcelas | `installmentIndexInPeriod`, `installments[]`, `amounts.purchaseTotal` |
+| Assinatura | Chip recorrente | `subscriptionOnCard`, `dates.cardInvoiceDueInCompetence`, `dates.subscriptionNextCycleDue` |
+| Cabeçalho total Saídas | Soma linhas arredondadas | `bucket.amountFromRoundedLines` (≠ `bucket.amount` até 0,01) |
+| Fechamento / vencimento | Cadastro cartão | `bundles[].billing`, `dates` enriquecidas |
 | Limite disponível | Carteira | `availableCredit`, `limit` |
 | Estorno | Entradas (não na fatura) | Compra mantém bruto; sem linha de ganho em `purchases` |
 | Household | Escopo lista | Mesmo bundle read-only; outsider ≠ titular |
 
 ## Resultado
 
-| Competência | Data | Aprovador | Resultado |
-|-------------|------|-----------|-----------|
-| Nov/2026 | | | 🔲 |
-| Dez/2026 | | | 🔲 |
-| Jan/2027 | | | 🔲 |
+**Homologação parcial (20 dez 2026):** valores **líquidos** das **14 faturas** comparadas (4 + 5 + 5 por competência) **100% coincidentes** com Saídas na web. Aprovados os montantes; ressalvas estruturais tratadas em `invoices/read-only` v2 — ver [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md).
+
+| Competência | Data | Aprovador | Valores líquidos | Estrutura (pós-v2) |
+|-------------|------|-----------|------------------|---------------------|
+| Nov/2026 | 2026-12-20 | Millena | OK (4/4) | Aguarda develop v2 |
+| Dez/2026 | 2026-12-20 | Millena | OK (5/5) | Aguarda develop v2 |
+| Jan/2027 | 2026-12-20 | Millena | OK (5/5) | Aguarda develop v2 |
 
 ## Notas
 
-- Diferença **bruto − aberto** pode refletir rateio ou regra de caixa, **não** implica `aggregateStatus: partial` sozinha.
+- Diferença **bruto − aberto** reflete rateio ou regra de caixa; **não** define mais `aggregateStatus: partial`.
 - Registre apenas OK / divergência estrutural — sem montantes reais no git.

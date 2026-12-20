@@ -3,7 +3,6 @@
  * Reutiliza `buildCanonicalOutflowBuckets` e motores `credit-installments` — sem motor paralelo.
  */
 import type { Account, FinanceData, Movement } from '../../lib/types/finance';
-import { isCreditCardType } from '../../lib/accounts';
 import { civilMonthKey } from '../dinheiro/domain/expenseSummaryStats';
 import { acceptedOutgoingSplits } from '../dashboard/domain/splitRequestsForBalance';
 import {
@@ -13,7 +12,11 @@ import {
 } from '../presentation/financeCanonicalLedger';
 import { expenseInvoiceLineAppearsPaid } from '../dinheiro/domain/expenseLedgerBuckets';
 import { expenseRowDisplayDate } from '../../lib/filterExpensesInPeriod';
-import { expenseListDisplayDueDate } from '@motor/dinheiro/expense-list-period.js';
+import {
+    expenseListDisplayDueDate,
+    expenseListDisplayLabelDate,
+    resolveCreditBillingDays
+} from '@motor/dinheiro/expense-list-period.js';
 import { canonicalMoneyAmount, roundMoneyHalfUp } from '../presentation/canonicalMoney';
 import { civilDayFromDate } from '../presentation/canonicalMovementDates';
 import {
@@ -25,9 +28,11 @@ import {
     creditCardAssinaturaEffectiveInstallmentCount,
     getCreditInstallmentIndexDueInMonthKey,
     getCreditInstallmentState,
+    getInstallmentDueDates,
     isCardFaturaLinkedSubscription,
     isInstallmentDuePaidForCashOut
 } from '@motor/dinheiro/credit-installments.js';
+import { movementDateToJsDate } from '@motor/dinheiro/movement-date.js';
 import {
     parseWalletReadCivilYear,
     parseWalletReadPeriod,
@@ -35,7 +40,7 @@ import {
     type BuildFinanceWalletReadParams
 } from '../wallet/financeWalletReadParams';
 
-export const FINANCE_INVOICES_READ_PRESENTATION_VERSION = 1 as const;
+export const FINANCE_INVOICES_READ_PRESENTATION_VERSION = 2 as const;
 
 export type BuildFinanceInvoicesReadParams = BuildFinanceWalletReadParams;
 
@@ -48,14 +53,35 @@ export type InvoiceReadInstallment = {
     payment: { status: 'paid' | 'pending'; isPaid: boolean };
 };
 
-export type InvoiceReadPurchase = CanonicalExpenseLine & {
+export type InvoiceReadAmounts = {
+    billedNet: string;
+    billedGross: string;
+    purchaseTotal: string;
+};
+
+export type InvoiceReadPurchaseDates = CanonicalExpenseLine['dates'] & {
+    cardInvoiceDueInCompetence: string | null;
+    cardInvoiceDueInCompetenceDataAvailable: boolean;
+    listDisplay: string | null;
+    listDisplayDataAvailable: boolean;
+    periodParcelDue: string | null;
+    periodParcelDueDataAvailable: boolean;
+    subscriptionNextCycleDue: string | null;
+    subscriptionNextCycleDueDataAvailable: boolean;
+};
+
+export type InvoiceReadPurchase = Omit<CanonicalExpenseLine, 'dates'> & {
     baseExpenseId: string;
     installmentIndexInPeriod: number | null;
     installmentCountEffective: number | null;
     subscriptionOnCard: boolean;
     installments: InvoiceReadInstallment[];
-    /** Pagamento na fatura (paridade `expenseInvoiceLineAppearsPaid`, distinto de `payment` da lista). */
+    amounts: InvoiceReadAmounts;
+    dates: InvoiceReadPurchaseDates;
+    /** Pagamento na fatura (`expenseInvoiceLineAppearsPaid`). */
     invoicePayment: { status: 'paid' | 'pending'; isPaid: boolean };
+    /** Pagamento na lista Saídas (`expenseRowAppearsPaid` / liquidação listada). */
+    listPayment: { status: 'paid' | 'pending'; isPaid: boolean };
 };
 
 export type InvoiceReadBundle = CanonicalInvoiceBundle & {
@@ -65,7 +91,11 @@ export type InvoiceReadBundle = CanonicalInvoiceBundle & {
     limit: string;
     invoiceAmountInPeriod: string;
     availableCredit: string;
-    aggregateStatus: 'paid' | 'pending' | 'partial';
+    /** Paridade web: fatura paga ou pendente (`bundle.payment` / `summary.isPaid`). */
+    invoiceStatus: 'paid' | 'pending';
+    /** Igual a `invoiceStatus` — não usar `partial` no cabeçalho. */
+    aggregateStatus: 'paid' | 'pending';
+    lineSettlementOnInvoice: { paidCount: number; pendingCount: number; mixed: boolean };
     purchaseIds: string[];
 };
 
@@ -86,6 +116,17 @@ export type FinanceInvoicesReadPresentation = {
         currency: string;
         timeZone: string;
         competenceMonthKey: string;
+        semantics: {
+            bucketAmount: 'soma líquida v2 (presentation) — pode divergir 0,01 da soma linha a linha arredondada';
+            bucketAmountFromRoundedLines: 'soma dos amounts já em 2 casas — paridade cabeçalho Saídas';
+            bucketOnInvoice: 'facetas por invoicePayment (pagamento na fatura agregada)';
+            bucketOnListPayment: 'facetas por listPayment (status da lista / liquidação exibida)';
+            invoiceStatus: 'paid | pending — paridade fatura pendente na web';
+            datesPeriodParcelDue: 'expenseListDisplayDueDate — vencimento da ocorrência no período';
+            datesListDisplay: 'expenseListDisplayLabelDate — data exibida na tabela Saídas';
+            datesCardInvoiceDueInCompetence: 'vencimento civil do cartão nesta competência (cabeçalho fatura)';
+            datesSubscriptionNextCycleDue: 'próximo vencimento de ciclo (assinatura); pode ser mês seguinte';
+        };
     };
     summaryStats: {
         monthInvoices: string;
@@ -96,10 +137,18 @@ export type FinanceInvoicesReadPresentation = {
     };
     bucket: {
         amount: string;
+        amountFromRoundedLines: string;
         count: number;
-        paid: InvoiceReadBucketFacet;
-        pending: InvoiceReadBucketFacet;
-        partial: InvoiceReadBucketFacet;
+        onInvoice: {
+            paid: InvoiceReadBucketFacet;
+            pending: InvoiceReadBucketFacet;
+            partial: InvoiceReadBucketFacet;
+        };
+        onListPayment: {
+            paid: InvoiceReadBucketFacet;
+            pending: InvoiceReadBucketFacet;
+            partial: InvoiceReadBucketFacet;
+        };
     };
     bundles: InvoiceReadBundle[];
     purchases: InvoiceReadPurchase[];
@@ -120,20 +169,48 @@ function resolveMovement(
     return expenses.find((e) => String(e.id) === base);
 }
 
-/** Paridade Saídas: `expenseCreditCardInvoiceFullyPaid` — parcial só com linhas pagas e pendentes na fatura. */
-function bundleAggregateStatus(
-    bundle: CanonicalInvoiceBundle,
-    purchasesInBundle: InvoiceReadPurchase[]
-): 'paid' | 'pending' | 'partial' {
-    if (bundle.payment.isPaid) return 'paid';
-    let paidLines = 0;
-    let pendingLines = 0;
-    for (const p of purchasesInBundle) {
-        if (p.invoicePayment.isPaid) paidLines += 1;
-        else pendingLines += 1;
+function bucketFacetsFromPurchases(
+    purchases: InvoiceReadPurchase[],
+    pickPaid: (p: InvoiceReadPurchase) => boolean
+): {
+    paid: InvoiceReadBucketFacet;
+    pending: InvoiceReadBucketFacet;
+    partial: InvoiceReadBucketFacet;
+} {
+    let paid = 0;
+    let pending = 0;
+    let paidCount = 0;
+    let pendingCount = 0;
+    for (const p of purchases) {
+        const v = parseFloat(p.amounts.billedNet) || 0;
+        if (pickPaid(p)) {
+            paid += v;
+            paidCount += 1;
+        } else {
+            pending += v;
+            pendingCount += 1;
+        }
     }
-    if (paidLines > 0 && pendingLines > 0) return 'partial';
-    return 'pending';
+    return {
+        paid: { amount: canonicalMoneyAmount(roundMoneyHalfUp(paid)), count: paidCount },
+        pending: { amount: canonicalMoneyAmount(roundMoneyHalfUp(pending)), count: pendingCount },
+        partial: { amount: canonicalMoneyAmount(0), count: 0, dataAvailable: false }
+    };
+}
+
+function subscriptionNextCycleDue(
+    expense: Movement,
+    account: Account | undefined
+): { iso: string | null; dataAvailable: boolean } {
+    if (!account) return { iso: null, dataAvailable: false };
+    const { closeDay, dueDay } = resolveCreditBillingDays(account);
+    if (dueDay == null) return { iso: null, dataAvailable: false };
+    const purchase = movementDateToJsDate(expense.date);
+    if (Number.isNaN(purchase.getTime())) return { iso: null, dataAvailable: false };
+    const n = creditCardAssinaturaEffectiveInstallmentCount(expense, account);
+    const dues = getInstallmentDueDates(purchase, n, closeDay, dueDay);
+    if (!dues[0] || Number.isNaN(dues[0].getTime())) return { iso: null, dataAvailable: false };
+    return civilDayFromDate(dues[0]);
 }
 
 function buildInstallmentSchedule(
@@ -142,7 +219,7 @@ function buildInstallmentSchedule(
     userProfile: FinanceData['userProfile'],
     now: Date
 ): InvoiceReadInstallment[] {
-    if (!account || !isCreditCardType(account.type)) return [];
+    if (!account) return [];
     const st = getCreditInstallmentState(expense, account, now, userProfile);
     if (!st.applies || st.total < 2 || !st.dueDates?.length) return [];
     const totalAmt = Number(expense.amount) || 0;
@@ -173,6 +250,7 @@ function enrichPurchase(
     internalPeriod: string,
     expenseById: Map<string, Movement>,
     accountById: Map<string, Account>,
+    cardInvoiceDue: { iso: string | null; dataAvailable: boolean },
     now: Date
 ): InvoiceReadPurchase {
     const accounts = data.userAccounts ?? [];
@@ -200,31 +278,67 @@ function enrichPurchase(
         undefined,
         now
     );
+    const listLabel = expenseListDisplayLabelDate(expense, account, startDate, endDate);
+    const periodParcel = expenseListDisplayDueDate(expense, account, startDate, endDate);
+    const listLabelDay = civilDayFromDate(listLabel);
+    const periodParcelDay = civilDayFromDate(periodParcel);
+    const subNext = subscriptionOnCardLine(expense, account)
+        ? subscriptionNextCycleDue(expense, account)
+        : { iso: null, dataAvailable: false };
+
     const tableRow = isExpenseInstallmentTableRow(expense) ? expense : null;
     let installmentIndexInPeriod: number | null = null;
     if (tableRow?.__instParcelIndex != null) {
         installmentIndexInPeriod = tableRow.__instParcelIndex;
-    } else if (account && isCreditCardType(account.type)) {
+    } else if (account) {
         const meta = getCreditInstallmentIndexDueInMonthKey(expense, account, monthKey);
         installmentIndexInPeriod = meta?.index ?? null;
     }
     const nEff =
-        account && isCreditCardType(account.type)
+        account != null
             ? creditCardAssinaturaEffectiveInstallmentCount(expense, account)
             : line.installmentCount;
     const installments = buildInstallmentSchedule(expense, account, data.userProfile, now);
+    const purchaseTotal = Number(expense.amount) || 0;
+
+    const { dates: _lineDates, ...lineRest } = line;
+
     return {
-        ...line,
+        ...lineRest,
         baseExpenseId: baseExpenseId(line.id),
         installmentIndexInPeriod,
         installmentCountEffective: nEff != null ? Number(nEff) : line.installmentCount,
-        subscriptionOnCard: Boolean(account && isCardFaturaLinkedSubscription(expense, account)),
+        subscriptionOnCard: subscriptionOnCardLine(expense, account),
         installments,
+        amounts: {
+            billedNet: line.amount,
+            billedGross: line.grossAmount,
+            purchaseTotal: canonicalMoneyAmount(roundMoneyHalfUp(purchaseTotal))
+        },
+        dates: {
+            ...line.dates,
+            cardInvoiceDueInCompetence: cardInvoiceDue.iso,
+            cardInvoiceDueInCompetenceDataAvailable: cardInvoiceDue.dataAvailable,
+            listDisplay: listLabelDay.iso,
+            listDisplayDataAvailable: listLabelDay.dataAvailable,
+            periodParcelDue: periodParcelDay.iso,
+            periodParcelDueDataAvailable: periodParcelDay.dataAvailable,
+            subscriptionNextCycleDue: subNext.iso,
+            subscriptionNextCycleDueDataAvailable: subNext.dataAvailable
+        },
         invoicePayment: {
             status: appearsPaidOnInvoice ? 'paid' : 'pending',
             isPaid: appearsPaidOnInvoice
+        },
+        listPayment: {
+            status: line.payment.status,
+            isPaid: line.payment.isPaid
         }
     };
+}
+
+function subscriptionOnCardLine(expense: Movement, account: Account | undefined): boolean {
+    return Boolean(account && isCardFaturaLinkedSubscription(expense, account));
 }
 
 export function buildFinanceInvoicesReadPresentation(
@@ -256,8 +370,23 @@ export function buildFinanceInvoicesReadPresentation(
 
     const stats = computeWalletSummaryStats(data, civilYear, monthIndex);
 
-    const purchases = invoices.lines.map((line) =>
-        enrichPurchase(
+    const bundleDueByAccount = new Map<string, { iso: string | null; dataAvailable: boolean }>();
+    for (const b of invoices.bundles) {
+        bundleDueByAccount.set(String(b.accountId), {
+            iso: b.dates.due,
+            dataAvailable: b.dates.dueDataAvailable
+        });
+    }
+
+    const purchases = invoices.lines.map((line) => {
+        const cardDue =
+            line.accountId != null
+                ? (bundleDueByAccount.get(String(line.accountId)) ?? {
+                      iso: null,
+                      dataAvailable: false
+                  })
+                : { iso: null, dataAvailable: false };
+        return enrichPurchase(
             line,
             data,
             monthKey,
@@ -266,10 +395,17 @@ export function buildFinanceInvoicesReadPresentation(
             internalPeriod,
             expenseById,
             accountById,
+            cardDue,
             now
+        );
+    });
+    const purchaseById = new Map(purchases.map((p) => [p.id, p]));
+
+    const amountFromRoundedLines = canonicalMoneyAmount(
+        roundMoneyHalfUp(
+            purchases.reduce((s, p) => s + (parseFloat(p.amounts.billedNet) || 0), 0)
         )
     );
-    const purchaseById = new Map(purchases.map((p) => [p.id, p]));
 
     const bundles: InvoiceReadBundle[] = invoices.bundles.map((bundle) => {
         const card = accounts.find((a) => String(a.id) === String(bundle.accountId));
@@ -280,6 +416,9 @@ export function buildFinanceInvoicesReadPresentation(
         const bundlePurchases = purchaseIds
             .map((id) => purchaseById.get(id))
             .filter((p): p is InvoiceReadPurchase => Boolean(p));
+        const paidOnInvoice = bundlePurchases.filter((p) => p.invoicePayment.isPaid).length;
+        const pendingOnInvoice = bundlePurchases.filter((p) => !p.invoicePayment.isPaid).length;
+        const invoiceStatus: 'paid' | 'pending' = bundle.payment.isPaid ? 'paid' : 'pending';
         return {
             ...bundle,
             cardName: card?.name ? String(card.name) : 'Cartão',
@@ -291,7 +430,13 @@ export function buildFinanceInvoicesReadPresentation(
             limit: canonicalMoneyAmount(limitNum),
             invoiceAmountInPeriod: canonicalMoneyAmount(invoiceNum),
             availableCredit: canonicalMoneyAmount(available),
-            aggregateStatus: bundleAggregateStatus(bundle, bundlePurchases),
+            invoiceStatus,
+            aggregateStatus: invoiceStatus,
+            lineSettlementOnInvoice: {
+                paidCount: paidOnInvoice,
+                pendingCount: pendingOnInvoice,
+                mixed: paidOnInvoice > 0 && pendingOnInvoice > 0
+            },
             purchaseIds
         };
     });
@@ -306,7 +451,22 @@ export function buildFinanceInvoicesReadPresentation(
             throughDay,
             currency,
             timeZone: 'America/Recife',
-            competenceMonthKey: monthKey
+            competenceMonthKey: monthKey,
+            semantics: {
+                bucketAmount:
+                    'soma líquida v2 (presentation) — pode divergir 0,01 da soma linha a linha arredondada',
+                bucketAmountFromRoundedLines:
+                    'soma dos amounts já em 2 casas — paridade cabeçalho Saídas',
+                bucketOnInvoice: 'facetas por invoicePayment (pagamento na fatura agregada)',
+                bucketOnListPayment: 'facetas por listPayment (status da lista / liquidação exibida)',
+                invoiceStatus: 'paid | pending — paridade fatura pendente na web',
+                datesPeriodParcelDue: 'expenseListDisplayDueDate — vencimento da ocorrência no período',
+                datesListDisplay: 'expenseListDisplayLabelDate — data exibida na tabela Saídas',
+                datesCardInvoiceDueInCompetence:
+                    'vencimento civil do cartão nesta competência (cabeçalho fatura)',
+                datesSubscriptionNextCycleDue:
+                    'próximo vencimento de ciclo (assinatura); pode ser mês seguinte'
+            }
         },
         summaryStats: {
             monthInvoices: canonicalMoneyAmount(stats.monthInvoices),
@@ -317,10 +477,10 @@ export function buildFinanceInvoicesReadPresentation(
         },
         bucket: {
             amount: invoices.amount,
+            amountFromRoundedLines,
             count: invoices.count,
-            paid: invoices.paid,
-            pending: invoices.pending,
-            partial: invoices.partial
+            onInvoice: bucketFacetsFromPurchases(purchases, (p) => p.invoicePayment.isPaid),
+            onListPayment: bucketFacetsFromPurchases(purchases, (p) => p.listPayment.isPaid)
         },
         bundles,
         purchases

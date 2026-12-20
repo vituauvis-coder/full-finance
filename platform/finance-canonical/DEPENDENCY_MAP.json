@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T20:56:17.740Z",
+  "generatedAt": "2026-12-20T22:15:57.094Z",
   "inputs": [
     "legacy-web/js/core/cash-balance.js",
     "legacy-web/js/core/credit-installments.js",
@@ -114,6 +114,7 @@
     "platform/finance-canonical/src/frentes/dinheiro/domain/walletInstitutions.ts",
     "platform/finance-canonical/src/frentes/dinheiro/domain/walletSummaryStats.ts",
     "platform/finance-canonical/src/frentes/dinheiro/wallet/walletAccountKind.ts",
+    "platform/finance-canonical/src/frentes/invoices/financeInvoicesReadPresentation.ts",
     "platform/finance-canonical/src/frentes/presentation/canonicalMoney.ts",
     "platform/finance-canonical/src/frentes/presentation/canonicalMovementDates.ts",
     "platform/finance-canonical/src/frentes/presentation/canonicalPeriod.ts",

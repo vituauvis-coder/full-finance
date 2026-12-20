@@ -16,13 +16,13 @@ GET /api/finance/invoices/read-only
 | `civilYear` | ano corrente | 1970–2100 |
 | `throughDay` | regra web | Dia civil (meta; não altera competência da fatura) |
 
-### Resposta 200 (versão 1)
+### Resposta 200 (versão 2)
 
 ```json
 {
   "presentation": {
     "meta": {
-      "version": 1,
+      "version": 2,
       "period": "month-12",
       "civilYear": 2026,
       "civilMonth": 12,
@@ -30,7 +30,8 @@ GET /api/finance/invoices/read-only
       "throughDay": 20,
       "currency": "BRL",
       "timeZone": "America/Recife",
-      "competenceMonthKey": "2026-12"
+      "competenceMonthKey": "2026-12",
+      "semantics": { }
     },
     "summaryStats": {
       "monthInvoices": "0.00",
@@ -41,10 +42,10 @@ GET /api/finance/invoices/read-only
     },
     "bucket": {
       "amount": "0.00",
+      "amountFromRoundedLines": "0.00",
       "count": 0,
-      "paid": { "amount": "0.00", "count": 0 },
-      "pending": { "amount": "0.00", "count": 0 },
-      "partial": { "amount": "0.00", "count": 0, "dataAvailable": false }
+      "onInvoice": { "paid": { }, "pending": { } },
+      "onListPayment": { "paid": { }, "pending": { } }
     },
     "bundles": [
       {
@@ -53,7 +54,9 @@ GET /api/finance/invoices/read-only
         "cardName": "Visa",
         "grossAmount": "0.00",
         "netAmount": "0.00",
-        "aggregateStatus": "paid|pending|partial (parcial = linhas com `invoicePayment` pago e pendente na mesma fatura; bruto≠líquido/rateio não implica parcial)",
+        "invoiceStatus": "paid|pending",
+        "aggregateStatus": "paid|pending (igual cabeçalho web; ver `lineSettlementOnInvoice` para mistura de linhas)",
+        "lineSettlementOnInvoice": { "paidCount": 0, "pendingCount": 0, "mixed": false },
         "billing": { "closeDay": 3, "dueDay": 10 },
         "limit": "5000.00",
         "invoiceAmountInPeriod": "80.00",
@@ -67,9 +70,14 @@ GET /api/finance/invoices/read-only
       {
         "id": "…",
         "baseExpenseId": "…",
-        "amount": "0.00",
-        "grossAmount": "0.00",
+        "amounts": {
+          "billedGross": "0.00",
+          "billedNet": "0.00",
+          "purchaseTotal": "0.00"
+        },
         "sharing": { "grossAmount": "100.00", "netAmount": "60.00" },
+        "invoicePayment": { "status": "pending", "isPaid": false },
+        "listPayment": { "status": "pending", "isPaid": false },
         "installmentIndexInPeriod": 3,
         "installmentCountEffective": 6,
         "subscriptionOnCard": false,
@@ -84,7 +92,16 @@ GET /api/finance/invoices/read-only
           }
         ],
         "payment": { "status": "pending", "isPaid": false },
-        "dates": { "competence": "…", "due": "…", "settlement": null, "settlementDetail": {} }
+        "dates": {
+          "competence": "…",
+          "due": "…",
+          "cardInvoiceDueInCompetence": "…",
+          "periodParcelDue": "…",
+          "listDisplay": "…",
+          "subscriptionNextCycleDue": "…",
+          "settlement": null,
+          "settlementDetail": {}
+        }
       }
     ]
   },
@@ -107,11 +124,16 @@ Builder: `buildFinanceInvoicesReadPresentation` em `platform/finance-canonical`.
 - `bundles[]` e `bucket` ≡ `presentation/read-only` v2 (`outflows.buckets.invoices`).
 - `summaryStats.monthInvoices` ≡ `wallet/read-only` (fatura pendente do mês civil).
 
+## Semântica v2 (ressalvas homologação)
+
+Ver [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md).
+
 ## Apple (após aprovação)
 
-1. DTO + adapter espelhando `purchases[].installments` e `installmentIndexInPeriod`.
-2. Substituir `installments: []` em `FinanceCanonicalLedgerAdapter.cardPurchaseDetail`.
-3. Falha de rede: `.failed` — sem mock fabricado no remoto.
+1. DTO + adapter: `invoiceStatus`, `bucket.onInvoice`, `amounts.*`, `installments[]`, datas `cardInvoiceDueInCompetence` vs `subscriptionNextCycleDue`.
+2. Cabeçalho Saídas: `bucket.amountFromRoundedLines`; encadeamento wallet/presentation: `bucket.amount`.
+3. Substituir `installments: []` em `FinanceCanonicalLedgerAdapter.cardPurchaseDetail`.
+4. Falha de rede: `.failed` — sem mock fabricado no remoto.
 
 ## Deploy
 

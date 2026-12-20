@@ -8,7 +8,8 @@
 
 | Papel | SHA | Notas |
 |-------|-----|-------|
-| **Publicado** | `7c30ec3` | `invoices/read-only` v1 + testes pré-deploy |
+| **Valores homologados** | `7c30ec3` | Líquidos 14/14 Web × API |
+| **Publicado (contrato)** | *(checkpoint v2)* | `invoices/read-only` v2 — ressalvas [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md) |
 | Rollback imediato | `cc51ef3` | develop anterior (carteira 5.3 sem invoices API) |
 | Carteira homologada | `cc51ef3` | gate benefício + wallet read-only |
 
@@ -18,7 +19,7 @@
 |-------------|-----------|
 | `npm run build:finance-canonical` | OK |
 | `npm run build:front` | OK |
-| `npm run test:finance-invoices` | **15/15** |
+| `npm run test:finance-invoices` | **17/17** |
 | `npm run test:finance-wallet` | **16/16** |
 | `npm run test:finance-canonical` | **51/51** (incl. cofrinhos presentation) |
 | `finance-calendar-read-presentation.test.js` | **14/14** |
@@ -55,4 +56,6 @@ Checklist estruturado (sem valores pessoais em git): [PHASE5_4_HOMOLOG_WEB_API.m
 
 Competências: **Nov/2026**, **Dez/2026**, **Jan/2027**.
 
-**Apple:** aguarda homologação explícita após develop — sem integração neste deploy.
+**Apple:** valores aprovados em `7c30ec3`; integração liberada após deploy develop com **v2** e revalidação estrutural (sem mudar presentation v2).
+
+**Homologação parcial:** [PHASE5_4_HOMOLOG_WEB_API.md](./PHASE5_4_HOMOLOG_WEB_API.md).
