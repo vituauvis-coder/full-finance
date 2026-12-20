@@ -181,7 +181,7 @@ O servidor local exige `--experimental-strip-types` (via `platform/scripts/run-w
 | Rollback | Republicar revisão anterior de `develop` (sem migrations nesta entrega) |
 | NODE | Garantir `NODE_OPTIONS` com `--experimental-strip-types` e hook no start command Railway (ou empacotar build pré-compilado em fase futura) |
 
-**Estado atual:** parar antes de publicar no Railway (instrução da sprint).
+**Deploy develop (04.4B.2.1):** revisão `eb14e7e` em `portal-financeiro-develop.up.railway.app`; rollback `2e52555`. Homologação com valores reais: procedimento Apple `Docs/local/HOMOLOG_CANONICAL_API_PROCEDURE.md`.
 
 ---
 

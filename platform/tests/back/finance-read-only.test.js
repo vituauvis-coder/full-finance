@@ -217,6 +217,8 @@ test('presentation read-only responde e valida query', async () => {
         assert.equal(ok.status, 200);
         assert.equal(ok.body.presentation.meta.version, 1);
         assert.equal(ok.body.presentation.meta.period, 'month-12');
+        assert.equal(ok.body.presentation.meta.civilMonth, 12);
+        assert.equal(ok.body.presentation.meta.monthIndex, 11);
         assert.equal(ok.body.readOnlyMeta.readOnly, true);
         assert.ok(parseFloat(ok.body.presentation.income.total.amount) >= 6200);
         assert.ok(
@@ -231,6 +233,20 @@ test('presentation read-only responde e valida query', async () => {
             MILLENA
         );
         assert.equal(badPeriod.status, 400);
+        const monthZero = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-0&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(monthZero.status, 400);
+        const nov = await getJson(
+            server,
+            '/api/finance/presentation/read-only?period=month-11&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(nov.status, 200);
+        assert.equal(nov.body.presentation.meta.civilMonth, 11);
+        assert.equal(nov.body.presentation.meta.monthIndex, 10);
     } finally {
         server.close();
     }

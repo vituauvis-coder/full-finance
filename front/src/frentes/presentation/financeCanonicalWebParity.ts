@@ -20,6 +20,7 @@ import { computeMonthWalletFlowTotals } from '../dashboard/domain/monthWalletFlo
 import { roundMoneyHalfUp } from './canonicalMoney';
 import type { BuildFinanceCanonicalPresentationParams } from './financeCanonicalPresentation';
 import { buildFinanceCanonicalPresentation } from './financeCanonicalPresentation';
+import { parseCanonicalCivilPeriod } from './canonicalPeriod';
 
 function parseDashboardBrl(s: string): number {
     const cleaned = String(s ?? '')
@@ -47,8 +48,12 @@ export function compareWebDashboardToCanonicalPresentation(
     allZeroDelta: boolean;
 } {
     const facets = params.facets ?? DEFAULT_DASHBOARD_FACETS;
+    const civil = parseCanonicalCivilPeriod(params.period);
+    if (!civil) {
+        throw new Error('Período inválido');
+    }
     const gainsForIncome = gainsWithSyntheticExpectedSplits({
-        period: params.period,
+        period: civil.internalPeriod,
         civilYear: params.civilYear,
         gains: data.userGains ?? [],
         expenses: data.userExpenses ?? [],
@@ -56,7 +61,7 @@ export function compareWebDashboardToCanonicalPresentation(
         splitBundle: data.expenseSplitRequests
     });
     const dash = computeDashboardMetrics({
-        period: params.period,
+        period: civil.internalPeriod,
         civilYear: params.civilYear,
         facets,
         gains: data.userGains ?? [],
@@ -71,7 +76,7 @@ export function compareWebDashboardToCanonicalPresentation(
         balanceMode: 'month-flow'
     });
 
-    const periodRows = filterExpensesInPeriod(data.userExpenses ?? [], data.userAccounts ?? [], params.period, params.civilYear, {
+    const periodRows = filterExpensesInPeriod(data.userExpenses ?? [], data.userAccounts ?? [], civil.internalPeriod, params.civilYear, {
         paymentStatus: expenseListPaymentStatus()
     });
     const ledgerRows = filterCofrinhoSaidasListRows(
@@ -81,7 +86,7 @@ export function compareWebDashboardToCanonicalPresentation(
         false
     );
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
-    const monthKey = civilMonthKey(params.period, params.civilYear) ?? '';
+    const monthKey = civilMonthKey(civil.internalPeriod, params.civilYear) ?? '';
     const saidasUiTotal = expenseSummaryFromRows(ledgerRows, data.userAccounts ?? [], true, {
         splitRequests,
         allUserExpenses: data.userExpenses ?? null,
@@ -96,7 +101,7 @@ export function compareWebDashboardToCanonicalPresentation(
     const flow = computeMonthWalletFlowTotals(
         data.userExpenses ?? [],
         data.userAccounts ?? [],
-        params.period,
+        civil.internalPeriod,
         params.civilYear,
         data.expenseSplitRequests
     );

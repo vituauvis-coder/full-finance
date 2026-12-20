@@ -5,8 +5,7 @@
 import type { FinanceData, Movement } from '../../lib/types/finance';
 import { filterExpensesInPeriod } from '../../lib/filterExpensesInPeriod';
 import { filterGainsInPeriod } from '../../lib/filterGainsInPeriod';
-import { isCashBalanceAccountType } from '../../lib/accounts';
-import { monthIndexFromPeriod } from '../../lib/period';
+import { daysInCivilMonth, parseCanonicalCivilPeriod } from './canonicalPeriod';
 import { gainMatchesDashboardFacet } from '../../lib/dashboardExpenseFacets';
 import { DEFAULT_DASHBOARD_FACETS } from '../dashboard/domain/dashboardFacetStorage';
 import { computeDashboardMetrics } from '../dashboard/domain/dashboardMetrics';
@@ -29,14 +28,17 @@ import {
     computeWalletSaldoByAccount,
     computeWalletSaldoThroughCivilDay
 } from '../dashboard/domain/walletSaldoByAccount';
-import { walletAccountCashBalance } from '../dinheiro/domain/walletCashBalance';
-import { cashBalanceAccountForDisplay } from '@motor/dinheiro/wallet-institution-functions.js';
+import {
+    buildWalletCatalogCashSlices,
+    sumWalletCatalogCashSlices
+} from './walletCatalogCashSlices';
 import { gainCountsAsIncome } from '../dinheiro/domain/gainIncome';
 import { canonicalMoneyAmount, roundMoneyHalfUp, toCanonicalMoney } from './canonicalMoney';
 
 export const FINANCE_CANONICAL_PRESENTATION_VERSION = 1 as const;
 
 export type BuildFinanceCanonicalPresentationParams = {
+    /** API externa: month-1 … month-12 (mês civil) */
     period: string;
     civilYear: number;
     /** Dia civil de corte (1–31). Omitido = regra web do mês corrente / planejamento. */
@@ -49,7 +51,9 @@ export type BuildFinanceCanonicalPresentationParams = {
 export type FinanceCanonicalPresentation = {
     meta: {
         version: typeof FINANCE_CANONICAL_PRESENTATION_VERSION;
+        /** Query externa month-1 … month-12 */
         period: string;
+        civilMonth: number;
         civilYear: number;
         monthIndex: number;
         throughDay: number;
@@ -64,7 +68,8 @@ export type FinanceCanonicalPresentation = {
                 'aggregateExpenseTotals na lista Saídas sem expenseIsMarkedCofrinho (total principal da aba)';
             balance: 'renda − obrigatório (fixas + faturas); não subtrai extras nem cofrinhos';
             accountBalanceThroughDay: 'computeWalletSaldoThroughCivilDay — extrato liquidado por instituição';
-            availableCashTotal: 'soma de walletAccountCashBalance em contas isCashBalanceAccountType do bundle';
+            availableCashTotal:
+                'Carteira web: buildWalletCatalogGroups + walletDisplayCashBalance (não saldo persistido/global)';
         };
     };
     income: {
@@ -160,20 +165,21 @@ export function buildFinanceCanonicalPresentation(
 ): FinanceCanonicalPresentation {
     const facets = params.facets ?? DEFAULT_DASHBOARD_FACETS;
     const now = params.now ?? new Date();
-    const monthIndex = monthIndexFromPeriod(params.period);
-    if (monthIndex < 0) {
-        throw new Error('Período não suportado no contrato canônico Fase A (use month-N).');
+    const civil = parseCanonicalCivilPeriod(params.period);
+    if (!civil) {
+        throw new Error('Período inválido no contrato canônico (use month-1 … month-12).');
     }
+    const { monthIndex, internalPeriod, externalPeriod, civilMonth } = civil;
     const throughDay = resolveThroughDay(params.civilYear, monthIndex, params.throughDay, now);
     const currency = data.userProfile?.currency ?? 'BRL';
     const splitBundle = data.expenseSplitRequests;
     const splitRequests = acceptedOutgoingSplits(splitBundle);
-    const monthKey = civilMonthKey(params.period, params.civilYear) ?? '';
+    const monthKey = civilMonthKey(internalPeriod, params.civilYear) ?? '';
 
-    const gainsIncome = gainsForPeriod(data, params.period, params.civilYear);
+    const gainsIncome = gainsForPeriod(data, internalPeriod, params.civilYear);
     const gainRowsForStats = filterGainsInPeriod(
         data.userGains ?? [],
-        params.period,
+        internalPeriod,
         params.civilYear,
         { paymentStatus: new Set(['paid', 'unpaid']) },
         {
@@ -187,14 +193,14 @@ export function buildFinanceCanonicalPresentation(
     const flow = computeMonthWalletFlowTotals(
         data.userExpenses ?? [],
         data.userAccounts ?? [],
-        params.period,
+        internalPeriod,
         params.civilYear,
         splitBundle
     );
     const buckets = computeDashboardWalletBuckets(
         data.userExpenses ?? [],
         data.userAccounts ?? [],
-        params.period,
+        internalPeriod,
         params.civilYear,
         splitRequests
     );
@@ -203,7 +209,7 @@ export function buildFinanceCanonicalPresentation(
     const extraBucket = bucketAmount(buckets, 'extra');
     const piggyBucket = bucketAmount(buckets, 'cofrinhos');
 
-    const ledgerRows = ledgerMainRows(data, params.period, params.civilYear).filter(
+    const ledgerRows = ledgerMainRows(data, internalPeriod, params.civilYear).filter(
         (m) => !expenseIsMarkedCofrinho(m)
     );
     const ledgerTotals = aggregateExpenseTotals(ledgerRows, data.userAccounts ?? [], {
@@ -213,7 +219,7 @@ export function buildFinanceCanonicalPresentation(
     });
 
     computeDashboardMetrics({
-        period: params.period,
+        period: internalPeriod,
         civilYear: params.civilYear,
         facets,
         gains: data.userGains ?? [],
@@ -240,29 +246,16 @@ export function buildFinanceCanonicalPresentation(
         now
     });
 
-    const cashAccounts = (data.userAccounts ?? []).filter((a) => isCashBalanceAccountType(a.type));
-    const cashByInstitution = new Map<string, { accountId: string; label: string; amount: number }>();
-    for (const account of cashAccounts) {
-        const inst = cashBalanceAccountForDisplay(account, data.userAccounts ?? []) ?? account;
-        const id = String(inst.id);
-        const bal = walletAccountCashBalance(data, account, now);
-        const label = (inst.name ?? account.name ?? 'Conta').trim() || 'Conta';
-        const prev = cashByInstitution.get(id);
-        if (prev) {
-            prev.amount += bal;
-        } else {
-            cashByInstitution.set(id, { accountId: id, label, amount: bal });
-        }
-    }
-    const cashSlices = [...cashByInstitution.values()]
-        .filter((s) => Math.abs(s.amount) >= 0.005)
-        .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'pt-BR'));
-    const cashTotal = cashSlices.reduce((acc, s) => acc + s.amount, 0);
+    const cashSlices = buildWalletCatalogCashSlices(data, params.civilYear, monthIndex, now).sort(
+        (a, b) => b.amount - a.amount || a.label.localeCompare(b.label, 'pt-BR')
+    );
+    const cashTotal = sumWalletCatalogCashSlices(cashSlices);
 
     return {
         meta: {
             version: FINANCE_CANONICAL_PRESENTATION_VERSION,
-            period: params.period,
+            period: externalPeriod,
+            civilMonth,
             civilYear: params.civilYear,
             monthIndex,
             throughDay,
@@ -278,7 +271,7 @@ export function buildFinanceCanonicalPresentation(
                 balance: 'renda − obrigatório (fixas + faturas); não subtrai extras nem cofrinhos',
                 accountBalanceThroughDay: 'computeWalletSaldoThroughCivilDay — extrato liquidado por instituição',
                 availableCashTotal:
-                    'soma de walletAccountCashBalance em contas isCashBalanceAccountType do bundle'
+                    'walletDisplayCashBalance (Carteira por instituição no mês civil; secundárias 0 salvo entrada no mês)'
             }
         },
         income: {
@@ -342,10 +335,14 @@ export function buildFinanceCanonicalPresentationReferenceChecks(
     params: BuildFinanceCanonicalPresentationParams
 ) {
     const built = buildFinanceCanonicalPresentation(data, params);
+    const civil = parseCanonicalCivilPeriod(params.period);
+    if (!civil) {
+        throw new Error('Período inválido');
+    }
     const flow = computeMonthWalletFlowTotals(
         data.userExpenses ?? [],
         data.userAccounts ?? [],
-        params.period,
+        civil.internalPeriod,
         params.civilYear,
         data.expenseSplitRequests
     );

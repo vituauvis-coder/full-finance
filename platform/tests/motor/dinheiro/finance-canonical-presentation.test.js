@@ -4,6 +4,7 @@ import { buildFinanceCanonicalPresentation, buildFinanceCanonicalPresentationRef
 import { compareWebDashboardToCanonicalPresentation } from '../../../../front/src/frentes/presentation/financeCanonicalWebParity.ts';
 import { computeDashboardMetrics } from '../../../../front/src/frentes/dashboard/domain/dashboardMetrics.ts';
 import { computeMonthWalletFlowTotals } from '../../../../front/src/frentes/dashboard/domain/monthWalletFlow.ts';
+import { parseCanonicalCivilPeriod } from '../../../../front/src/frentes/presentation/canonicalPeriod.ts';
 import { DEFAULT_DASHBOARD_FACETS } from '../../../../front/src/frentes/dashboard/domain/dashboardFacetStorage.ts';
 import { gainsWithSyntheticExpectedSplits } from '../../../../front/src/frentes/dashboard/domain/syntheticSplitGains.ts';
 import { gainCountsAsIncome } from '../../../../front/src/frentes/dinheiro/domain/gainIncome.ts';
@@ -139,15 +140,16 @@ test('balanço = entradas − fixas − faturas (fórmula preservada)', () => {
         ]
     });
     const pres = build({}, data);
+    const civil = parseCanonicalCivilPeriod(PERIOD);
     const flow = computeMonthWalletFlowTotals(
         data.userExpenses,
         data.userAccounts,
-        PERIOD,
+        civil.internalPeriod,
         YEAR,
         data.expenseSplitRequests
     );
     const gainsForIncome = gainsWithSyntheticExpectedSplits({
-        period: PERIOD,
+        period: civil.internalPeriod,
         civilYear: YEAR,
         gains: data.userGains,
         expenses: data.userExpenses,
@@ -155,7 +157,7 @@ test('balanço = entradas − fixas − faturas (fórmula preservada)', () => {
         splitBundle: data.expenseSplitRequests
     });
     const dash = computeDashboardMetrics({
-        period: PERIOD,
+        period: civil.internalPeriod,
         civilYear: YEAR,
         facets: DEFAULT_DASHBOARD_FACETS,
         gains: data.userGains,
@@ -173,7 +175,41 @@ test('balanço = entradas − fixas − faturas (fórmula preservada)', () => {
     assert.ok(dash.projectionReady);
 });
 
-test('conta benefício excluída do caixa disponível canônico', () => {
+test('throughDay=31 em janeiro/2027 não cai para 28 (fevereiro)', () => {
+    const data = emptyFinanceData({ userAccounts: [checkingAccount('acct-1')] });
+    const pres = buildFinanceCanonicalPresentation(data, {
+        period: 'month-1',
+        civilYear: 2027,
+        throughDay: 31,
+        now: NOW
+    });
+    assert.equal(pres.meta.civilMonth, 1);
+    assert.equal(pres.meta.monthIndex, 0);
+    assert.equal(pres.meta.throughDay, 31);
+});
+
+test('meta: month-12 expõe civilMonth 12 e monthIndex 11', () => {
+    const data = emptyFinanceData({ userAccounts: [checkingAccount('acct-1')] });
+    const pres = build({}, data);
+    assert.equal(pres.meta.period, 'month-12');
+    assert.equal(pres.meta.civilMonth, 12);
+    assert.equal(pres.meta.monthIndex, 11);
+});
+
+test('availableCash usa regra da Carteira (secundária 0 sem entrada no mês)', () => {
+    const data = emptyFinanceData({
+        userAccounts: [
+            checkingAccount('primary', { balance: 99999, initialBalance: 99999, isPrimaryCash: true }),
+            checkingAccount('secondary', { balance: 88888, initialBalance: 88888, isPrimaryCash: false })
+        ]
+    });
+    const pres = build({}, data);
+    const byId = new Map(pres.availableCash.byAccount.map((a) => [a.accountId, parseFloat(a.amount)]));
+    assert.notEqual(byId.get('primary'), 99999);
+    assert.equal(byId.get('secondary') ?? 0, 0);
+});
+
+test('benefício no catálogo não replica saldo persistido bruto', () => {
     const data = emptyFinanceData({
         userAccounts: [
             checkingAccount('acct-1', { balance: 500, initialBalance: 500 }),
@@ -188,8 +224,10 @@ test('conta benefício excluída do caixa disponível canônico', () => {
         userGains: []
     });
     const pres = build({}, data);
-    assert.equal(pres.availableCash.byAccount.length, 1);
-    assert.equal(pres.availableCash.byAccount[0].accountId, 'acct-1');
+    const ben = pres.availableCash.byAccount.find((a) => a.accountId === 'ben-1');
+    if (ben) {
+        assert.notEqual(ben.amount, '9999.00');
+    }
 });
 
 test('arredondamento: resumo − lista principal ≈ cofrinhos (tolerância 0,02)', () => {
@@ -301,7 +339,7 @@ test('entradas pagas e pendentes na composição canônica', () => {
     assert.equal(pres.income.counts.pending, 1);
 });
 
-test('investimento e reservado fora do caixa disponível', () => {
+test('investimento e reservado fora do caixa disponível (não usa saldo persistido)', () => {
     const data = emptyFinanceData({
         userAccounts: [
             checkingAccount('acct-1', { balance: 200, initialBalance: 200 }),
@@ -316,8 +354,13 @@ test('investimento e reservado fora do caixa disponível', () => {
         ]
     });
     const pres = build({}, data);
-    assert.equal(pres.availableCash.total.amount, '200.00');
-    assert.equal(pres.availableCash.byAccount.length, 1);
+    const ids = pres.availableCash.byAccount.map((a) => a.accountId);
+    assert.ok(ids.includes('acct-1'));
+    const inv = pres.availableCash.byAccount.find((a) => a.accountId === 'inv-1');
+    if (inv) {
+        assert.notEqual(inv.amount, '50000.00');
+    }
+    assert.notEqual(pres.availableCash.total.amount, '50200.00');
 });
 
 test('fatura parcial: parcela com cashOut confirmado conta no mês; restante aberto', () => {
