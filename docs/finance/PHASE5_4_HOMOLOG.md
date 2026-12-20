@@ -41,5 +41,5 @@ Integração autorizada **somente** após aprovação explícita do usuário (de
 - [x] Diagnóstico e proposta API documentados.
 - [x] Rota e motor implementados localmente.
 - [x] Testes motor + read-only (fingerprint).
-- [ ] Homolog browser develop (aguarda deploy).
+- [ ] Homolog browser develop — status fatura pós `fbd3c57` ([checklist](./PHASE5_4_INVOICE_STATUS_DEPLOY_HOMOLOG.md)).
 - [ ] Apple remoto (aguarda aprovação).

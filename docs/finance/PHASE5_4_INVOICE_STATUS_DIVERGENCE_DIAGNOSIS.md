@@ -167,4 +167,4 @@ Arquivo sugerido: `platform/tests/motor/dinheiro/expense-invoice-bundle-payment.
 - Testes: `platform/tests/motor/dinheiro/expense-invoice-bundle-payment.test.js`.
 - `buildExpenseInvoiceBundles` recebe `now` do contexto canônico (não mais `new Date()` implícito).
 
-**Deploy develop:** somente após aprovação explícita pós-regressão.
+**Deploy develop:** publicado `fbd3c57` (20 dez 2026) — ver [PHASE5_4_INVOICE_STATUS_DEPLOY_HOMOLOG.md](./PHASE5_4_INVOICE_STATUS_DEPLOY_HOMOLOG.md). Homologação final Web × API × Apple: **aguarda OK** da titular.

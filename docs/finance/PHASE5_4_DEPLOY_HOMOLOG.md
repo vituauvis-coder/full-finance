@@ -9,7 +9,8 @@
 | Papel | SHA | Notas |
 |-------|-----|-------|
 | **Valores homologados** | `7c30ec3` | Líquidos 14/14 Web × API |
-| **Publicado develop** | `dc19a53` | `db11b49` + docs; push develop 20 dez 2026 |
+| **Publicado develop** | `fbd3c57` | Status fatura ↔ Extrato — [PHASE5_4_INVOICE_STATUS_DEPLOY_HOMOLOG.md](./PHASE5_4_INVOICE_STATUS_DEPLOY_HOMOLOG.md) |
+| Anterior develop | `dc19a53` | invoices v2 + docs; rollback status: `git push origin dc19a53:develop` |
 | **Contrato invoices** | `db11b49` | `invoices/read-only` **v2** — [PHASE5_4_RESERVATIONS_DIAGNOSIS.md](./PHASE5_4_RESERVATIONS_DIAGNOSIS.md) |
 | Rollback só contrato v2 | `7c30ec3` | invoices v1; líquidos já homologados |
 | Rollback sem invoices API | `cc51ef3` | carteira 5.3 apenas |
