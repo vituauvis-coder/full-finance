@@ -40,4 +40,4 @@ O processo Node em Railway resolve `Intl` como UTC. O calendário já fixa `Amer
 
 ## Apple
 
-Integração C.6 autorizada após esta homologação. Validação final Apple pendente.
+Integração C.6 remota feita após esta homologação. Totais da UI vêm do contrato (`availableCash`, `summaryStats`), sem resomar linhas. Validação final Apple pendente.

@@ -35,15 +35,15 @@ Para **Nov/2026**, **Dez/2026**, **Jan/2027**:
 2. `GET /api/finance/wallet/read-only?period=month-N&civilYear=YYYY&throughDay=D` **com sessão**.
 3. Conferir grupos, `displayCash`, facets, `summaryStats`, e totais iguais a `presentation/read-only`.
 
-**Estado (20 dez 2026):** develop `a6bfa69` publicado. Smoke sem sessão OK. Homolog autenticada **bloqueada** (portal pede login). Sem valores pessoais em git.
+**Estado (20 dez 2026):** homologação autenticada Web × API **aprovada** em develop `a6bfa69` (Nov/Dez 2026, Jan/2027). Ressalvas tratadas em `38697b7`. Detalhe em [PHASE5_3_HOMOLOG_WEB_API.md](./PHASE5_3_HOMOLOG_WEB_API.md). Sem valores pessoais em git.
 
 ## Apple
 
-Integração Swift só depois da homologação autenticada Web × API.
+Integração C.6 remota autorizada após a homologação. Validação final Apple pendente.
 
 ## Critérios de aceite
 
 - [x] Testes automatizados wallet + canonical + read-only.
-- [ ] 3 competências homologadas Web × API com sessão.
-- [ ] Apple remoto sem zeros falsos em erro.
+- [x] 3 competências homologadas Web × API com sessão.
+- [ ] Apple remoto sem zeros falsos em erro — validação final Simulator.
 - [x] Fingerprint: consulta wallet não altera tabelas financeiras.

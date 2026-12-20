@@ -8,7 +8,8 @@
 
 | Papel | SHA | Notas |
 |-------|-----|-------|
-| **Publicado** | `a6bfa69` | wallet read-only v1 + testes pré-deploy |
+| **Publicado** | `38697b7` | ressalvas: arredondamento de faturas, `facetKinds`, fuso `America/Recife` |
+| Homolog autenticada | `a6bfa69` | Web × API aprovada com ressalvas |
 | Rollback imediato | `006b465` | develop anterior (calendário `9735343` + docs) |
 | Contrato inicial | `8b96613` | API v1 aprovada, antes dos gates de teste |
 
@@ -46,8 +47,6 @@ git push origin 006b465:develop
 
 ## Homologação autenticada
 
-**Bloqueada nesta sessão:** o browser develop redireciona para `/login`. Sem sessão não há comparação Web × API.
+**Aprovada** em `a6bfa69` para Nov/2026, Dez/2026 e Jan/2027. Ressalvas registadas em [PHASE5_3_HOMOLOG_WEB_API.md](./PHASE5_3_HOMOLOG_WEB_API.md) e corrigidas em `38697b7`. Sem valores pessoais em git.
 
-Pendente validação do utilizador: Nov/2026, Dez/2026, Jan/2027 — grupos, `displayCash`, facets, `summaryStats`, paridade com `presentation/read-only`. Sem valores pessoais em git.
-
-**Apple:** integração Swift **não iniciada** até homolog autenticada.
+**Apple:** integração C.6 remota em curso; validação final Simulator pendente. Sem escrita, sem produção, sem Fase 5.4.
