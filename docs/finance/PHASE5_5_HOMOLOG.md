@@ -1,6 +1,6 @@
 # Fase 5.5 — Plano de homologação (Extrato)
 
-**Pré-requisito:** revisão aprovada da implementação local + deploy develop (quando autorizado).  
+**Pré-requisito:** deploy develop 5.5 publicado — ver [PHASE5_5_DEPLOY_HOMOLOG.md](./PHASE5_5_DEPLOY_HOMOLOG.md).  
 **Sem PII em git.**
 
 ## API
@@ -11,18 +11,36 @@ GET /api/finance/calendar/read-only?...&ledgerScope=day&ledgerDay=15
 GET /api/finance/calendar/read-only?period=civil-year&civilYear=2026&includeLedger=1&ledgerScope=year
 ```
 
+## Competências obrigatórias
+
+### Novembro/2026
+
+- `period=month-11&civilYear=2026` + `includeLedger=1&ledgerScope=month`
+- Calendário `semantics=cashSaldo`: cada `month.days[d].balanceEnd` = `ledger.dayBalances` (mesmo `throughDay`)
+- Faturas cartão com vencimento em nov — status cabeçalho × extrato (regressão 5.4)
+
+### Dezembro/2026
+
+- Idem `month-12`; cofrinhos viagem no extrato, saída zerada no heatmap `cashFlow`
+- Inter PJ/PF/PicPay — amostra homologada 5.4
+
+### Janeiro/2027
+
+- `month-1&civilYear=2027` — recorrências, VR projetado, competência futura
+- Extrato anual `period=civil-year&civilYear=2026&ledgerScope=year`: soma coerente com meses 1–12
+
 ## Checklist Web × API
 
 | # | Verificação |
 |---|-------------|
-| 1 | Painel Carteira / Resumo — extrato mensal: mesmas linhas que `ledger.lines` (ordem e valores) |
-| 2 | Saldo ao fim do dia na web = `dayBalances[].balanceEnd` |
-| 3 | Recorte dia no calendário = `ledgerScope=day` |
-| 4 | Cofrinho viagem visível no extrato; heatmap `cashFlow` sem duplicar saída |
-| 5 | Fatura agregada no extrato; compras detalhadas via `invoices/read-only` |
-| 6 | Rateio pendente / aceito — flags e líquidos |
-| 7 | Nov/2026, Dez/2026, Jan/2027 — virada de ano e competência futura |
-| 8 | Calendário **sem** `includeLedger` inalterado (v1) |
+| 1 | Extrato mensal web = `ledger.lines` (ordem, ids `day:…`, valores, `pending`) |
+| 2 | Saldo fim do dia web = `dayBalances[].balanceEnd` (`balanceSemantics=cashSaldo`) |
+| 3 | `ledgerScope=day&ledgerDay=N` = recorte do mensal |
+| 4 | Cofrinho viagem; heatmap sem duplicar |
+| 5 | Linhas fatura + `GET invoices/read-only` |
+| 6 | Rateio pendente/aceito; estornos |
+| 7 | Competências nov/dez/2026 e jan/2027 (tabela acima) |
+| 8 | Sem `includeLedger` → `meta.version` 1, sem bloco `ledger` |
 
 ## Regressão obrigatória
 

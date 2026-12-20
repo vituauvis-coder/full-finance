@@ -22,6 +22,7 @@ import { ledgerInvoiceCardIdFromItemId } from '../dashboard/domain/ledgerInvoice
 import { canonicalMoneyAmount, roundMoneyHalfUp } from '../presentation/canonicalMoney';
 import { calendarWalletGains } from '../calendar/calendarWalletGains';
 import type { BuildDayDetailOptions } from '../dashboard/domain/cashHeatmap';
+import { buildCashBalanceMonthDaySections } from '../dashboard/domain/cashBalanceMonthHistory';
 
 export const FINANCE_STATEMENT_LEDGER_PRESENTATION_VERSION = 1 as const;
 
@@ -35,6 +36,8 @@ export type BuildFinanceStatementLedgerParams = {
     filterDay?: number | null;
     /** Ano civil inteiro no escopo `year` (senão só `monthIndex`). */
     fullCivilYear?: boolean;
+    /** Corte civil do mês (paridade calendar/read-only). */
+    throughDay?: number;
     now?: Date;
 };
 
@@ -102,6 +105,8 @@ function serializeLine(
         item.day === 0
             ? `${civilYear}-${String(mi + 1).padStart(2, '0')}-carry`
             : civilDateKey(civilYear, mi, item.day);
+    const amountNum = Number(item.amount);
+    const amountOk = Number.isFinite(amountNum);
     return {
         id: item.id,
         day: item.day,
@@ -109,7 +114,8 @@ function serializeLine(
         civilDate,
         kind: item.kind,
         title: item.title,
-        amount: money(Number(item.amount) || 0),
+        amount: amountOk ? money(amountNum) : null,
+        amountDataAvailable: amountOk,
         bank: item.bank ?? '',
         tag: item.tag ?? '',
         status: item.status ?? '',
@@ -150,7 +156,7 @@ export function buildFinanceStatementLedgerPresentation(
         userProfile: data.userProfile ?? null
     };
 
-    const { civilYear, monthIndex, scope, filterDay } = params;
+    const { civilYear, monthIndex, scope, filterDay, throughDay } = params;
     let raw: LedgerItem[];
     if (scope === 'year') {
         const filterMi = params.fullCivilYear ? undefined : monthIndex;
@@ -223,45 +229,86 @@ export function buildFinanceStatementLedgerPresentation(
         balanceEnd: string;
     }> = [];
 
+    const settledByMonthDay = new Map<
+        number,
+        Map<number, { balanceEnd: number; totalIn: number; totalOut: number }>
+    >();
+
+    const lineDaysByMonth = new Map<number, Set<number>>();
+    for (const line of lines) {
+        if (line.day <= 0) continue;
+        const mi = line.monthIndex ?? monthIndex;
+        const set = lineDaysByMonth.get(mi) ?? new Set<number>();
+        set.add(line.day);
+        lineDaysByMonth.set(mi, set);
+    }
+
+    const yearScopeSparseBalances = scope === 'year' && params.fullCivilYear;
+
     for (const mi of monthsForBalances) {
         const days = ledgerMonthDayNumbers(civilYear, mi, now);
-        const daysInScope =
+        let daysInScope =
             scope === 'day' && mi === monthIndex && filterDay != null ? [filterDay] : days;
+        if (yearScopeSparseBalances) {
+            const withLines = lineDaysByMonth.get(mi);
+            daysInScope = withLines ? daysInScope.filter((d) => withLines.has(d)) : [];
+        }
+        let dayMap = settledByMonthDay.get(mi);
+        if (!dayMap) {
+            const sections = buildCashBalanceMonthDaySections(data, civilYear, mi);
+            dayMap = new Map(
+                sections.map((s) => [
+                    s.day,
+                    { balanceEnd: s.balanceEnd, totalIn: s.totalIn, totalOut: s.totalOut }
+                ])
+            );
+            settledByMonthDay.set(mi, dayMap);
+        }
         for (const day of daysInScope) {
-            const balanceEnd = computeWalletSaldoThroughCivilDay(data, civilYear, mi, day, {
-                gainsInPeriod: walletGains,
-                now
-            });
+            if (throughDay != null && mi === monthIndex && day > throughDay) continue;
+            const fromSection = dayMap.get(day);
+            const snap = fromSection ?? {
+                balanceEnd: computeWalletSaldoThroughCivilDay(data, civilYear, mi, day, {
+                    gainsInPeriod: walletGains,
+                    now
+                }),
+                totalIn: 0,
+                totalOut: 0
+            };
+            const balanceEnd = snap.balanceEnd;
             dayBalances.push({
                 civilDate: civilDateKey(civilYear, mi, day),
                 day,
                 monthIndex: mi,
-                balanceEnd: money(balanceEnd)
+                balanceEnd: money(balanceEnd),
+                balanceSemantics: 'cashSaldo' as const,
+                totalInSettled: money(snap.totalIn),
+                totalOutSettled: money(snap.totalOut)
             });
         }
     }
 
-    const dayGroupsMap = new Map<string, typeof lines>();
+    const dayGroupsMap = new Map<string, string[]>();
     for (const line of lines) {
         const key = line.civilDate ?? '';
         const g = dayGroupsMap.get(key) ?? [];
-        g.push(line);
+        g.push(line.id);
         dayGroupsMap.set(key, g);
     }
+    const balanceByDate = new Map(dayBalances.map((d) => [d.civilDate, d]));
     const dayGroups = [...dayGroupsMap.entries()]
         .sort((a, b) => b[0].localeCompare(a[0]))
-        .map(([civilDate, groupLines]) => {
-            const sample = groupLines[0]!;
-            const bal = dayBalances.find(
-                (d) => d.civilDate === civilDate || (sample.day === d.day && sample.monthIndex === d.monthIndex)
-            );
+        .map(([civilDate, lineIds]) => {
+            const bal = balanceByDate.get(civilDate);
+            const sampleLine = lines.find((l) => l.civilDate === civilDate);
             return {
                 civilDate,
-                day: sample.day,
-                monthIndex: sample.monthIndex ?? monthIndex,
+                day: sampleLine?.day ?? bal?.day ?? 0,
+                monthIndex: sampleLine?.monthIndex ?? bal?.monthIndex ?? monthIndex,
                 balanceEnd: bal?.balanceEnd ?? null,
-                lineCount: groupLines.length,
-                lines: groupLines
+                balanceSemantics: bal ? ('cashSaldo' as const) : null,
+                lineCount: lineIds.length,
+                lineIds
             };
         });
 
@@ -274,8 +321,10 @@ export function buildFinanceStatementLedgerPresentation(
             sources: {
                 items: 'buildMonthLedgerItems | buildYearLedgerItems',
                 enrich: 'enrichLedgerExtratoItems(ForYear)',
-                dayBalance: 'computeWalletSaldoThroughCivilDay',
-                carry: 'walletMonthFlowCarryBeforeCivilMonth'
+                dayBalance:
+                    'cashSaldo: buildCashBalanceMonthDaySections (mês) ou saldo por dia com movimento (ano civil)',
+                carry: 'walletMonthFlowCarryBeforeCivilMonth',
+                dayGroups: 'agrupamento por civilDate; lineIds referenciam ledger.lines (sem duplicar payload)'
             }
         },
         carry: carryItem

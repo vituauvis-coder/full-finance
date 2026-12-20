@@ -56,17 +56,30 @@ export function buildYearLedgerItems(
             : Array.from({ length: 12 }, (_, i) => i);
     const out: LedgerItem[] = [];
     const now = new Date();
+    const extrato = Boolean(dayDetailOptions?.extrato);
+    const cashSaldo = Boolean(dayDetailOptions?.cashSaldo);
+    const useSplits =
+        (extrato || cashSaldo) && (dayDetailOptions?.splitRequests?.length ?? 0) > 0;
     for (const monthIndex of months) {
-        for (const day of ledgerMonthDayNumbers(year, monthIndex, now)) {
-            for (const it of buildDayDetailItemsTyped(
-                expenses,
-                gains,
-                accounts,
-                year,
-                monthIndex,
-                day,
-                dayDetailOptions
-            )) {
+        const days = ledgerMonthDayNumbers(year, monthIndex, now);
+        const byDay = buildMonthDayDetailItemsMap(
+            expenses,
+            gains,
+            accounts,
+            year,
+            monthIndex,
+            {
+                includeCofrinhoOutflows: extrato,
+                extrato,
+                cashSaldo,
+                splitRequests: useSplits ? dayDetailOptions?.splitRequests : undefined,
+                allExpenses: expenses,
+                userProfile: dayDetailOptions?.userProfile ?? null
+            },
+            days
+        );
+        for (const [day, rowItems] of byDay) {
+            for (const it of rowItems) {
                 out.push({ ...it, id: `${monthIndex}:${day}:${it.id}`, day, monthIndex });
             }
         }

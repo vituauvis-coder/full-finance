@@ -298,6 +298,7 @@ export function buildFinanceCalendarReadPresentation(
             scope: ledgerScope,
             filterDay,
             fullCivilYear,
+            throughDay,
             now
         });
     }
