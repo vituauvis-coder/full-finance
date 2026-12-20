@@ -7,7 +7,7 @@
 
 | Papel | SHA | Notas |
 |-------|-----|-------|
-| **Publicada (`origin/develop`)** | `3db493e` | Fase 4 completa + verificador baseline + fix teste loader |
+| **Publicada (`origin/develop`)** | `8b4c621` → docs `ac9757f` | Fase 4; homolog autenticada registrada abaixo |
 | Rollback imediato | `bf2e40b` | Último develop pré-Fase 4 (loader TS + `front/src`) |
 | Rollback funcional 5A.2 | `3480797` | Sem Fase 4; canônico v2 homologado anteriormente |
 
@@ -71,11 +71,19 @@ Smoke 401 **não** substitui homologação financeira autenticada.
 
 ---
 
-## Homologação autenticada
+## Homologação autenticada (aprovada)
 
-**Pendente:** comparar Nov/Dez 2026 e Jan/2027 (indicadores + listas v2) com sessão web — não disponível nesta sessão automatizada.
+| Competência | Escopo da comparação | Resultado |
+|-------------|----------------------|-----------|
+| Nov/2026 | Indicadores canônicos v1/v2 | Preservados pós-deploy |
+| Dez/2026 | **JSON integral** presentation read-only | Idêntico ao pré-deploy (**exceto** `asOfInstant`) |
+| Jan/2027 | Indicadores canônicos v1/v2 | Preservados pós-deploy |
 
-**Apple:** nenhuma alteração Swift neste deploy; contrato v2 inalterado (`ce45436` / checkpoint `b401c97`).
+Valores financeiros pessoais **não** foram gravados em arquivos versionados.
+
+**Apple:** nenhuma alteração Swift no deploy Fase 4; contrato v2 inalterado.
+
+**Fase 4 encerrada** — início Fase 5.1 (Cofrinhos) em branch local; sem novo deploy Railway até revisão 5.1.
 
 ---
 
@@ -83,7 +91,7 @@ Smoke 401 **não** substitui homologação financeira autenticada.
 
 - Artefato `platform/dist/finance-canonical` gerado no build Nixpacks (não versionado no Git).
 - Bridges `@legacy/*` permanecem no bundle (evolução pós-Fase 4).
-- Fase 5 **não iniciada**; escrita financeira **não** habilitada.
+- Fase 5.1 em desenvolvimento local; escrita financeira **não** habilitada.
 
 ---
 

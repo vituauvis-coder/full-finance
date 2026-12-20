@@ -22,7 +22,7 @@
     "build:front": "NODE_OPTIONS=--max-old-space-size=4096 vite build --config front/vite.config.ts",
     "build:finance-canonical": "node platform/scripts/build-finance-canonical.mjs",
     "pretest:finance-canonical": "npm run build:finance-canonical",
-    "test:finance-canonical": "node --import ./platform/scripts/register-front-ts-hook.mjs --test platform/tests/motor/dinheiro/finance-canonical-presentation.test.js platform/tests/motor/dinheiro/finance-canonical-equivalence.test.js platform/tests/back/finance-canonical-loader-no-hook.test.js",
+    "test:finance-canonical": "node --import ./platform/scripts/register-front-ts-hook.mjs --test platform/tests/motor/dinheiro/finance-canonical-presentation.test.js platform/tests/motor/dinheiro/finance-canonical-equivalence.test.js platform/tests/motor/dinheiro/cofrinho-read-presentation.test.js platform/tests/back/finance-canonical-loader-no-hook.test.js",
     "test:finance-read-only": "node --test platform/tests/back/finance-read-only.test.js",
     "preview": "vite preview",
     "db:backup": "node platform/scripts/run-with-pg-tools.mjs platform/scripts/db-backup-cli.mjs",

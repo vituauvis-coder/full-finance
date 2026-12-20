@@ -1,5 +1,8 @@
 import { buildFinanceDataPayloadReadOnly } from '../finance-data-bundle.js';
-import { buildFinanceCanonicalPresentationFromBundle } from '../finance-canonical-loader.js';
+import {
+    buildFinanceCanonicalPresentationFromBundle,
+    buildCofrinhoReadPresentationFromBundle
+} from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
     getTripForUserReadOnly,
@@ -65,6 +68,32 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
         } catch (e) {
             console.error('GET /api/finance/presentation/read-only', e);
             res.status(500).json({ error: e.message || 'Erro ao montar apresentação financeira' });
+        }
+    });
+
+    /**
+     * Fase 5.1 — Cofrinhos read-only (motores compartilhados; escopo de despesas = utilizador).
+     * Query: throughYearMonth=YYYY-MM (opcional, default 9999-12).
+     */
+    app.get('/api/finance/cofrinhos/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = req.session.userId;
+            const throughYearMonth = String(req.query.throughYearMonth || '9999-12').trim();
+            if (!/^\d{4}-\d{2}$/.test(throughYearMonth)) {
+                return res.status(400).json({ error: 'throughYearMonth inválido (YYYY-MM)' });
+            }
+            const bundle = await buildFinanceDataPayloadReadOnly(uid);
+            const presentation = await buildCofrinhoReadPresentationFromBundle(bundle, {
+                userId: uid,
+                throughYearMonth
+            });
+            res.json({
+                presentation,
+                readOnlyMeta: bundle.readOnlyMeta ?? null
+            });
+        } catch (e) {
+            console.error('GET /api/finance/cofrinhos/read-only', e);
+            res.status(500).json({ error: e.message || 'Erro ao montar leitura Cofrinhos' });
         }
     });
 

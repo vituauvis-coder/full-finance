@@ -13,3 +13,10 @@ export {
 export {
     compareWebDashboardToCanonicalPresentation
 } from './src/frentes/presentation/financeCanonicalWebParity.ts';
+
+export {
+    buildCofrinhoReadPresentation,
+    COFRINHO_READ_PRESENTATION_VERSION,
+    type BuildCofrinhoReadParams,
+    type CofrinhoReadPresentation
+} from './src/frentes/cofrinho/cofrinhoReadPresentation.ts';

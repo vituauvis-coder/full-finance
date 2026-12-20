@@ -31,3 +31,13 @@ export async function financeCanonicalPresentationVersion() {
     const mod = await loadModule();
     return mod.FINANCE_CANONICAL_PRESENTATION_VERSION;
 }
+
+export async function buildCofrinhoReadPresentationFromBundle(financeData, params) {
+    const mod = await loadModule();
+    return mod.buildCofrinhoReadPresentation(financeData, params);
+}
+
+export async function cofrinhoReadPresentationVersion() {
+    const mod = await loadModule();
+    return mod.COFRINHO_READ_PRESENTATION_VERSION;
+}
