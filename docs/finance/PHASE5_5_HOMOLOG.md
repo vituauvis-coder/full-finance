@@ -48,7 +48,10 @@ Presentation v2, wallet v1, calendar v1 (sem flag), invoices v2, cofrinhos v2 �
 
 ## Resultado
 
-| Data | Aprovador | Web × API | Apple | Deploy develop |
-|------|-----------|-----------|-------|----------------|
-| 20 dez 2026 | Titular | 🔶 Parcial [dez/2026](./PHASE5_5_HOMOLOG_PARTIAL_DEC2026.md) → correção status publicada develop | 🔲 | Ver [DEPLOY_HOMOLOG](./PHASE5_5_DEPLOY_HOMOLOG.md) |
-| | | 🔲 Re-homolog Nov/Dez/2026 + Jan/2027 (titular, pós-deploy) | | |
+| Competência | Web × API | Notas |
+|-------------|-----------|--------|
+| **Dez/2026** | ✅ Aprovado | [Re-homolog](./PHASE5_5_HOMOLOG_REAUTH_DEC2026.md) — 29/29, 12/12 saldos, 9/9 fixas |
+| **Jan/2027** | ✅ Aprovado | 12/12, 7/7 saldos, entrada prevista pendente OK |
+| **Nov/2026** | ⏳ Pendente | Timeout 10 s na ferramenta — [investigação](./PHASE5_5_NOV_2026_PERF_INVESTIGATION.md) |
+
+Deploy develop: `4c6f292` · Apple / escrita / 5.6 / produção: **bloqueados** até fechar nov/2026.
