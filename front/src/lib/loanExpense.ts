@@ -1,3 +1,2 @@
-export { isLoanExpense } from '@motor/dinheiro/loan-expense.js';
-
-export const EXPENSE_LOAN_PAYMENT_VALUE = '__expense_loan__';
+/** Reexport Fase 4 — implementação em platform/finance-canonical/src */
+export * from '../../../platform/finance-canonical/src/lib/loanExpense.ts';

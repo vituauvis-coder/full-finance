@@ -8,8 +8,8 @@ export {
     FINANCE_CANONICAL_PRESENTATION_VERSION,
     type BuildFinanceCanonicalPresentationParams,
     type FinanceCanonicalPresentation
-} from '../../front/src/frentes/presentation/financeCanonicalPresentation.ts';
+} from './src/frentes/presentation/financeCanonicalPresentation.ts';
 
 export {
     compareWebDashboardToCanonicalPresentation
-} from '../../front/src/frentes/presentation/financeCanonicalWebParity.ts';
+} from './src/frentes/presentation/financeCanonicalWebParity.ts';

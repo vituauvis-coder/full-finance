@@ -6,7 +6,10 @@ nixPkgs = ["postgresql"]
 NIXPACKS_NODE_VERSION = "22"
 
 [phases.build]
-cmds = ["NODE_OPTIONS=--max-old-space-size=4096 npm run build:front"]
+cmds = [
+  "npm run build:finance-canonical",
+  "NODE_OPTIONS=--max-old-space-size=4096 npm run build:front"
+]
 
 [start]
 cmd = "npm start"

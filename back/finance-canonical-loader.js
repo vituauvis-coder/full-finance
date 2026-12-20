@@ -2,13 +2,21 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { existsSync } from 'node:fs';
+
 const loaderDir = path.dirname(fileURLToPath(import.meta.url));
-const distUrl = pathToFileURL(path.join(loaderDir, '../platform/dist/finance-canonical/index.mjs')).href;
+const distPath = path.join(loaderDir, '../platform/dist/finance-canonical/index.mjs');
+const distUrl = pathToFileURL(distPath).href;
 
 let cached;
 
 async function loadModule() {
     if (!cached) {
+        if (!existsSync(distPath)) {
+            throw new Error(
+                'finance-canonical: bundle ausente em platform/dist/finance-canonical/index.mjs — rode npm run build:finance-canonical'
+            );
+        }
         cached = await import(distUrl);
     }
     return cached;

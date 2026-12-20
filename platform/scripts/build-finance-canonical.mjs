@@ -51,9 +51,15 @@ const result = await esbuild.build({
 fs.writeFileSync(metafile, JSON.stringify(result.metafile, null, 2));
 
 const inputs = Object.keys(result.metafile.inputs).sort();
+const frontDeps = inputs.filter((p) => p.includes('front/src'));
 fs.writeFileSync(
     path.join(root, 'platform/finance-canonical/DEPENDENCY_MAP.json'),
-    JSON.stringify({ generatedAt: new Date().toISOString(), inputs }, null, 2)
+    JSON.stringify({ generatedAt: new Date().toISOString(), inputs, frontSrcDeps: frontDeps }, null, 2)
 );
+
+if (frontDeps.length > 0) {
+    console.error('finance-canonical: bundle ainda referencia front/src:', frontDeps);
+    process.exit(1);
+}
 
 console.log(`finance-canonical: ${inputs.length} módulos → ${path.join(outdir, 'index.mjs')}`);

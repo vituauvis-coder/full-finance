@@ -25,8 +25,13 @@ const hookRegister = path.join(root, 'platform/scripts/register-front-ts-hook.mj
 const hookImport = `--import ${pathToFileURL(hookRegister).href}`;
 const nodeOptions = env.NODE_OPTIONS ?? '';
 const parts = [nodeOptions];
-if (!nodeOptions.includes('front-ts-resolve-hook.mjs')) parts.push(hookImport);
-if (!nodeOptions.includes('--experimental-strip-types')) parts.push('--experimental-strip-types');
+const entryBase = path.basename(target);
+const isBackRuntime = entryBase === 'index.js' && target.includes(`${path.sep}back${path.sep}`);
+const hookRequested =
+    env.MEU_MUNDO_FRONT_TS_HOOK === '1' ||
+    (!isBackRuntime && env.MEU_MUNDO_FRONT_TS_HOOK !== '0');
+if (hookRequested && !nodeOptions.includes('front-ts-resolve-hook.mjs')) parts.push(hookImport);
+if (hookRequested && !nodeOptions.includes('--experimental-strip-types')) parts.push('--experimental-strip-types');
 env.NODE_OPTIONS = parts.filter(Boolean).join(' ').trim();
 
 const child = spawn(process.execPath, [target], {

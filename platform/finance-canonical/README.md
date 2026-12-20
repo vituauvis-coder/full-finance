@@ -7,7 +7,7 @@
 | Entrada `index.ts` | Em `platform/finance-canonical/` |
 | Artefato runtime | `platform/dist/finance-canonical/index.mjs` (esbuild bundle) |
 | Mapa de deps | `DEPENDENCY_MAP.json` (gerado no build) |
-| Código físico | Ainda em `front/src/` — **bundle** desacopla o backend; migração física módulo a módulo é incremental pós-equivalência |
+| Código físico | `platform/finance-canonical/src/` — `front/src` mantém reexports + módulos só-browser |
 
 ## Build
 

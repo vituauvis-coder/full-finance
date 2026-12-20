@@ -1,11 +1,2 @@
-import { sumInPeriod as sumInPeriodMotor } from '@motor/dinheiro/dashboard-period.js';
-import type { Movement } from '../../../lib/types/finance';
-
-export function sumInPeriod(
-    items: Movement[],
-    start: Date,
-    end: Date,
-    predicate: (m: Movement) => boolean
-) {
-    return sumInPeriodMotor(items, start, end, predicate);
-}
+/** Reexport Fase 4 — implementação em platform/finance-canonical/src */
+export * from '../../../../../platform/finance-canonical/src/frentes/dashboard/domain/periodTotals.ts';

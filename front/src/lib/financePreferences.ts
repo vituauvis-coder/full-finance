@@ -1,11 +1,2 @@
-export {
-    calendarDayKeyFromDate,
-    isPeriodConfirmedForDebit,
-    monthKeyFromDate,
-    parseCashOutConfirmedPeriods,
-    getFinancePreferences,
-    DEFAULT_FINANCE_PREFERENCES,
-    shouldDeferCreditCardCashOut,
-    shouldDeferLoanCashOut,
-    shouldDeferMonthlyFixedCashOut
-} from '@motor/dinheiro/finance-preferences.js';
+/** Reexport Fase 4 — implementação em platform/finance-canonical/src */
+export * from '../../../platform/finance-canonical/src/lib/financePreferences.ts';

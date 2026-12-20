@@ -1,15 +1,15 @@
 import type { DashboardFacets } from '../../../lib/types/finance';
+import {
+    DEFAULT_DASHBOARD_FACETS,
+    REPORTS_DASHBOARD_FLOW_FACETS_KEY
+} from '../../../../../platform/finance-canonical/src/frentes/dashboard/domain/dashboardFacetDefaults';
 
-export const REPORTS_DASHBOARD_FLOW_FACETS_KEY = 'reports.dashboard.flowFacetKeys';
+export { DEFAULT_DASHBOARD_FACETS, REPORTS_DASHBOARD_FLOW_FACETS_KEY };
+
 const LEGACY_EXPENSE_KEY = 'reports.dashboard.expenseFacetKeys';
 
 const EXPENSE_FACETS = new Set(['fixed', 'recurring', 'credit', 'pix', 'paid', 'unpaid']);
 const GAIN_FACETS = new Set(['paid', 'unpaid']);
-
-export const DEFAULT_DASHBOARD_FACETS: DashboardFacets = {
-    gains: new Set(['paid', 'unpaid']),
-    expenses: new Set(['paid', 'unpaid'])
-};
 
 function filterExpenseKeys(arr: unknown): DashboardFacets['expenses'] {
     if (!Array.isArray(arr)) return new Set();
