@@ -38,7 +38,7 @@
 
 | Suíte | Pass |
 |-------|------|
-| `finance-notifications-*` (homolog-fixes + invoice-competence) | 19 |
+| `finance-notifications-*` (homolog-fixes + invoice-competence) | 30 |
 | `finance-read-only.test.js` (fingerprint) | 11 |
 | `test:finance-canonical` | 51 |
 | `test:finance-flux` / `statement` / `wallet` / `invoices` | 28 / 23 / 16 / 22 |
