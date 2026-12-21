@@ -54,4 +54,4 @@ Presentation v2, wallet v1, calendar v1 (sem flag), invoices v2, cofrinhos v2 �
 | **Jan/2027** | ✅ Aprovado | 12/12, 7/7 saldos, entrada prevista pendente OK |
 | **Nov/2026** | ⏳ Pendente | Timeout 10 s na ferramenta — [investigação](./PHASE5_5_NOV_2026_PERF_INVESTIGATION.md) |
 
-Deploy develop: `4c6f292` · Apple / escrita / 5.6 / produção: **bloqueados** até fechar nov/2026.
+Deploy develop: **`1deb4e3`** (perf) · rollback `4c6f292` · Re-homolog: [PHASE5_5_POST_DEPLOY_REHOMOLOG.md](./PHASE5_5_POST_DEPLOY_REHOMOLOG.md) · Apple / escrita / 5.6 / produção: **bloqueados** até homolog final titular.

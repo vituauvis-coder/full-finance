@@ -78,6 +78,16 @@ Correlacionar `time_total` com `calendar-read-only-timing` e tamanho do payload.
 3. `meta.perf` só com `FINANCE_CALENDAR_TIMING=1` (evita drift de contrato em produção).
 4. Homologação **nov/2026** na API develop permanece pendente até medição autenticada pós-merge.
 
+## Dívida técnica (roadmap — sem novo trabalho sem evidência)
+
+| Item | Impacto | Direção futura (não escopo deste deploy) |
+|------|---------|------------------------------------------|
+| Bundle read-only integral | `bundleDbMs` | Fatiar carga por competência / projeção incremental |
+| Cardinalidade alta (5k+ mov.) | `presentationMs` / serialização | Perfil real + medição Railway antes de novo patch |
+| Ano civil + ledger | 12× cache mensal | Aceitável após fix O(dias²); monitorar |
+
+**Deploy develop:** `1deb4e3` — rollback `4c6f292`.
+
 ## Status homologação
 
 - Dez/jan: aprovados (docs anteriores).
