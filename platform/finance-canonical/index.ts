@@ -51,3 +51,19 @@ export {
     type BuildFinanceInvoicesReadParams,
     type FinanceInvoicesReadPresentation
 } from './src/frentes/invoices/financeInvoicesReadPresentation.ts';
+
+export {
+    buildFinanceFluxReadPresentation,
+    FINANCE_FLUX_READ_PRESENTATION_VERSION,
+    type FinanceFluxReadPresentation
+} from './src/frentes/flux/financeFluxReadPresentation.ts';
+
+export type { BuildFinanceFluxReadParams } from './src/frentes/flux/financeFluxReadParams.ts';
+
+export {
+    buildYearFluxSeries,
+    buildSelectedMonthDailySeries
+} from './src/frentes/dashboard/domain/fluxSeries.ts';
+
+export { gainsWithSyntheticExpectedSplits } from './src/frentes/dashboard/domain/syntheticSplitGains.ts';
+export { acceptedOutgoingSplits } from './src/frentes/dashboard/domain/splitRequestsForBalance.ts';

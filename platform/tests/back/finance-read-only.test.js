@@ -481,6 +481,53 @@ test('invoices read-only: contrato v2 e paridade presentation bundles', async ()
     }
 });
 
+test('flux read-only: contrato v1 year/month e includeBalanceSeries', async () => {
+    const server = await startTestServer();
+    try {
+        const unauth = await getJson(server, '/api/finance/flux/read-only?scope=year&civilYear=2026');
+        assert.equal(unauth.status, 401);
+
+        const year = await getJson(server, '/api/finance/flux/read-only?scope=year&civilYear=2026', MILLENA);
+        assert.equal(year.status, 200);
+        assert.equal(year.body.presentation.meta.version, 1);
+        assert.equal(year.body.presentation.meta.scope, 'year');
+        assert.equal(year.body.presentation.meta.semantics, 'fluxChart');
+        assert.equal(year.body.presentation.meta.includeBalanceSeries, false);
+        assert.equal(year.body.presentation.series.labels.length, 12);
+        assert.equal(year.body.presentation.series.balanceEnd, undefined);
+        assert.ok(year.body.presentation.series.gains.every((c) => c.dataAvailable === true));
+        assert.equal(year.body.readOnlyMeta.readOnly, true);
+
+        const month = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=month&period=month-12&civilYear=2026&throughDay=20',
+            MILLENA
+        );
+        assert.equal(month.status, 200);
+        assert.equal(month.body.presentation.meta.scope, 'month');
+        assert.equal(month.body.presentation.meta.throughDay, 20);
+        assert.equal(month.body.presentation.series.labels.length, 20);
+
+        const withBal = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=year&civilYear=2026&includeBalanceSeries=1',
+            MILLENA
+        );
+        assert.equal(withBal.status, 200);
+        assert.equal(withBal.body.presentation.meta.includeBalanceSeries, true);
+        assert.equal(withBal.body.presentation.series.balanceEnd.length, 12);
+
+        const badScope = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=month&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(badScope.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
     const server = await startTestServer();
     try {

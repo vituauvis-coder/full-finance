@@ -7,7 +7,8 @@ import {
     buildCofrinhoReadPresentationFromBundle,
     buildFinanceCalendarReadPresentationFromBundle,
     buildFinanceWalletReadPresentationFromBundle,
-    buildFinanceInvoicesReadPresentationFromBundle
+    buildFinanceInvoicesReadPresentationFromBundle,
+    buildFinanceFluxReadPresentationFromBundle
 } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
@@ -308,6 +309,52 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 return res.status(400).json({ error: msg });
             }
             console.error('GET /api/finance/invoices/read-only', e);
+            res.status(500).json({ error: msg });
+        }
+    });
+
+    /**
+     * Fase 5.6 — Gráficos e fluxos read-only v1.
+     * Query: scope=year|month&civilYear=2026&period=month-12 (month)&throughDay=&includeBalanceSeries=0|1
+     */
+    app.get('/api/finance/flux/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = String(req.session.userId ?? '').trim();
+            if (!uid) {
+                return res.status(401).json({ error: 'Não autenticado' });
+            }
+            const scope = String(req.query.scope || 'year').trim();
+            const civilYear = parseInt(String(req.query.civilYear || new Date().getFullYear()), 10);
+            const period = req.query.period != null ? String(req.query.period).trim() : undefined;
+            const throughDayRaw = req.query.throughDay;
+            const throughDay =
+                throughDayRaw == null || throughDayRaw === ''
+                    ? undefined
+                    : parseInt(String(throughDayRaw), 10);
+            const includeBalanceSeriesRaw = String(req.query.includeBalanceSeries ?? '').trim();
+            const includeBalanceSeries =
+                includeBalanceSeriesRaw === '1' ||
+                includeBalanceSeriesRaw.toLowerCase() === 'true' ||
+                includeBalanceSeriesRaw.toLowerCase() === 'yes';
+
+            const payload = await withReadOnlyTransaction(async () => {
+                const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
+                const presentation = await buildFinanceFluxReadPresentationFromBundle(bundle, {
+                    scope,
+                    civilYear,
+                    period,
+                    throughDay,
+                    includeBalanceSeries
+                });
+                return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
+            });
+            res.json(payload);
+        } catch (e) {
+            const msg = e.message || 'Erro ao montar leitura de fluxo financeiro';
+            if (/inválido|obrigatório|scope/i.test(msg)) {
+                return res.status(400).json({ error: msg });
+            }
+            console.error('GET /api/finance/flux/read-only', e);
             res.status(500).json({ error: msg });
         }
     });
