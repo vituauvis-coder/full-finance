@@ -36,7 +36,7 @@
 |-------|-----|--------|
 | **Rollback develop (pré-perf)** | `4c6f292` | Último homolog dez/jan sem otimização `dayBalances` |
 | **Rollback develop (pré-status-fix)** | `b16038b` | 5.5 ledger sem `applyOfficial…` |
-| **Deploy develop atual** | **`1deb4e3`** | Perf O(dias²)→passe único + timing rota; docs pós-publicação no push |
+| **Deploy develop atual** | **`1deb4e3`** (tip branch `f51a0e5` docs) | Publicado 21 dez 2026 — perf + timing rota |
 | Anterior develop | `4c6f292` | `liquidated` + homolog re-auth dez/jan |
 
 ### Rollback develop
