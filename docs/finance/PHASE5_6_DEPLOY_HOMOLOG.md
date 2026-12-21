@@ -44,16 +44,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$BASE/api/finance/invoices/read-only"
 
 ## Homolog Web × API (autenticada — titular)
 
+**Parcial (20 dez 2026):** [PHASE5_6_HOMOLOG_PARTIAL.md](./PHASE5_6_HOMOLOG_PARTIAL.md) · Diagnóstico saldo: [PHASE5_6_SALDO_FLUX_DIAGNOSIS.md](./PHASE5_6_SALDO_FLUX_DIAGNOSIS.md)
+
 | Competência | Fluxo anual net/séries | Fluxo diário mês | `includeBalanceSeries=1` | Latência anotada |
 |-------------|------------------------|------------------|--------------------------|------------------|
-| Nov/2026 | | | | |
-| Dez/2026 | | | | |
-| Jan/2027 | | | | |
-| Ano 2026 / 2027 | | | | |
+| Nov/2026 | OK (amostra) | OK | Divergente | titular |
+| Dez/2026 | OK | OK | Divergente | titular |
+| Jan/2027 | OK | OK | Divergente | titular |
 
 Comparar dashboard `useFinancialFluxChart` (facetas padrão, sem filtro de categoria) vs payload API.
 
-**Apple 5.6:** bloqueado até OK desta homolog.
+**Apple 5.6:** bloqueado até homolog completa (`balanceEnd` + reconciliação dez).
 
 ## Rollback develop
 
