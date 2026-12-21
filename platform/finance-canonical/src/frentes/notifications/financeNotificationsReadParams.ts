@@ -4,6 +4,11 @@ export type BuildFinanceNotificationsReadParams = {
     upcomingLimit?: number;
     /** Testes e homolog — default `new Date()`. */
     now?: Date;
+    /**
+     * Gastos elevados (legado `header-notifications.js`) — **desligado** por padrão até confirmação de produto.
+     * Habilitar só com `FINANCE_NOTIFICATIONS_LEGACY_SPENDING=1` no Node.
+     */
+    includeLegacySpendingAlerts?: boolean;
 };
 
 export function parseNotificationsHorizonDays(raw: unknown, fallback = 14): number {

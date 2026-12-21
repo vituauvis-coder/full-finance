@@ -56,9 +56,11 @@
 
 ## Contadores
 
-- **`unreadPersistedCount`:** apenas `sections.persisted` com `readState === 'unread'`.
-- **`bellCount`:** persisted (não lidas) + todos `derivedAlerts` e `actionRequired` com `readState !== 'read'` (informativos usam `not_applicable` e **entram** no sino — paridade React).
+- **`unreadPersistedCount`:** apenas `sections.persisted` com `readState === 'unread'` (não é o badge).
+- **`bellCount` / `bandejaEligibleCount`:** persisted (não lidas) + `derivedAlerts` + `actionRequired` com `readState !== 'read'`.
 - **`upcomingCommitments`:** não entra em `bellCount`.
+- **`meta.legacySpendingAlerts`:** `disabled` por padrão; `FINANCE_NOTIFICATIONS_LEGACY_SPENDING=1` para legado.
+- **`referenceAt`:** recusado em `NODE_ENV=production` mesmo com `FINANCE_ALLOW_TEST_CLOCK`.
 
 ## Erros
 

@@ -400,7 +400,10 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
             } catch (e) {
                 return res.status(400).json({ error: e.message || 'Parâmetros inválidos' });
             }
-            if (notifParams.now && process.env.FINANCE_ALLOW_TEST_CLOCK !== '1') {
+            if (
+                notifParams.now &&
+                (process.env.FINANCE_ALLOW_TEST_CLOCK !== '1' || process.env.NODE_ENV === 'production')
+            ) {
                 return res.status(400).json({ error: 'referenceAt não permitido' });
             }
 
@@ -415,10 +418,11 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 if (routeTiming) routeTiming.bundleDbMs = Date.now() - bundleT0;
 
                 const presT0 = Date.now();
-                const presentation = await buildFinanceNotificationsReadPresentationFromBundle(
-                    bundle,
-                    notifParams
-                );
+                const presentation = await buildFinanceNotificationsReadPresentationFromBundle(bundle, {
+                    ...notifParams,
+                    includeLegacySpendingAlerts:
+                        process.env.FINANCE_NOTIFICATIONS_LEGACY_SPENDING === '1'
+                });
                 if (routeTiming) {
                     routeTiming.presentationMs = Date.now() - presT0;
                     if (presentation?.meta?.perf) {

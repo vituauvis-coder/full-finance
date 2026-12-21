@@ -609,8 +609,11 @@ test('notifications read-only: contrato v1, bellCount e isolamento', async () =>
             ok.body.presentation.sections.actionRequired.some((x) => x.splitRequestId === 'f1111111-1111-1111-1111-111111111111')
         );
         assert.ok(
-            ok.body.presentation.sections.persisted.some((x) => x.id === 'persisted:d1111111-1111-1111-1111-111111111111')
+            !ok.body.presentation.sections.persisted.some((x) => x.kind === 'split_request'),
+            'persistida split_request legada não duplica action do bundle'
         );
+        assert.equal(ok.body.presentation.bandejaEligibleCount, ok.body.presentation.bellCount);
+        assert.equal(ok.body.presentation.meta.legacySpendingAlerts, 'disabled');
         const manual =
             ok.body.presentation.sections.persisted.filter((p) => p.readState !== 'read').length +
             ok.body.presentation.sections.derivedAlerts.filter((p) => p.readState !== 'read').length +

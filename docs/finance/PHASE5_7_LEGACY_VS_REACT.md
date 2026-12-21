@@ -9,7 +9,7 @@
 | Fatura ≤14d | Ciclo de faturamento + total do ciclo (`creditCardInvoiceTotalForCycle`) | Aproximação por `dueDay` no mês civil | **Legado (motor)** — `getBillingCycleForReference` + `creditCardInvoiceTotalForDueDate` |
 | Cofrinho pool pendente | `computePendingBalance` (pool do mês) | Ausente | **`listCofrinhoPoolPendingByMonth`** (domínio cofrinho 5.1) |
 | Cofrinho vazio | Ausente | `cofrinhoBuckets.length === 0` | **React** — informativo |
-| Gasto elevado / vs média | Sim (até 5 categorias) | Ausente | **Legado** — informativo (`spending_alert`); não conta como “lida” |
+| Gasto elevado / vs média | Sim (até 5 categorias) | Ausente | **Desligado** na API v1 (`legacySpendingAlerts: disabled`); opt-in `FINANCE_NOTIFICATIONS_LEGACY_SPENDING=1` |
 | Cash-out a confirmar | Ausente no header legado | `listPendingCashOutForProfile` | **`buildPendingCashOutItems`** — `actionRequired` |
 | Rateio incoming PENDING | Sim (`kind: split`) | Sim (agregado) | **`action:split-incoming:*`** |
 | Rateio outgoing PENDING | Ausente | Sim | **`derived:split-outgoing:*`** (informativo) |

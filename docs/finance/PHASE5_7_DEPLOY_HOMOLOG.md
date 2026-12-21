@@ -1,0 +1,87 @@
+# Fase 5.7 — Deploy develop + homologação Web × API
+
+**Ambiente:** `https://portal-financeiro-develop.up.railway.app` (branch `develop`)  
+**Escopo:** `GET /api/finance/notifications/read-only` v1 — **sem** Apple, escrita, produção, 5.8.
+
+## Gates pré-deploy (revisão titular)
+
+| # | Gate | Resultado |
+|---|------|-----------|
+| 1 | Dedup persistidas × action × derivados | `filterPersistedAgainstSplitActions`, `filterParcelDueAgainstInvoiceAlerts`, testes gates |
+| 2 | `bellCount` = `bandejaEligibleCount` = itens elegíveis | `assertBellCountCoherent` + testes |
+| 3 | `unreadPersistedCount` ≠ badge total | Documentado + teste gate |
+| 4 | Gastos elevados legado | **Desligados** (`legacySpendingAlerts: disabled`); opt-in env |
+| 5 | IDs estáveis entre GETs | Teste gate dupla montagem |
+| 6 | `referenceAt` bloqueado em produção | `NODE_ENV=production` → 400 |
+| 7 | Upcoming: cartão quitado, estorno ≠ renda, sem dup fatura×parcela | Testes + motor 5.4 |
+
+### Regressão (local)
+
+| Suíte | Pass |
+|-------|------|
+| `finance-notifications-*` + gates | 13 + 5 |
+| `finance-read-only.test.js` | 11 |
+| `test:finance-canonical` | 51 |
+| `test:finance-flux` | 28 |
+| `test:finance-statement` | 23 |
+| `test:finance-wallet` | 16 |
+| `test:finance-invoices` | 22 |
+| calendar presentation | 14 |
+| `npm run build` + `build:finance-canonical` | OK |
+
+## Checkpoint / rollback
+
+| Papel | SHA | Notas |
+|-------|-----|--------|
+| **Pré-5.7 notifications** | `bbcb355` | Primeira API v1 |
+| **Deploy develop 5.7 (gates)** | *(registrar pós-push)* | Gates + dedup + spending off |
+| **Rollback imediato** | `bbcb355` ou SHA develop anterior | `git push origin <sha>:develop` |
+
+## Smoke pós-deploy (sem sessão)
+
+```bash
+BASE=https://portal-financeiro-develop.up.railway.app
+
+for path in \
+  /api/health \
+  /api/finance/notifications/read-only \
+  /api/finance/flux/read-only \
+  /api/finance/calendar/read-only \
+  /api/finance/presentation/read-only \
+  /api/finance/wallet/read-only \
+  /api/finance/invoices/read-only \
+  /api/finance/cofrinhos/read-only \
+  /api/data/core/read-only
+do
+  curl -s -o /dev/null -w "%{http_code} $path\n" "$BASE$path"
+done
+# → 401 nas rotas financeiras sem cookie; health 200
+```
+
+Latência (sem PII): Railway logs `notifications-read-only-timing` — anotar `bundleDbMs`, `presentationMs`, `payloadBytes` na homolog titular.
+
+## Homolog autenticada Web × API (titular)
+
+Preencher após deploy:
+
+| Item | Web (sino / Home) | API `notifications/read-only` | OK? |
+|------|-------------------|-------------------------------|-----|
+| `bellCount` / `bandejaEligibleCount` | Badge header | Campo JSON | |
+| Persistidas `split_payer_confirmed` | Lista | `sections.persisted` + `readState` | |
+| Rateio PENDING incoming | Aviso + extrato | `actionRequired` `split_pending_incoming` | |
+| Rateio outgoing aguardando | Computed web | `derived` `split_pending_outgoing` | |
+| Fatura ≤14d | Computed (dueDay) / legado ciclo | `invoice_due` — **divergência web React esperada** | |
+| Cash-out confirmar | Computed | `action` `cash_out_confirm` | |
+| Próximos Home (4) | Lista parcial | `upcomingCommitments` | |
+| Sem dup split legado DB + bundle | — | sem `split_request` persistido com action | |
+| `unreadPersistedCount` | ≠ badge se há ações | só persistidas unread | |
+
+**Limitações web conhecidas (não bloqueiam API):**
+
+- React header usa `dueDay` simples; API usa ciclo de faturamento (paridade legado).
+- React não mostra gastos elevados; API mantém **desligado** até produto.
+- Web ainda monta avisos no cliente; homolog API independente do bundle até flag B.5.
+
+## Próximo gate
+
+Homolog titular aprovada → **então** Fase Apple A.x (bloqueada até lá).

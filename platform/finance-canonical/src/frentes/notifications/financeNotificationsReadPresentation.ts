@@ -29,6 +29,12 @@ import type {
     NotificationFeedItemDraft
 } from './financeNotificationsTypes';
 import type { BuildFinanceNotificationsReadParams } from './financeNotificationsReadParams';
+import {
+    assertBellCountCoherent,
+    expenseIdsFromDueAlerts,
+    filterParcelDueAgainstInvoiceAlerts,
+    filterPersistedAgainstSplitActions
+} from './notificationFeedDedup';
 
 export const FINANCE_NOTIFICATIONS_READ_PRESENTATION_VERSION = 1 as const;
 
@@ -320,7 +326,8 @@ function buildUpcomingCommitments(
     data: FinanceData,
     now: Date,
     horizonDays: number,
-    limit: number
+    limit: number,
+    excludeExpenseIds: Set<string> = new Set()
 ): NotificationFeedItemDraft[] {
     const civil = civilPartsInRecife(now);
     const today = startOfCivilDayRecife(now);
@@ -354,6 +361,7 @@ function buildUpcomingCommitments(
     }
 
     for (const e of data.userExpenses ?? []) {
+        if (excludeExpenseIds.has(String(e.id))) continue;
         const acc = e.accountId ? accounts.get(String(e.accountId)) : undefined;
         if (expenseRowAppearsPaid(e, acc, data.userProfile, { startDate: periodStart, endDate: periodEnd }, now)) {
             continue;
@@ -393,10 +401,13 @@ export type FinanceNotificationsReadPresentation = {
         upcomingLimit: number;
         bellCountSemantics: string;
         unreadPersistedCountSemantics: string;
+        legacySpendingAlerts: 'disabled' | 'enabled';
         perf?: { presentationMs?: number };
     };
     bellCount: number;
     unreadPersistedCount: number;
+    /** Itens que entram no sino (= `bellCount`, explícito para clientes). */
+    bandejaEligibleCount: number;
     sections: {
         persisted: NotificationFeedItem[];
         derivedAlerts: NotificationFeedItem[];
@@ -414,16 +425,22 @@ export function buildFinanceNotificationsReadPresentation(
     const horizonDays = params.horizonDays ?? DEFAULT_INVOICE_HORIZON_DAYS;
     const includeUpcoming = params.includeUpcoming !== false;
     const upcomingLimit = params.upcomingLimit ?? 4;
+    const includeLegacySpending = params.includeLegacySpendingAlerts === true;
     const userId = String(data.userProfile?.id ?? '').trim();
     const currency = String(data.userProfile?.currency ?? 'BRL');
 
     const persistedRaw = buildPersistedNotifications(data, userId);
     const splitParts = buildSplitNotifications(data, currency);
+    const cashOut = buildCashOutActions(data, now);
+    const actionRequired = mergeUniqueById([...splitParts.action, ...cashOut]);
+
+    const persistedFiltered = filterPersistedAgainstSplitActions(persistedRaw, actionRequired);
     const invoiceAlerts = buildInvoiceDueAlerts(data, now, horizonDays);
     const cofrinhoAlerts = buildCofrinhoAlerts(data, now);
-    const spendingAlerts = buildSpendingAlerts(data, now);
-    const parcelDue = buildParcelAndRecurrenceDueAlerts(data, now, horizonDays);
-    const cashOut = buildCashOutActions(data, now);
+    const spendingAlerts = includeLegacySpending ? buildSpendingAlerts(data, now) : [];
+    const parcelDueRaw = buildParcelAndRecurrenceDueAlerts(data, now, horizonDays);
+    const parcelDue = filterParcelDueAgainstInvoiceAlerts(parcelDueRaw, invoiceAlerts);
+    const upcomingExcludeExpenses = expenseIdsFromDueAlerts(parcelDue);
 
     const derivedAlerts = mergeUniqueById([
         ...invoiceAlerts,
@@ -433,18 +450,25 @@ export function buildFinanceNotificationsReadPresentation(
         ...splitParts.derived
     ]);
 
-    const actionRequired = mergeUniqueById([...splitParts.action, ...cashOut]);
-
-    const persisted = sortFeed(mergeUniqueById(persistedRaw));
+    const persisted = sortFeed(mergeUniqueById(persistedFiltered));
     const derivedSorted = sortFeed(derivedAlerts);
     const actionSorted = sortFeed(actionRequired);
 
     const upcomingCommitments = includeUpcoming
-        ? sortFeed(buildUpcomingCommitments(data, now, horizonDays, upcomingLimit))
+        ? sortFeed(
+              buildUpcomingCommitments(
+                  data,
+                  now,
+                  horizonDays,
+                  upcomingLimit,
+                  upcomingExcludeExpenses
+              )
+          )
         : [];
 
     const unreadPersistedCount = persisted.filter((p) => p.readState === 'unread').length;
     const bellCount = computeBellCount(persisted, derivedSorted, actionSorted);
+    assertBellCountCoherent(persisted, derivedSorted, actionSorted, bellCount);
 
     return {
         meta: {
@@ -455,10 +479,13 @@ export function buildFinanceNotificationsReadPresentation(
             upcomingLimit,
             bellCountSemantics:
                 'Itens em persisted (não lidos) + derivedAlerts + actionRequired com readState ≠ read; alertas informativos usam not_applicable e contam no sino (paridade React). upcomingCommitments não entra no bellCount.',
-            unreadPersistedCountSemantics: 'Somente linhas persistidas com readState unread.',
+            unreadPersistedCountSemantics:
+                'Somente linhas persistidas com readState unread — não inclui derivados nem ações.',
+            legacySpendingAlerts: includeLegacySpending ? 'enabled' : 'disabled',
             perf: { presentationMs: Date.now() - t0 }
         },
         bellCount,
+        bandejaEligibleCount: bellCount,
         unreadPersistedCount,
         sections: {
             persisted,
