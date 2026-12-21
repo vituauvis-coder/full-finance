@@ -1,6 +1,6 @@
 # Fase 5.6 — Auditoria: saldo projetado 2027 e `sumProjectedGainsForCalendarMonth`
 
-**Escopo:** verificação pontual pré-Apple — **sem alteração de motor** nesta entrega.
+**Escopo:** verificação pontual pré-Apple — correção **`gainsForChartBalanceProjection`** implementada em `buildBalanceEndSeries` (dez 2026).
 
 ## 1. Duas pernas em `balanceEnd` (`chart-month-balance.js`)
 
@@ -57,34 +57,21 @@ Para mês **futuro** relativo a `now` (ex. Jun/2027 com `now` em Dez/2026):
 - Linhas `referenceOnly` / futuras já **gravadas** no banco para 2027.
 - Diferença abaixo do limiar de comparação amostral.
 
-## 3. Conclusão e correção pontual proposta (não implementada)
+## 3. Conclusão e correção pontual (implementada)
 
 | Classificação | Trecho wallet (`mo.end <= hoje`) | Trecho projeção futura (`sumProjectedGains` + ganhos brutos) |
 |---------------|----------------------------------|-------------------------------------------------------------|
 | vs regra oficial | **Alinhado** | **Lacuna potencial** para séries não persistidas |
 
-**Correção mínima sugerida** (aguarda aprovação — **pode alterar** `balanceEnd` futuros):
+**Implementação:** `gainsForChartBalanceProjection` em `syntheticSplitGains.ts` — `gainsWithSyntheticExpectedSplits` + filtro `gainCountsAsIncome` + `isCashBalanceAccountType` (VR/alimentação fora do caixa projetado). Usado apenas no 4º argumento de `fetchYearChartBalanceSeries`; perna wallet inalterada.
 
-Em `buildBalanceEndSeries` (`financeFluxReadPresentation.ts`), passar a `fetchYearChartBalanceSeries` uma lista de ganhos equivalente à projeção do painel, por exemplo:
+Testes: `gains-chart-balance-projection.test.js`, `projected-gains-chart-balance.test.js`.
 
-```typescript
-const gainsForBalanceProj = gainsWithSyntheticExpectedSplits({
-    period: CIVIL_YEAR_PERIOD,
-    civilYear,
-    gains: gainsRaw,
-    expenses,
-    accounts,
-    splitBundle: data.expenseSplitRequests,
-    now
-});
-// usar gainsForBalanceProj no 4º argumento em vez de gains brutos
-```
+**Gate:** re-homologar Jan/Jun/Dez 2027 `balanceEnd` após deploy develop.
 
-Paridade com legado: `gainsForBalanceProj` em `reports.js` (totais expandidos antes de `sumProjectedGainsForCalendarMonth`).
+### Reconciliação R$ 13,89
 
-**Não** é refatoração arquitetural — uma troca de array na chamada já existente.
-
-**Gate:** re-homologar Jan/Jun/Dez 2027 `balanceEnd` se valores mudarem.
+Pendência **homologação integrada 5.8** — manter `platform/scripts/flux-daily-month-reconcile.mjs` por ID; **sem** compensação artificial nem alteração de regras do gráfico diário sem evidência.
 
 ## 4. Integração Apple
 

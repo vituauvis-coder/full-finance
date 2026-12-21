@@ -28,7 +28,9 @@ Registrar na homolog autenticada (titular): duração `flux/read-only` year, yea
 |-------|-----|--------|
 | **Rollback develop (pré-5.6)** | `05eeaaa` | Extrato 5.5 (sem rota flux) |
 | **Rollback imediato (pré Opção C)** | **`d112bf1`** | API flux + timing; sem web Opção C |
-| **Deploy develop 5.6 atual** | **`5849554`** | `ce0e867` Opção C + gates cache/contrato/sessão |
+| **Deploy develop 5.6 (Opção C)** | `f80d527` / `5849554` | Web saldo via `includeBalanceSeries=1` |
+| **Rollback imediato (pré projeção saldo)** | **`f80d527`** | Antes de `gainsForChartBalanceProjection` |
+| **Deploy develop 5.6 projeção saldo** | *(após push)* | `gainsForChartBalanceProjection` + testes 28 flux |
 
 ## Smoke pós-deploy (sem sessão)
 
@@ -56,7 +58,9 @@ curl -s -o /dev/null -w "%{http_code}\n" "$BASE/api/finance/invoices/read-only"
 
 Comparar dashboard `useFinancialFluxChart` (facetas padrão, sem filtro de categoria) vs payload API.
 
-**Apple 5.6:** bloqueado até homolog completa (`balanceEnd` + reconciliação dez).
+**Apple 5.6:** bloqueado até re-homolog `balanceEnd` Jan/Jun/Dez 2027 pós-projeção ([gate](./PHASE5_6_APPLE_INTEGRATION_GATE.md)).
+
+**R$ 13,89 diário × mensal:** pendência homolog integrada **5.8** — só `flux-daily-month-reconcile.mjs`, sem patch no gráfico diário.
 
 ## Rollback develop
 

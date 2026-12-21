@@ -69,5 +69,8 @@ export {
     buildSelectedMonthDailySeries
 } from './src/frentes/dashboard/domain/fluxSeries.ts';
 
-export { gainsWithSyntheticExpectedSplits } from './src/frentes/dashboard/domain/syntheticSplitGains.ts';
+export {
+    gainsWithSyntheticExpectedSplits,
+    gainsForChartBalanceProjection
+} from './src/frentes/dashboard/domain/syntheticSplitGains.ts';
 export { acceptedOutgoingSplits } from './src/frentes/dashboard/domain/splitRequestsForBalance.ts';

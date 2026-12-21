@@ -1,6 +1,6 @@
 # Fase 5.6 — Gate integração Apple (gráficos / saldo)
 
-**Status:** ✅ **Liberado** para iniciar integração Apple da Fase 5.6 — saldo e fluxo read-only.
+**Status:** ⏸ **Pausado** até re-homologação da série `balanceEnd` futura 2027 pós-`gainsForChartBalanceProjection` (deploy develop).
 
 **Pré-requisitos atendidos**
 
@@ -22,8 +22,8 @@
 
 ## Ressalvas conhecidas (não bloqueiam integração)
 
-1. **Projeção futura em `chart-month-balance`:** ver [PHASE5_6_PROJECTION_BALANCE_AUDIT.md](./PHASE5_6_PROJECTION_BALANCE_AUDIT.md) — correção opcional pós-aprovação; homolog atual OK.
-2. **Diário × mensal dez (R$ 13,89):** semântica documentada; reconcile local — [FLUX_DAILY_VS_ANNUAL_SEMANTICS.md](./FLUX_DAILY_VS_ANNUAL_SEMANTICS.md).
+1. **`gainsForChartBalanceProjection`:** implementado — re-homolog Jan/Jun/Dez 2027 `balanceEnd` no develop antes de Swift.
+2. **Diário × mensal dez (R$ 13,89):** pendência **homolog integrada 5.8**; script `platform/scripts/flux-daily-month-reconcile.mjs` — sem compensação no gráfico diário.
 
 ## Fora de escopo
 

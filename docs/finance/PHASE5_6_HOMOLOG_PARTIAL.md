@@ -2,7 +2,7 @@
 
 **Ambiente:** Railway develop · motor **`0f523ab`** (doc develop `d112bf1`)  
 **Data:** 20 dez 2026  
-**Escopo:** comparação dashboard web vs `GET /api/finance/flux/read-only` — **sem PII versionado**.
+**Escopo:** comparação parcial (histórico) — homologação final: [PHASE5_6_HOMOLOG_SALDO_FINAL.md](./PHASE5_6_HOMOLOG_SALDO_FINAL.md). **Sem PII versionado**.
 
 ## Resultado por indicador
 

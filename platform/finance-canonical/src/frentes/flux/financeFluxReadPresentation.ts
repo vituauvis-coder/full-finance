@@ -5,7 +5,11 @@
 import { fetchYearChartBalanceSeries } from '@motor/dinheiro/chart-month-balance.js';
 import type { FinanceData } from '../../lib/types/finance';
 import { canonicalMoneyAmount } from '../presentation/canonicalMoney';
-import { gainsWithSyntheticExpectedSplits, FLUX_CHART_SYNTHETIC_PERIOD } from '../dashboard/domain/syntheticSplitGains';
+import {
+    gainsWithSyntheticExpectedSplits,
+    gainsForChartBalanceProjection,
+    FLUX_CHART_SYNTHETIC_PERIOD
+} from '../dashboard/domain/syntheticSplitGains';
 import { acceptedOutgoingSplits } from '../dashboard/domain/splitRequestsForBalance';
 import {
     buildSelectedMonthDailySeries,
@@ -64,11 +68,18 @@ async function buildBalanceEndSeries(
     civilYear: number,
     now: Date
 ): Promise<FluxReadBalanceCell[]> {
-    const gains = data.userGains ?? [];
     const expenses = data.userExpenses ?? [];
     const accounts = data.userAccounts ?? [];
     const profile = data.userProfile ?? null;
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
+    const gainsForBalanceProj = gainsForChartBalanceProjection({
+        civilYear,
+        gains: data.userGains ?? [],
+        expenses,
+        accounts,
+        splitBundle: data.expenseSplitRequests,
+        now
+    });
 
     const values = await fetchYearChartBalanceSeries(
         civilYear,
@@ -88,7 +99,7 @@ async function buildBalanceEndSeries(
             });
             return Number.isFinite(saldo) ? saldo : null;
         },
-        gains,
+        gainsForBalanceProj,
         expenses,
         accounts,
         profile,

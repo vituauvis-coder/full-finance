@@ -13,7 +13,10 @@ import { fetchYearChartBalanceSeries } from '../../../../motor/dinheiro/chart-mo
 import { computeWalletSaldoThroughCivilDay } from '../../../../platform/finance-canonical/src/frentes/dashboard/domain/walletSaldoByAccount.ts';
 import { calendarWalletGains } from '../../../../platform/finance-canonical/src/frentes/calendar/calendarWalletGains.ts';
 import { DEFAULT_DASHBOARD_FACETS } from '../../../../platform/finance-canonical/src/frentes/dashboard/domain/dashboardFacetDefaults.ts';
-import { gainsWithSyntheticExpectedSplits } from '../../../../platform/dist/finance-canonical/index.mjs';
+import {
+    gainsWithSyntheticExpectedSplits,
+    gainsForChartBalanceProjection
+} from '../../../../platform/dist/finance-canonical/index.mjs';
 import { acceptedOutgoingSplits } from '../../../../platform/dist/finance-canonical/index.mjs';
 import { buildFluxReadParamsFromQuery } from '../../../../platform/dist/finance-canonical/index.mjs';
 
@@ -225,11 +228,18 @@ test('buildFluxReadParamsFromQuery: validações', () => {
 });
 
 async function yearBalanceViaChartMotor(data, civilYear, now) {
-    const gains = data.userGains ?? [];
     const expenses = data.userExpenses ?? [];
     const accounts = data.userAccounts ?? [];
     const profile = data.userProfile ?? null;
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
+    const gainsForBalanceProj = gainsForChartBalanceProjection({
+        civilYear,
+        gains: data.userGains ?? [],
+        expenses,
+        accounts,
+        splitBundle: data.expenseSplitRequests,
+        now
+    });
     return fetchYearChartBalanceSeries(
         civilYear,
         now,
@@ -248,7 +258,7 @@ async function yearBalanceViaChartMotor(data, civilYear, now) {
             });
             return Number.isFinite(saldo) ? saldo : null;
         },
-        gains,
+        gainsForBalanceProj,
         expenses,
         accounts,
         profile,
