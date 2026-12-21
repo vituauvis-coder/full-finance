@@ -31,6 +31,8 @@ export function FinancialFluxChart(props: Props) {
         series,
         showSaldoTotal,
         balanceLoading,
+        balanceError,
+        retryBalanceSeries,
         toggleSaldoTotal,
         monthIndexForHighlight
     } = useFinancialFluxChart({
@@ -44,7 +46,8 @@ export function FinancialFluxChart(props: Props) {
         chartType,
         userProfile: props.userProfile,
         splitRequests: props.splitRequests,
-        splitBundle: props.splitBundle
+        splitBundle: props.splitBundle,
+        financeUserId: props.userProfile?.id ?? null
     });
 
     const onMonth = props.onSelectMonth
@@ -57,6 +60,8 @@ export function FinancialFluxChart(props: Props) {
             viz={viz}
             showSaldoTotal={showSaldoTotal}
             balanceLoading={balanceLoading}
+            balanceError={balanceError}
+            onRetryBalance={retryBalanceSeries}
             onChartTypeChange={setChartType}
             onVizChange={setViz}
             onToggleSaldo={toggleSaldoTotal}

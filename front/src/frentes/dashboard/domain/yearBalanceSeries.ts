@@ -1,3 +1,7 @@
+/**
+ * @deprecated Gráfico web (5.6 Opção C) usa `fluxBalanceSeriesCache` → `/api/finance/flux/read-only`.
+ * Mantido para referência/tests; não usar em UI nova.
+ */
 import { fetchYearChartBalanceSeries } from '@motor/dinheiro/chart-month-balance.js';
 import type { Account, Movement, UserProfile } from '../../../lib/types/finance';
 import { fetchPeriodBalance } from '../api/dashboardBalance';

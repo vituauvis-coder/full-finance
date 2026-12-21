@@ -9,6 +9,8 @@ type Props = {
     viz: FluxChartViz;
     showSaldoTotal: boolean;
     balanceLoading?: boolean;
+    balanceError?: string | null;
+    onRetryBalance?: () => void;
     onChartTypeChange: (t: FluxChartScope) => void;
     onVizChange: (v: FluxChartViz) => void;
     onToggleSaldo: () => void;
@@ -67,6 +69,8 @@ export function FinancialFluxChartCard({
     viz,
     showSaldoTotal,
     balanceLoading = false,
+    balanceError = null,
+    onRetryBalance,
     onChartTypeChange,
     onVizChange,
     onToggleSaldo,
@@ -78,8 +82,18 @@ export function FinancialFluxChartCard({
                 {chartType === 'year' ? (
                     <ChartTypeBtn
                         active={showSaldoTotal}
-                        onClick={onToggleSaldo}
-                        title="Saldo em conta (eixo direito)"
+                        onClick={() => {
+                            if (balanceError && showSaldoTotal && onRetryBalance) {
+                                onRetryBalance();
+                                return;
+                            }
+                            onToggleSaldo();
+                        }}
+                        title={
+                            balanceError
+                                ? `${balanceError} — clique para tentar de novo`
+                                : 'Saldo em conta (eixo direito)'
+                        }
                         ariaLabel="Alternar série Saldo em conta no gráfico"
                         className="chart-type-btn--saldo chart-type-btn--icon"
                         busy={balanceLoading && showSaldoTotal}

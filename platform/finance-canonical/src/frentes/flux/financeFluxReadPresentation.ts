@@ -154,6 +154,9 @@ export async function buildFinanceFluxReadPresentation(
         now
     });
 
+    const fluxSeriesT0 =
+        typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+
     let rawSeries: FluxSeriesPayload;
     if (scope === 'month') {
         rawSeries = buildSelectedMonthDailySeries(
@@ -183,9 +186,20 @@ export async function buildFinanceFluxReadPresentation(
 
     const currency = data.userProfile?.currency ?? 'BRL';
 
-    const balanceEnd = includeBalanceSeries && scope === 'year'
-        ? await buildBalanceEndSeries(data, civilYear, now)
-        : undefined;
+    const fluxSeriesMs =
+        (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) -
+        fluxSeriesT0;
+
+    let balanceSeriesMs = 0;
+    let balanceEnd: FluxReadBalanceCell[] | undefined;
+    if (includeBalanceSeries && scope === 'year') {
+        const balanceT0 =
+            typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+        balanceEnd = await buildBalanceEndSeries(data, civilYear, now);
+        balanceSeriesMs =
+            (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) -
+            balanceT0;
+    }
 
     return {
         meta: {
@@ -201,6 +215,10 @@ export async function buildFinanceFluxReadPresentation(
             timeZone: 'America/Recife' as const,
             semantics: 'fluxChart' as const,
             includeBalanceSeries,
+            perf: {
+                fluxSeriesMs: Math.round(fluxSeriesMs * 1000) / 1000,
+                balanceSeriesMs: Math.round(balanceSeriesMs * 1000) / 1000
+            },
             webParity: {
                 facets: {
                     gains: [...DEFAULT_DASHBOARD_FACETS.gains],

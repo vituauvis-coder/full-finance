@@ -35,12 +35,16 @@ Diferença de **R$ 13,89** entre a **soma das saídas diárias** do gráfico men
 
 Registro qualitativo esperado na homolog completa: bundle costuma dominar em contas grandes; saldo opcional domina o **motor** quando o bundle já está em memória (ver bench sintético na entrega 5.6).
 
-## Próximos passos (bloqueados até aprovação titular)
+## Implementação local (Opção C — aguarda deploy)
 
-1. Corrigir **fonte de saldo do gráfico web** (não replicar bug no Apple).
-2. Esclarecer ou corrigir **reconciliação diário × mensal** de saídas (R$ 13,89).
-3. Re-homologar **somente** `balanceEnd` + reconciliação dez; manter indicadores de fluxo já OK.
-4. **Integração Apple:** permanece bloqueada até homolog autenticada completa.
+- Web: saldo do gráfico → `/api/finance/flux/read-only?includeBalanceSeries=1` — ver [PHASE5_6_WEB_BALANCE_OPTION_C.md](./PHASE5_6_WEB_BALANCE_OPTION_C.md)
+- Diário × mensal: script `platform/scripts/flux-daily-month-reconcile.mjs` — ver [FLUX_DAILY_VS_ANNUAL_SEMANTICS.md](./FLUX_DAILY_VS_ANNUAL_SEMANTICS.md)
+
+## Próximos passos (bloqueados até deploy + re-homolog)
+
+1. Publicar develop e re-homologar **balanceEnd** Web × API (5/5).
+2. Rodar reconcile com export local para IDs do delta R$ 13,89 (dez/2026).
+3. **Integração Apple:** bloqueada até homolog completa.
 
 ## Referências
 

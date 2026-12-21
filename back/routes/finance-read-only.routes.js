@@ -335,11 +335,41 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 throw e;
             }
 
+            const timingEnabled =
+                String(process.env.FINANCE_FLUX_TIMING ?? '').trim() === '1' ||
+                process.env.NODE_ENV !== 'production';
+            const routeTiming = timingEnabled ? {} : null;
+
             const payload = await withReadOnlyTransaction(async () => {
+                const bundleT0 = Date.now();
                 const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
+                if (routeTiming) routeTiming.bundleDbMs = Date.now() - bundleT0;
+
+                const presT0 = Date.now();
                 const presentation = await buildFinanceFluxReadPresentationFromBundle(bundle, fluxParams);
+                if (routeTiming) {
+                    routeTiming.presentationMs = Date.now() - presT0;
+                    if (presentation?.meta?.perf) {
+                        routeTiming.motor = presentation.meta.perf;
+                    }
+                }
                 return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
             });
+            if (routeTiming) {
+                routeTiming.totalMs = routeTiming.bundleDbMs + routeTiming.presentationMs;
+                routeTiming.scope = fluxParams.scope;
+                routeTiming.civilYear = fluxParams.civilYear;
+                routeTiming.includeBalanceSeries = fluxParams.includeBalanceSeries === true;
+            }
+            if (routeTiming) {
+                const s0 = Date.now();
+                const body = JSON.stringify(payload);
+                routeTiming.serializeMs = Date.now() - s0;
+                routeTiming.payloadBytes = body.length;
+                console.info('flux-read-only-timing', routeTiming);
+                res.setHeader('Content-Type', 'application/json');
+                return res.send(body);
+            }
             res.json(payload);
         } catch (e) {
             const msg = e.message || 'Erro ao montar leitura de fluxo financeiro';

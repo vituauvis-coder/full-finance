@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { buildSelectedMonthDailySeries, buildYearFluxSeries } from '../domain/fluxSeries';
 import { acceptedOutgoingSplits } from '../domain/splitRequestsForBalance';
 import { FLUX_CHART_SYNTHETIC_PERIOD, gainsWithSyntheticExpectedSplits } from '../domain/syntheticSplitGains';
-import { fetchYearBalanceSeries } from '../domain/yearBalanceSeries';
+import {
+    loadFluxChartBalanceSeries,
+    subscribeFluxBalanceSeriesCache
+} from '../domain/fluxBalanceSeriesCache';
 import { MONTH_NAMES, monthIndexFromPeriod } from '../../../lib/period';
 import type { Account, DashboardFacets, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
 
@@ -51,10 +54,19 @@ export function useFinancialFluxChart(params: {
     userProfile?: UserProfile | null;
     splitRequests?: unknown[] | null;
     splitBundle?: SplitBundle;
+    /** `userProfile.id` — cache de saldo por usuário/ano */
+    financeUserId?: string | null;
 }) {
     const [showSaldoTotal, setShowSaldoTotal] = useState(readShowSaldoTotal);
     const [balanceData, setBalanceData] = useState<(number | null)[]>([]);
     const [balanceLoading, setBalanceLoading] = useState(false);
+    const [balanceError, setBalanceError] = useState<string | null>(null);
+    const [balanceFetchToken, setBalanceFetchToken] = useState(0);
+    const [cacheGeneration, setCacheGeneration] = useState(0);
+
+    const financeUserId = params.financeUserId ?? params.userProfile?.id ?? null;
+
+    useEffect(() => subscribeFluxBalanceSeriesCache(() => setCacheGeneration((g) => g + 1)), []);
 
     const yearChart = params.chartType === 'year';
     const fluxGainsPeriod = yearChart ? FLUX_CHART_SYNTHETIC_PERIOD : params.period;
@@ -115,25 +127,41 @@ export function useFinancialFluxChart(params: {
         params.accounts
     ]);
 
+    const retryBalanceSeries = useCallback(() => {
+        setBalanceFetchToken((t) => t + 1);
+    }, []);
+
     useEffect(() => {
         if (!showSaldoTotal || params.chartType !== 'year') {
             setBalanceData([]);
             setBalanceLoading(false);
+            setBalanceError(null);
             return;
         }
+        const uid = String(financeUserId ?? '').trim();
+        if (!uid) {
+            setBalanceData([]);
+            setBalanceLoading(false);
+            setBalanceError('Sessão indisponível para carregar saldo do gráfico.');
+            return;
+        }
+
         let cancelled = false;
         setBalanceLoading(true);
+        setBalanceError(null);
         void (async () => {
             try {
-                const balances = await fetchYearBalanceSeries({
-                    civilYear: params.civilYear,
-                    gains: params.gains,
-                    expenses: params.expenses,
-                    accounts: params.accounts,
-                    userProfile: params.userProfile,
-                    splitRequests: params.splitRequests
-                });
-                if (!cancelled) setBalanceData(balances);
+                const bypass = balanceFetchToken > 0;
+                const balances = await loadFluxChartBalanceSeries(uid, params.civilYear, { bypassCache: bypass });
+                if (!cancelled) {
+                    setBalanceData(balances);
+                    setBalanceError(null);
+                }
+            } catch (e) {
+                if (!cancelled) {
+                    setBalanceData([]);
+                    setBalanceError(e instanceof Error ? e.message : 'Erro ao carregar saldo do gráfico');
+                }
             } finally {
                 if (!cancelled) setBalanceLoading(false);
             }
@@ -145,11 +173,9 @@ export function useFinancialFluxChart(params: {
         showSaldoTotal,
         params.chartType,
         params.civilYear,
-        params.gains,
-        params.expenses,
-        params.accounts,
-        params.userProfile,
-        params.splitRequests
+        financeUserId,
+        balanceFetchToken,
+        cacheGeneration
     ]);
 
     const series: FluxChartSeries = useMemo(
@@ -170,6 +196,7 @@ export function useFinancialFluxChart(params: {
         setShowSaldoTotal((v) => {
             const next = !v;
             writeShowSaldoTotal(next);
+            if (!next) setBalanceError(null);
             return next;
         });
     };
@@ -181,6 +208,8 @@ export function useFinancialFluxChart(params: {
         title,
         showSaldoTotal,
         balanceLoading,
+        balanceError,
+        retryBalanceSeries,
         toggleSaldoTotal,
         monthIndexForHighlight
     };

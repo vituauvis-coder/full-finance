@@ -298,6 +298,15 @@ test('balanceEnd ≡ fetchYearChartBalanceSeries (passado, corrente, futuro)', a
     assert.ok(built.series.balanceEnd[11].dataAvailable);
 });
 
+test('meta.perf expõe fluxSeriesMs e balanceSeriesMs', async () => {
+    const data = empty({
+        userGains: [{ id: 'g1', amount: 2000, date: '2026-06-01', isPaid: true, accountId: 'a1' }]
+    });
+    const built = await flux(data, { scope: 'year', civilYear: 2026, includeBalanceSeries: true });
+    assert.ok(built.meta.perf.fluxSeriesMs >= 0);
+    assert.ok(built.meta.perf.balanceSeriesMs >= 0);
+});
+
 test('DEFAULT_DASHBOARD_FACETS alinha meta.webParity', async () => {
     const built = await flux(empty(), { scope: 'year', civilYear: 2026 });
     assert.deepEqual(built.meta.webParity.facets.gains, [...DEFAULT_DASHBOARD_FACETS.gains]);
