@@ -128,6 +128,16 @@ import {
     expenseSplitOpenContextFromRow,
     type ExpenseSplitOpenContext
 } from '../domain/expenseSplitUi';
+import { useAuth } from '../../../app/AuthProvider';
+import { isFinanceWebPresentationSaidasEnabled } from '../../presentation/financeWebPresentationFlags';
+import { movementListPresentationEligible } from '../../presentation/presentationReadEligibility';
+import { useFinancePresentationRead } from '../../presentation/useFinancePresentationRead';
+import {
+    flattenCanonicalExpenseLines,
+    mergeExpenseFromStore
+} from '../../presentation/mapCanonicalLinesToMovement';
+import { applyMovementListFilters } from '../../presentation/applyMovementListFilters';
+import { parseCanonicalMoneyString } from '../../presentation/parseCanonicalMoney';
 
 function resolveExpenseForSplit(row: Movement, userExpenses: Movement[] | undefined): Movement {
     const baseId = expenseIdForSplitLookup(row);
@@ -166,6 +176,8 @@ export function SaidasPage() {
 
 function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () => Promise<void> }) {
     const { confirm } = useConfirm();
+    const { user } = useAuth();
+    const saidasCanonicalFlag = isFinanceWebPresentationSaidasEnabled();
     const listFilters = useMovementListFilters();
     const { period, year, onPeriodChange, onYearChange } = useCivilPeriodState();
     const [modalOpen, setModalOpen] = useState(false);
@@ -209,7 +221,30 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
 
     const cofrinhoCategoryFilter = (drawer?.category || '') === EXPENSE_COFRINHO_CATEGORY;
 
-    const filtered = useMemo(() => {
+    const listCanonicalEligible = useMemo(
+        () =>
+            movementListPresentationEligible(period, {
+                dateManual: listFilters?.dateManual,
+                drawer: {
+                    accountId: drawer?.accountId,
+                    category: drawer?.category,
+                    dateFrom: drawer?.dateFrom,
+                    dateTo: drawer?.dateTo,
+                    amountMin,
+                    amountMax
+                },
+                searchQ: listFilters?.searchQ
+            }),
+        [period, listFilters?.dateManual, listFilters?.searchQ, drawer, amountMin, amountMax]
+    );
+
+    const presentationRead = useFinancePresentationRead(
+        saidasCanonicalFlag && listCanonicalEligible,
+        period,
+        year
+    );
+
+    const legacyFiltered = useMemo(() => {
         if (!data) return [];
         const rows = filterExpensesInPeriod(data.userExpenses, data.userAccounts, period, year, {
             q: listFilters?.searchQ ?? '',
@@ -232,6 +267,51 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
         data,
         period,
         year,
+        listFilters?.searchQ,
+        paymentStatus,
+        drawer,
+        amountMin,
+        amountMax
+    ]);
+
+    const filtered = useMemo(() => {
+        if (
+            !data ||
+            !saidasCanonicalFlag ||
+            !listCanonicalEligible ||
+            !presentationRead.presentation ||
+            presentationRead.error ||
+            cofrinhoCategoryFilter
+        ) {
+            return legacyFiltered;
+        }
+        const lines = flattenCanonicalExpenseLines(presentationRead.presentation);
+        const base = lines.map((line) => mergeExpenseFromStore(line, data));
+        const listFilter = {
+            q: listFilters?.searchQ ?? '',
+            paymentStatus,
+            accountId: drawer?.accountId || undefined,
+            category: drawer?.category || undefined,
+            amountMin: Number.isFinite(amountMin) ? amountMin : null,
+            amountMax: Number.isFinite(amountMax) ? amountMax : null,
+            dateFrom: drawer?.dateFrom || undefined,
+            dateTo: drawer?.dateTo || undefined
+        };
+        const rows = applyMovementListFilters(base, listFilter);
+        return filterCofrinhoSaidasListRows(
+            rows,
+            data.cofrinhoBuckets ?? [],
+            data.cofrinhoApplications ?? [],
+            false
+        );
+    }, [
+        data,
+        saidasCanonicalFlag,
+        listCanonicalEligible,
+        presentationRead.presentation,
+        presentationRead.error,
+        cofrinhoCategoryFilter,
+        legacyFiltered,
         listFilters?.searchQ,
         paymentStatus,
         drawer,
@@ -450,7 +530,24 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 )
             };
         }
-        return expenseSummaryFromRows(filtered, data.userAccounts, statusFilterActive, summarySplitOpts);
+        const legacy = expenseSummaryFromRows(filtered, data.userAccounts, statusFilterActive, summarySplitOpts);
+        if (
+            saidasCanonicalFlag &&
+            listCanonicalEligible &&
+            presentationRead.presentation &&
+            !presentationRead.error &&
+            !cofrinhoCategoryFilter
+        ) {
+            const b = presentationRead.presentation.outflows.buckets;
+            return {
+                showHint: false as const,
+                total: parseCanonicalMoneyString(presentationRead.presentation.outflows.summaryTotal.amount),
+                essential: parseCanonicalMoneyString(b.fixed.amount),
+                creditCard: parseCanonicalMoneyString(b.invoices.amount),
+                other: parseCanonicalMoneyString(b.extras.amount)
+            };
+        }
+        return legacy;
     }, [
         cofrinhoCategoryFilter,
         cofrinhoSaidasMetrics,
@@ -460,7 +557,11 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
         period,
         statusFilterActive,
         summarySplitOpts,
-        year
+        year,
+        saidasCanonicalFlag,
+        listCanonicalEligible,
+        presentationRead.presentation,
+        presentationRead.error
     ]);
 
     const treemapBlocks = useMemo(() => {
@@ -1352,6 +1453,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         idPrefix="expenses"
                         rows={rows}
                         currency={currency}
+                        sessionUserId={user?.uid ?? userProfile?.id}
                         expenseAccounts={data.userAccounts}
                         allExpenses={data.userExpenses}
                         acceptedSplits={acceptedOutgoingSplits(data.expenseSplitRequests)}
