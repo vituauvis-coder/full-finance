@@ -11,7 +11,8 @@
 | 2 | Facetas `DEFAULT_DASHBOARD_FACETS` + `meta.webParity`; filtros custom fora v1 | `meta.webParity` + doc `semanticsDoc.filters` |
 | 3 | Validação query na rota (`buildFluxReadParamsFromQuery`) | 400 em scope/period/year/throughDay/includeBalanceSeries inválidos |
 | 4 | `balanceEnd` ≡ `fetchYearChartBalanceSeries` + callback wallet (passado/corrente/futuro) | Teste motor dedicado |
-| 5 | `npm run build` (front) + `build:finance-canonical` + regressão | flux 10, read-only 10, statement 23, wallet 16, invoices 22, canonical 51, calendar 14 |
+| 5 | `npm run build` (front) + `build:finance-canonical` + regressão | flux **19**, read-only 10, statement 23, calendar 14, … |
+| 6 | Opção C web — cache geração, refresh, contrato 12×, ownerKey | `flux-balance-series.test.js` (19 testes flux suite) |
 
 ### Latência (sintético, sem PII)
 
@@ -26,7 +27,8 @@ Registrar na homolog autenticada (titular): duração `flux/read-only` year, yea
 | Papel | SHA | Notas |
 |-------|-----|--------|
 | **Rollback develop (pré-5.6)** | `05eeaaa` | Extrato 5.5 (sem rota flux) |
-| **Deploy develop 5.6** | **`0f523ab`** | `e75be49` implementação + gates pré-deploy |
+| **Rollback imediato (pré Opção C)** | **`d112bf1`** | API flux + timing; sem web Opção C |
+| **Deploy develop 5.6 atual** | **`5849554`** | `ce0e867` Opção C + gates cache/contrato/sessão |
 
 ## Smoke pós-deploy (sem sessão)
 
@@ -59,5 +61,13 @@ Comparar dashboard `useFinancialFluxChart` (facetas padrão, sem filtro de categ
 ## Rollback develop
 
 ```bash
-git push origin <SHA_ROLLBACK>:develop
+# Só API 5.6 sem web Opção C
+git push origin d112bf1:develop
+
+# Pré flux read-only
+git push origin 05eeaaa:develop
 ```
+
+## Logs pós-deploy (latência)
+
+Filtrar Railway: `flux-read-only-timing` — `bundleDbMs`, `presentationMs`, `motor.fluxSeriesMs`, `motor.balanceSeriesMs`, `serializeMs`, `payloadBytes`.
