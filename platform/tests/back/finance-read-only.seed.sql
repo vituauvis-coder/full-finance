@@ -13,6 +13,16 @@ INSERT INTO household_members (household_id, user_id, role) VALUES
     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'member'),
     ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '33333333-3333-3333-3333-333333333333', 'owner');
 
+INSERT INTO categories (id, user_id, name, type, is_default) VALUES
+    ('d1111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111111', 'Salario', 'GAIN', TRUE),
+    ('d1111111-1111-1111-1111-111111111102', '11111111-1111-1111-1111-111111111111', 'Extra', 'GAIN', TRUE),
+    ('d1111111-1111-1111-1111-111111111201', '11111111-1111-1111-1111-111111111111', 'Alimentacao', 'EXPENSE', TRUE),
+    ('d1111111-1111-1111-1111-111111111202', '11111111-1111-1111-1111-111111111111', 'Tecnologia', 'EXPENSE', TRUE);
+
+INSERT INTO subcategories (id, user_id, category_id, name, is_default) VALUES
+    ('d1111111-1111-1111-1111-111111111103', '11111111-1111-1111-1111-111111111111', 'd1111111-1111-1111-1111-111111111101', 'Mensal', TRUE),
+    ('d1111111-1111-1111-1111-111111111204', '11111111-1111-1111-1111-111111111111', 'd1111111-1111-1111-1111-111111111201', 'Mercado', TRUE);
+
 INSERT INTO accounts (id, user_id, household_id, holder_user_id, name, type, initial_balance, wallet_functions, is_primary_cash) VALUES
     ('a1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'Conta Millena', 'conta_corrente', 1000, '["corrente"]', TRUE),
     ('a2222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'Conta Alex', 'conta_corrente', 800, '["corrente"]', TRUE),
