@@ -52,6 +52,6 @@ Presentation v2, wallet v1, calendar v1 (sem flag), invoices v2, cofrinhos v2 �
 |-------------|-----------|--------|
 | **Dez/2026** | ✅ Aprovado | [Re-homolog](./PHASE5_5_HOMOLOG_REAUTH_DEC2026.md) — 29/29, 12/12 saldos, 9/9 fixas |
 | **Jan/2027** | ✅ Aprovado | 12/12, 7/7 saldos, entrada prevista pendente OK |
-| **Nov/2026** | ⏳ Pendente | Timeout 10 s na ferramenta — [investigação](./PHASE5_5_NOV_2026_PERF_INVESTIGATION.md) |
+| **Nov/2026** | ✅ Aprovado | 49/49 lançamentos, 20/20 saldos — [homolog final](./PHASE5_5_HOMOLOG_FINAL.md) |
 
-Deploy develop: **`a6b2dd0`** · rollback `4c6f292` · Re-homolog: [PHASE5_5_POST_DEPLOY_REHOMOLOG.md](./PHASE5_5_POST_DEPLOY_REHOMOLOG.md) · Apple / escrita / 5.6 / produção: **bloqueados** até homolog final titular.
+Deploy develop: **`05eeaaa`** (motor **`9abe354`**) · rollback `4c6f292` · Homolog final titular: [PHASE5_5_HOMOLOG_FINAL.md](./PHASE5_5_HOMOLOG_FINAL.md) · **Apple 5.5 autorizado** · escrita / 5.6 / produção: **bloqueados** até homolog Apple titular.
