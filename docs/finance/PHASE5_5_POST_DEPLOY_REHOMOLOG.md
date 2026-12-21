@@ -1,8 +1,8 @@
 # Fase 5.5 — Re-homologação pós-perf (`1deb4e3`)
 
 **Develop:** https://portal-financeiro-develop.up.railway.app  
-**Publicado:** `1deb4e3` (rollback imediato: `4c6f292`)  
-**Escopo:** validar equivalência financeira após otimização mecânica de `dayBalances` — **sem** Apple, escrita, 5.6, produção até OK final.
+**Publicado:** `a6b2dd0` (fix `9abe354`; rollback: `4c6f292`)  
+**Escopo:** re-homolog Web×API após perf com equivalência — **sem** Apple, escrita, 5.6, produção até OK final titular.
 
 ## Pré-requisitos (concluídos no checkpoint)
 
@@ -34,11 +34,11 @@ Opcional no serviço develop: `FINANCE_CALENDAR_TIMING=1` para `meta.perf` na re
 
 ## Checklist por competência
 
-| Mês | Valores / saldos | Status extrato (fixas) | Latência &lt; limite prático | OK titular |
-|-----|------------------|------------------------|------------------------------|------------|
-| **Nov/2026** | 🔲 | 🔲 | 🔲 medir `total=` + logs | 🔲 |
-| **Dez/2026** | 🔲 29/29, 12/12 (revalidar) | 🔲 | 🔲 | 🔲 |
-| **Jan/2027** | 🔲 | 🔲 | 🔲 | 🔲 |
+| Mês | Lançamentos | Saldos diários | Status / ids | Latência + logs | OK titular |
+|-----|-------------|----------------|--------------|-----------------|------------|
+| **Nov/2026** | **49/49** | **20/20** | ids + status | nov sem timeout esperado | 🔲 |
+| **Dez/2026** | **29/29** | **12/12** | fixas 9/9 | — | 🔲 |
+| **Jan/2027** | **12/12** | **7/7** (dia **15**) | projeção mês seguinte | — | 🔲 |
 
 Referência homolog anterior: [PHASE5_5_HOMOLOG_REAUTH_DEC2026.md](./PHASE5_5_HOMOLOG_REAUTH_DEC2026.md).
 

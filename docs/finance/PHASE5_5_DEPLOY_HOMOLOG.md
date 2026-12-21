@@ -16,15 +16,20 @@
 | Homolog dez (estrutural, sem PII) | Paridade 29-equivalente motor + 12 saldos no fixture |
 | Regressão | `test:finance-statement` 19/19, calendar 14/14, read-only 9/9, invoices 22, canonical 51, wallet 16 |
 
-### `1deb4e3` (21 dez 2026 — otimização mecânica, aprovada)
+### `1deb4e3` (21 dez 2026 — **reprovado** na re-homolog)
+
+Saldos diários Web×API: nov **0/20**, dez **0/12**, jan **6/7**. Ver [PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md](./PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md).
+
+### `a6b2dd0` / `9abe354` (21 dez 2026 — perf com equivalência, aprovado)
 
 | Gate | Resultado |
 |------|-----------|
-| Equivalência financeira pós-perf | Cache ≡ `computeWalletSaldoThroughCivilDay`; dayBalances ≡ cashSaldo; homolog dez fixture |
-| Isolamento cache | Scratch novo por request; mapas keyed `year:monthIndex`; sem singleton de módulo |
-| Regressão | statement **20**, calendar **14**, read-only **9**, invoices **22**, canonical **51**, wallet **16** |
-| Contratos 5.5 | Sem alteração de JSON homologado (opcional `meta.perf` só com `FINANCE_CALENDAR_TIMING=1`) |
-| Benchmark motor | [PHASE5_5_PERF_OPTIMIZATION.md](./PHASE5_5_PERF_OPTIMIZATION.md) |
+| Equivalência diária | `computeWalletSaldoThroughCivilDaysInMonth` ≡ `computeWalletSaldoThroughCivilDay` (todos os dias); cache ≡ referência |
+| Rateio / projeção / herdado | Testes: rateio aceito, estorno folha, jan/15 `walletGains`, homolog dez fixture, wallet patrimonial |
+| Isolamento cache | `createFinanceCalendarReadScratch()` por request; chaves `year:monthIndex` (+ `:wg` só ledger) |
+| Semântica `4c6f292` | dayBalances + `walletGains` fallback; contratos ledger inalterados |
+| Regressão | statement **23**, calendar **14**, read-only **9**, invoices **22**, canonical **51** (incl. cofrinhos), wallet **16** |
+| Benchmark | [PHASE5_5_PERF_OPTIMIZATION.md](./PHASE5_5_PERF_OPTIMIZATION.md) — ~5× vs `4c6f292` @ n≈800 |
 
 ### Benchmark sintético
 
@@ -36,14 +41,18 @@
 |-------|-----|--------|
 | **Rollback develop (pré-perf)** | `4c6f292` | Último homolog dez/jan sem otimização `dayBalances` |
 | **Rollback develop (pré-status-fix)** | `b16038b` | 5.5 ledger sem `applyOfficial…` |
-| **Deploy develop atual** | **`4c6f292`** | Rollback 21 dez 2026 — re-homolog perf **reprovada** (saldos); ver [PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md](./PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md) |
-| Checkpoint perf (não publicado) | `1deb4e3` → fix local pós-diagnóstico | Investigação; sem Railway até nova homolog |
+| **Rollback imediato** | `4c6f292` | Pré-perf homologado dez/jan (sem passe único) |
+| **Deploy develop atual** | **`a6b2dd0`** (`9abe354` fix) | Publicado 21 dez 2026 — perf com equivalência oficial |
+| Histórico reprovado | `1deb4e3` | Mapa mensal cashSaldo sem `splitRequests` |
 
 ### Rollback develop
 
 ```bash
-# Voltar otimização perf (manter status + liquidated)
+# Voltar pré-perf homologado (sem otimização de saldo)
 git push origin 4c6f292:develop
+
+# Voltar só otimização defeituosa (manter fix 9abe354 local)
+git push origin 1deb4e3:develop
 
 # Voltar só correção de status / liquidated
 git push origin b16038b:develop
