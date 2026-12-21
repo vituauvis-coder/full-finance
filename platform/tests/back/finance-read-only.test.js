@@ -132,10 +132,12 @@ test('rota exige autenticação', async () => {
         const cofrinhos = await getJson(server, '/api/finance/cofrinhos/read-only');
         const wallet = await getJson(server, '/api/finance/wallet/read-only?period=month-12&civilYear=2026');
         const invoices = await getJson(server, '/api/finance/invoices/read-only?period=month-12&civilYear=2026');
+        const notifications = await getJson(server, '/api/finance/notifications/read-only');
         assert.equal(presentation.status, 401);
         assert.equal(cofrinhos.status, 401);
         assert.equal(wallet.status, 401);
         assert.equal(invoices.status, 401);
+        assert.equal(notifications.status, 401);
     } finally {
         server.close();
     }
@@ -587,6 +589,62 @@ test('cofrinhos read-only: contrato v2, query e isolamento', async () => {
     }
 });
 
+test('notifications read-only: contrato v1, bellCount e isolamento', async () => {
+    const server = await startTestServer();
+    try {
+        const ok = await getJson(
+            server,
+            '/api/finance/notifications/read-only?horizonDays=14&includeUpcoming=1&upcomingLimit=4',
+            MILLENA
+        );
+        assert.equal(ok.status, 200);
+        assert.equal(ok.body.presentation.meta.version, 1);
+        assert.equal(ok.body.presentation.meta.timeZone, 'America/Recife');
+        assert.ok(typeof ok.body.presentation.bellCount === 'number');
+        assert.ok(Array.isArray(ok.body.presentation.sections.persisted));
+        assert.ok(Array.isArray(ok.body.presentation.sections.derivedAlerts));
+        assert.ok(Array.isArray(ok.body.presentation.sections.actionRequired));
+        assert.ok(Array.isArray(ok.body.presentation.sections.upcomingCommitments));
+        assert.ok(
+            ok.body.presentation.sections.actionRequired.some((x) => x.splitRequestId === 'f1111111-1111-1111-1111-111111111111')
+        );
+        assert.ok(
+            ok.body.presentation.sections.persisted.some((x) => x.id === 'persisted:d1111111-1111-1111-1111-111111111111')
+        );
+        const manual =
+            ok.body.presentation.sections.persisted.filter((p) => p.readState !== 'read').length +
+            ok.body.presentation.sections.derivedAlerts.filter((p) => p.readState !== 'read').length +
+            ok.body.presentation.sections.actionRequired.filter((p) => p.readState !== 'read').length;
+        assert.equal(ok.body.presentation.bellCount, manual);
+
+        const bad = await getJson(server, '/api/finance/notifications/read-only?horizonDays=99', MILLENA);
+        assert.equal(bad.status, 400);
+
+        const outsider = await getJson(server, '/api/finance/notifications/read-only', OUTSIDER);
+        assert.equal(outsider.status, 200);
+        assert.equal(outsider.body.presentation.sections.actionRequired.length, 0);
+        assert.equal(outsider.body.presentation.sections.persisted.length, 0);
+
+        process.env.FINANCE_ALLOW_TEST_CLOCK = '1';
+        const clocked = await getJson(
+            server,
+            '/api/finance/notifications/read-only?referenceAt=2026-12-28T12:00:00.000Z',
+            MILLENA
+        );
+        assert.equal(clocked.status, 200);
+        delete process.env.FINANCE_ALLOW_TEST_CLOCK;
+
+        const noClock = await getJson(
+            server,
+            '/api/finance/notifications/read-only?referenceAt=2026-12-28T12:00:00.000Z',
+            MILLENA
+        );
+        assert.equal(noClock.status, 400);
+    } finally {
+        server.close();
+    }
+});
+
 test('consulta não altera tabelas financeiras e a transação recusa escrita', async () => {
     const db = await import('../../../back/db.js');
     const client = await db.pool.connect();
@@ -619,6 +677,8 @@ test('consulta não altera tabelas financeiras e a transação recusa escrita', 
                 '/api/finance/invoices/read-only?period=month-12&civilYear=2026&throughDay=20',
                 MILLENA
             );
+            await getJson(server, '/api/finance/notifications/read-only', MILLENA);
+            await getJson(server, '/api/finance/flux/read-only?scope=month&civilYear=2026&period=month-12', MILLENA);
         } finally {
             server.close();
         }

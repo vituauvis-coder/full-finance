@@ -59,6 +59,17 @@ export {
 } from './src/frentes/flux/financeFluxReadPresentation.ts';
 
 export {
+    buildFinanceNotificationsReadPresentation,
+    FINANCE_NOTIFICATIONS_READ_PRESENTATION_VERSION,
+    type FinanceNotificationsReadPresentation
+} from './src/frentes/notifications/financeNotificationsReadPresentation.ts';
+
+export {
+    buildNotificationsReadParamsFromQuery,
+    type BuildFinanceNotificationsReadParams
+} from './src/frentes/notifications/financeNotificationsReadParams.ts';
+
+export {
     buildFluxReadParamsFromQuery,
     parseFluxReadScope,
     type BuildFinanceFluxReadParams

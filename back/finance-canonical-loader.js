@@ -86,3 +86,18 @@ export async function parseFinanceFluxReadQuery(query) {
     const mod = await loadModule();
     return mod.buildFluxReadParamsFromQuery(query);
 }
+
+export async function buildFinanceNotificationsReadPresentationFromBundle(financeData, params) {
+    const mod = await loadModule();
+    return mod.buildFinanceNotificationsReadPresentation(financeData, params);
+}
+
+export async function financeNotificationsReadPresentationVersion() {
+    const mod = await loadModule();
+    return mod.FINANCE_NOTIFICATIONS_READ_PRESENTATION_VERSION;
+}
+
+export async function buildNotificationsReadParamsFromQuery(query) {
+    const mod = await loadModule();
+    return mod.buildNotificationsReadParamsFromQuery(query);
+}

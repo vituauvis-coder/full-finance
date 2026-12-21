@@ -1,6 +1,6 @@
 # Fase 5.6 — Gate integração Apple (gráficos / saldo)
 
-**Status:** ⏸ **Pausado** até re-homologação da série `balanceEnd` futura 2027 pós-`gainsForChartBalanceProjection` (deploy develop).
+**Status:** ✅ **Liberado** — re-homolog 2027 3/3 (`27de512`); integração Apple 5.6 em andamento / validação Simulator.
 
 **Pré-requisitos atendidos**
 

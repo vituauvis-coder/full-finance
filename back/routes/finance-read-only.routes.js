@@ -9,7 +9,9 @@ import {
     buildFinanceWalletReadPresentationFromBundle,
     buildFinanceInvoicesReadPresentationFromBundle,
     buildFinanceFluxReadPresentationFromBundle,
-    parseFinanceFluxReadQuery
+    parseFinanceFluxReadQuery,
+    buildFinanceNotificationsReadPresentationFromBundle,
+    buildNotificationsReadParamsFromQuery
 } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
@@ -377,6 +379,74 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
                 return res.status(400).json({ error: msg });
             }
             console.error('GET /api/finance/flux/read-only', e);
+            res.status(500).json({ error: msg });
+        }
+    });
+
+    /**
+     * Fase 5.7 — Notificações e compromissos read-only v1.
+     * Query: horizonDays=14&includeUpcoming=1&upcomingLimit=4
+     * referenceAt=ISO (somente com FINANCE_ALLOW_TEST_CLOCK=1 — homolog/testes).
+     */
+    app.get('/api/finance/notifications/read-only', requireAuth, async (req, res) => {
+        try {
+            const uid = String(req.session.userId ?? '').trim();
+            if (!uid) {
+                return res.status(401).json({ error: 'Não autenticado' });
+            }
+            let notifParams;
+            try {
+                notifParams = await buildNotificationsReadParamsFromQuery(req.query);
+            } catch (e) {
+                return res.status(400).json({ error: e.message || 'Parâmetros inválidos' });
+            }
+            if (notifParams.now && process.env.FINANCE_ALLOW_TEST_CLOCK !== '1') {
+                return res.status(400).json({ error: 'referenceAt não permitido' });
+            }
+
+            const timingEnabled =
+                String(process.env.FINANCE_NOTIFICATIONS_TIMING ?? '').trim() === '1' ||
+                process.env.NODE_ENV !== 'production';
+            const routeTiming = timingEnabled ? {} : null;
+
+            const payload = await withReadOnlyTransaction(async () => {
+                const bundleT0 = Date.now();
+                const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
+                if (routeTiming) routeTiming.bundleDbMs = Date.now() - bundleT0;
+
+                const presT0 = Date.now();
+                const presentation = await buildFinanceNotificationsReadPresentationFromBundle(
+                    bundle,
+                    notifParams
+                );
+                if (routeTiming) {
+                    routeTiming.presentationMs = Date.now() - presT0;
+                    if (presentation?.meta?.perf) {
+                        routeTiming.motor = presentation.meta.perf;
+                    }
+                }
+                return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
+            });
+
+            if (routeTiming) {
+                routeTiming.totalMs = (routeTiming.bundleDbMs ?? 0) + (routeTiming.presentationMs ?? 0);
+            }
+            if (routeTiming && process.env.FINANCE_NOTIFICATIONS_TIMING === '1') {
+                const s0 = Date.now();
+                const body = JSON.stringify(payload);
+                routeTiming.serializeMs = Date.now() - s0;
+                routeTiming.payloadBytes = body.length;
+                console.info('notifications-read-only-timing', routeTiming);
+                res.setHeader('Content-Type', 'application/json');
+                return res.send(body);
+            }
+            res.json(payload);
+        } catch (e) {
+            const msg = e.message || 'Erro ao montar leitura de notificações';
+            if (/inválido|obrigatório/i.test(msg)) {
+                return res.status(400).json({ error: msg });
+            }
+            console.error('GET /api/finance/notifications/read-only', e);
             res.status(500).json({ error: msg });
         }
     });
