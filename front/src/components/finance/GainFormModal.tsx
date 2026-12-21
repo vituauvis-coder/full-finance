@@ -166,7 +166,7 @@ export function GainFormModal({
         setError(null);
         try {
             if (editing) {
-                await updateGain(editing.id, payload);
+                await updateGain(editing.id, payload, { revision: editing.revision });
             } else {
                 const created = (await createGain(payload)) as Movement | { id?: string };
                 const createdId = created && 'id' in created ? created.id : undefined;

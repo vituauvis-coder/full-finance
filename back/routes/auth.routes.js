@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import { publicAuthUser, ROLE_USER } from '../lib/roles.js';
+import { applyWriteChannelToSession } from '../lib/client-write-channel.js';
 
 export function registerAuthRoutes(app) {
     app.post('/api/auth/register', async (req, res) => {
@@ -26,6 +27,7 @@ export function registerAuthRoutes(app) {
             }
             const user = rows[0];
             req.session.userId = user.id;
+            applyWriteChannelToSession(req);
             req.session.save((err) => {
                 if (err) {
                     console.error('[auth/register] session', err);
@@ -57,6 +59,7 @@ export function registerAuthRoutes(app) {
                 return res.status(401).json({ code: 'auth/wrong-password', error: 'Email ou senha incorretos' });
             }
             req.session.userId = user.id;
+            applyWriteChannelToSession(req);
             req.session.save((err) => {
                 if (err) {
                     console.error('[auth/login] session', err);

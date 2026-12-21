@@ -43,6 +43,7 @@ import { ensureAllLinkedPlasticsForUser } from './wallet-linked-plastics.js';
 
 const EXPENSE_SELECT = `SELECT
     e.id,
+    e.revision,
     e.user_id AS "userId",
     e.account_id AS "accountId",
     e.category,
@@ -233,6 +234,7 @@ async function fetchParallelUserSlices(uid, { includeLife }) {
         query(
             `SELECT
                 g.id,
+                g.revision,
                 g.user_id AS "userId",
                 g.account_id AS "accountId",
                 g.category,
@@ -468,6 +470,7 @@ async function fetchParallelUserSlicesReadOnly(uid) {
         query(
             `SELECT
                 g.id,
+                g.revision,
                 g.user_id AS "userId",
                 g.account_id AS "accountId",
                 g.category,

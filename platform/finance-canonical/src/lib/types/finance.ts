@@ -1,5 +1,7 @@
 export type Movement = {
     id: string;
+    /** Concorrência otimista (Fase 7) — presente em leituras persistidas. */
+    revision?: number;
     amount: number;
     description?: string;
     category?: string;

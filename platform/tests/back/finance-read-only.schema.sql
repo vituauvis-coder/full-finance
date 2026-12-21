@@ -105,7 +105,10 @@ CREATE TABLE gains (
     is_paid BOOLEAN NOT NULL DEFAULT TRUE,
     recurrence_group_id TEXT,
     related_expense_id TEXT,
-    reference_only BOOLEAN NOT NULL DEFAULT FALSE
+    reference_only BOOLEAN NOT NULL DEFAULT FALSE,
+    source TEXT,
+    external_ref TEXT,
+    receipt_url TEXT
 );
 
 CREATE TABLE debts (
@@ -246,8 +249,9 @@ CREATE TABLE write_idempotency (
     route TEXT NOT NULL,
     idempotency_key TEXT NOT NULL,
     request_hash TEXT NOT NULL,
-    status_code INT NOT NULL,
-    response_body JSONB NOT NULL,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'completed')),
+    status_code INT NOT NULL DEFAULT 0,
+    response_body JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT write_idempotency_user_route_key UNIQUE (user_id, route, idempotency_key)
 );

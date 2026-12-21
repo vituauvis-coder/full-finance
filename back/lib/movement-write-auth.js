@@ -1,17 +1,31 @@
-/**
- * H-03: sessão agente (token mm_agent_*, ex. Apple) — escrita só em movimentos próprios.
- * Sessão web (cookie) — regras household existentes.
- */
-export function isAgentWriteSession(req) {
-    return req.session?.authVia === 'agent';
-}
+import { isOwnMovementsOnlyWriteSession } from './client-write-channel.js';
+import { parseIfMatchRevision } from './movement-revision.js';
 
-/** Despesa: agente não edita/exclui linha de outro membro. */
+export { isOwnMovementsOnlyWriteSession, isAppleNativeWriteSession } from './client-write-channel.js';
+
 export function assertAgentOwnExpenseRow(req, expenseUserId, sessionUserId) {
-    if (!isAgentWriteSession(req)) return;
+    if (!isOwnMovementsOnlyWriteSession(req)) return;
     if (String(expenseUserId).trim() !== String(sessionUserId).trim()) {
         const err = new Error('Não encontrado');
         err.statusCode = 404;
         throw err;
     }
+}
+
+/** MVP Apple: If-Match obrigatório em mutações. */
+export function requireIfMatchWhenRestrictedClient(req) {
+    if (!isOwnMovementsOnlyWriteSession(req)) return;
+    if (parseIfMatchRevision(req) == null) {
+        const err = new Error('If-Match (revision) obrigatório para este cliente');
+        err.statusCode = 400;
+        err.code = 'REVISION_REQUIRED';
+        throw err;
+    }
+}
+
+export function httpError(statusCode, message, code) {
+    const err = new Error(message);
+    err.statusCode = statusCode;
+    if (code) err.code = code;
+    return err;
 }

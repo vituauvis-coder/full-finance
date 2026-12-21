@@ -643,7 +643,7 @@ export function ExpenseFormModal({
         setSaving(true);
         setError(null);
         try {
-            if (editing) await updateExpense(editing.id, payload);
+            if (editing) await updateExpense(editing.id, payload, { revision: editing.revision });
             else await createExpense(payload);
             await onSaved();
             onClose();

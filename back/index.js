@@ -100,8 +100,16 @@ import {
 } from './expense-recurrence-repair.js';
 import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
 import { parseIfMatchRevision, staleRevisionJson } from './lib/movement-revision.js';
-import { assertAgentOwnExpenseRow, isAgentWriteSession } from './lib/movement-write-auth.js';
-import { withWriteIdempotency } from './middleware/write-idempotency.js';
+import {
+    assertAgentOwnExpenseRow,
+    requireIfMatchWhenRestrictedClient
+} from './lib/movement-write-auth.js';
+import { applyWriteChannelToSession, isAgentWriteSession } from './lib/client-write-channel.js';
+import {
+    assertMvpStandaloneExpenseWrite,
+    assertMvpStandaloneGainWrite
+} from './lib/movement-write-mvp.js';
+import { withWriteIdempotency } from './lib/write-idempotency.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -272,6 +280,16 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 
 app.use(createSessionMiddleware({ secret: SESSION_SECRET, crossSiteSession }));
+if (process.env.MM_TEST_SESSION === '1') {
+    app.use((req, _res, next) => {
+        const uid = req.header('x-test-user');
+        if (uid) {
+            req.session.userId = String(uid).trim();
+            applyWriteChannelToSession(req);
+        }
+        next();
+    });
+}
 app.use(agentBearerMiddleware);
 app.use(agentScopeGuard);
 
@@ -1137,6 +1155,7 @@ function debtUpdatePayloadFromBody(body, uid) {
 app.post('/api/expenses', requireAuth, withWriteIdempotency('POST /api/expenses'), async (req, res) => {
     try {
         const uid = req.session.userId;
+        assertMvpStandaloneExpenseWrite(req, req.body, null);
         let splitRequestBind = null;
         let splitRequestRow = null;
         let splitAlreadyAccepted = false;
@@ -2005,6 +2024,7 @@ async function applySeriesAccountFromMonth(uid, existing, data, body, scope) {
 const putExpenseHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
+        requireIfMatchWhenRestrictedClient(req);
         const ifMatch = parseIfMatchRevision(req);
         const expenseAccessSql = isAgentWriteSession(req)
             ? 'user_id = $2'
@@ -2015,8 +2035,10 @@ const putExpenseHandler = async (req, res) => {
                 user_id AS "userId",
                 revision,
                 is_paid AS "isPaid",
+                is_cofrinho AS "isCofrinho",
                 split_request_id AS "splitRequestId",
                 recurrence_group_id AS "recurrenceGroupId",
+                trip_id AS "tripId",
                 description,
                 category,
                 subcategory,
@@ -2031,6 +2053,7 @@ const putExpenseHandler = async (req, res) => {
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
         assertAgentOwnExpenseRow(req, existing.userId, uid);
+        assertMvpStandaloneExpenseWrite(req, req.body, existing);
         const data = expensePayloadFromBody(req.body, uid);
         const bodyWantsRecurring =
             req.body?.recurringMonthly === true || req.body?.recurringMonthly === 'true';
@@ -2871,6 +2894,7 @@ const MSG_DELETE_EXPENSE_HAS_SPLITS =
 app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
     try {
         const uid = req.session.userId;
+        requireIfMatchWhenRestrictedClient(req);
         const ifMatch = parseIfMatchRevision(req);
         const id = String(req.params.id ?? '').trim();
         const { rows: existingRows } = await query(
@@ -3178,6 +3202,7 @@ app.delete('/api/debt-updates/:id', requireAuth, async (req, res) => {
 app.post('/api/gains', requireAuth, withWriteIdempotency('POST /api/gains'), async (req, res) => {
     try {
         const uid = req.session.userId;
+        assertMvpStandaloneGainWrite(req, req.body, null);
         const base = gainPayloadFromBody(req.body, uid);
         await assertAccountBelongsToUser(base.accountId, uid);
         const trace = movementTraceFromRequest(req, req.body);
@@ -3254,6 +3279,7 @@ app.post('/api/gains', requireAuth, withWriteIdempotency('POST /api/gains'), asy
              )
              RETURNING
                 id,
+                revision,
                 user_id AS "userId",
                 account_id AS "accountId",
                 category,
@@ -3303,6 +3329,7 @@ app.post('/api/gains', requireAuth, withWriteIdempotency('POST /api/gains'), asy
 const putGainHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
+        requireIfMatchWhenRestrictedClient(req);
         const ifMatch = parseIfMatchRevision(req);
         const { rows: existingRows } = await query(
             `SELECT
@@ -3320,6 +3347,7 @@ const putGainHandler = async (req, res) => {
         );
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
+        assertMvpStandaloneGainWrite(req, req.body, existing);
         const data = gainPayloadFromBody(req.body, uid);
         await assertAccountBelongsToUser(data.accountId, uid);
         data.recurrenceGroupId = existing.recurrenceGroupId;
@@ -3406,6 +3434,7 @@ const putGainHandler = async (req, res) => {
             addSiblingSet('amount', data.amount);
             addSiblingSet('description', data.description);
             addSiblingSet('is_paid', data.isPaid);
+            siblingSets.push('revision = revision + 1');
 
             const uidIdx = si++;
             const gidIdx = si++;
@@ -3627,6 +3656,7 @@ app.patch('/api/gains/:id', requireAuth, putGainHandler);
 app.delete('/api/gains/:id', requireAuth, async (req, res) => {
     try {
         const uid = req.session.userId;
+        requireIfMatchWhenRestrictedClient(req);
         const ifMatch = parseIfMatchRevision(req);
         const gainId = String(req.params.id ?? '').trim();
         if (!gainId) return res.status(400).json({ error: 'ID inválido' });
@@ -5346,4 +5376,8 @@ async function startServer() {
     });
 }
 
-void startServer();
+export { app };
+
+if (!process.env.MM_SKIP_SERVER_START) {
+    void startServer();
+}

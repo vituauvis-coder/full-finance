@@ -626,7 +626,7 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             tone: 'danger'
         });
         if (!ok) return;
-        await deleteExpense(m.id);
+        await deleteExpense(m.id, { revision: m.revision });
         await refresh();
     }
 

@@ -273,7 +273,7 @@ export function EntradasPage() {
             tone: 'danger'
         });
         if (!ok) return;
-        await deleteGain(m.id);
+        await deleteGain(m.id, { revision: m.revision });
         await refresh();
     }
 

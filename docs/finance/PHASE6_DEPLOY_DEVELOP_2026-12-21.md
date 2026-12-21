@@ -7,13 +7,14 @@
 
 | Papel | SHA | Notas |
 |-------|-----|--------|
-| **Deploy Fase 6 (atual)** | **`f746825`** | `a46ed2f` estabilização + gate uid/competência (`f746825`) |
-| **Rollback imediato (pré-Fase 6 web)** | `96931a0` | Último develop estável 5.7 sem flags presentation |
+| **Deploy Fase 6 (atual)** | **`f746825`** | Publicado develop 21 dez 2026 (`0b94581` → `f746825`; inclui `a46ed2f`) |
+| **Rollback imediato (pré-Fase 6 web)** | **`0b94581`** | Develop imediatamente anterior a `f746825` |
+| **Rollback extended** | `96931a0` | Sem presentation web (5.7) |
 | **Rollback por checkpoint** | `b15e171` / `59b22be` / `7588df4` | 6.1 / 6.2 / 6.3 isolados |
 
 ```bash
 # Rollback develop (titular)
-git push origin 96931a0:develop
+git push origin 0b94581:develop
 ```
 
 ## Flags (default OFF em produção develop)

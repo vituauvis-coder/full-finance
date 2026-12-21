@@ -14,6 +14,17 @@ export function movementFromFormDate(m: Movement | null): string {
     return toLocalDateInputValue(d);
 }
 
+function writeHeaders(revision?: number, idempotencyKey?: string): HeadersInit | undefined {
+    const h: Record<string, string> = {};
+    if (revision != null && Number.isFinite(revision)) {
+        h['If-Match'] = String(Math.floor(revision));
+    }
+    if (idempotencyKey?.trim()) {
+        h['Idempotency-Key'] = idempotencyKey.trim();
+    }
+    return Object.keys(h).length ? h : undefined;
+}
+
 export type GainFormPayload = {
     description: string;
     amount: number;
@@ -28,10 +39,11 @@ export type GainFormPayload = {
     recurrenceGroupId?: string | null;
 };
 
-export async function createGain(payload: GainFormPayload) {
+export async function createGain(payload: GainFormPayload, opts?: { idempotencyKey?: string }) {
     const { recurrenceGroupId, ...rest } = payload;
     return apiFetch('/api/gains', {
         method: 'POST',
+        headers: writeHeaders(undefined, opts?.idempotencyKey),
         body: JSON.stringify({
             ...rest,
             date: movementToApiDate(payload.date),
@@ -41,9 +53,14 @@ export async function createGain(payload: GainFormPayload) {
     });
 }
 
-export async function updateGain(id: string, payload: GainFormPayload) {
+export async function updateGain(
+    id: string,
+    payload: GainFormPayload,
+    opts?: { revision?: number }
+) {
     return apiFetch(`/api/gains/${encodeURIComponent(id)}`, {
         method: 'PUT',
+        headers: writeHeaders(opts?.revision),
         body: JSON.stringify({
             ...payload,
             date: movementToApiDate(payload.date)
@@ -51,8 +68,11 @@ export async function updateGain(id: string, payload: GainFormPayload) {
     });
 }
 
-export async function deleteGain(id: string) {
-    return apiFetch(`/api/gains/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export async function deleteGain(id: string, opts?: { revision?: number }) {
+    return apiFetch(`/api/gains/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: writeHeaders(opts?.revision)
+    });
 }
 
 export type ExpenseFormPayload = {
@@ -81,10 +101,11 @@ export type ExpenseFormPayload = {
     seriesEndDate?: string | null;
 };
 
-export async function createExpense(payload: ExpenseFormPayload) {
+export async function createExpense(payload: ExpenseFormPayload, opts?: { idempotencyKey?: string }) {
     const { splitRequestId, ...rest } = payload;
     return apiFetch('/api/expenses', {
         method: 'POST',
+        headers: writeHeaders(undefined, opts?.idempotencyKey),
         body: JSON.stringify({
             ...rest,
             date: movementToApiDate(payload.date),
@@ -93,9 +114,14 @@ export async function createExpense(payload: ExpenseFormPayload) {
     });
 }
 
-export async function updateExpense(id: string, payload: ExpenseFormPayload) {
+export async function updateExpense(
+    id: string,
+    payload: ExpenseFormPayload,
+    opts?: { revision?: number }
+) {
     return apiFetch(`/api/expenses/${encodeURIComponent(id)}`, {
         method: 'PUT',
+        headers: writeHeaders(opts?.revision),
         body: JSON.stringify({
             ...payload,
             date: movementToApiDate(payload.date)
@@ -103,8 +129,11 @@ export async function updateExpense(id: string, payload: ExpenseFormPayload) {
     });
 }
 
-export async function deleteExpense(id: string) {
-    return apiFetch(`/api/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export async function deleteExpense(id: string, opts?: { revision?: number }) {
+    return apiFetch(`/api/expenses/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: writeHeaders(opts?.revision)
+    });
 }
 
 export async function patchGainsBatch(ids: string[], patch: Record<string, unknown>) {

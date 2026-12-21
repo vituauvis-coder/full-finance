@@ -47,6 +47,10 @@ export function toFirestoreLikeDate(isoOrObj) {
 export function normalizeMovement(t) {
     if (t == null) return t;
     const out = { ...t, date: toFirestoreLikeDate(t.date) };
+    if (t.revision != null && t.revision !== '') {
+        const rev = Number(t.revision);
+        if (Number.isFinite(rev)) out.revision = Math.floor(rev);
+    }
     if (t.createdAt != null) {
         out.createdAt = toFirestoreLikeDate(t.createdAt);
     }

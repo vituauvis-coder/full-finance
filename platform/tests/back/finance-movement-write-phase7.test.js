@@ -48,7 +48,7 @@ test.before(async () => {
         '../../../back/lib/movement-revision.js'
     ));
     ({ assertAgentOwnExpenseRow } = await import('../../../back/lib/movement-write-auth.js'));
-    ({ withWriteIdempotency } = await import('../../../back/middleware/write-idempotency.js'));
+    ({ withWriteIdempotency } = await import('../../../back/lib/write-idempotency.js'));
     ({ query } = await import('../../../back/db.js'));
 
     const schema = fs.readFileSync(path.join(__dirname, 'finance-read-only.schema.sql'), 'utf8');
