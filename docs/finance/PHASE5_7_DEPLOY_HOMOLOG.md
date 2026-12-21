@@ -36,7 +36,8 @@
 | **Pré-5.7 notifications** | `bbcb355` | Primeira API v1 |
 | **Deploy develop 5.7 (gates)** | **`c961353`** | Publicado 21 dez 2026 · dedup + spending off |
 | **Homolog parcial (correções)** | **`b46b2e6`** | Sino, civil, upcoming, faturas 5.4, web `readAt` |
-| **Deploy develop 5.7 (pós-homolog)** | **`1fd927b`** | Faturas/parcelas por competência no horizonte · smoke abaixo |
+| **Deploy develop 5.7 (pós-homolog)** | **`96931a0`** | API homologada titular |
+| **B.5 web (checkpoint)** | *(commit abaixo)* | Header canônico + cache |
 | **Rollback imediato (pré-fix homolog)** | **`c961353`** | `git push origin c961353:develop` |
 | **Rollback imediato** | `27de512` | Pré-notifications |
 
@@ -73,7 +74,7 @@ Latência (sem PII): Railway logs `notifications-read-only-timing` — anotar `b
 
 ## Homolog autenticada Web × API (titular)
 
-**21 dez 2026 — homolog parcial** (`c961353`): ver [PHASE5_7_HOMOLOG_PARTIAL.md](./PHASE5_7_HOMOLOG_PARTIAL.md). **Deploy `1fd927b`:** aguardando re-homolog autenticada titular.
+**21 dez 2026 — homolog parcial** (`c961353`): ver [PHASE5_7_HOMOLOG_PARTIAL.md](./PHASE5_7_HOMOLOG_PARTIAL.md). **Deploy `96931a0`:** smoke sem cookie health 200 / notifications 401 · re-homolog autenticada titular.
 
 Preencher na re-homolog:
 

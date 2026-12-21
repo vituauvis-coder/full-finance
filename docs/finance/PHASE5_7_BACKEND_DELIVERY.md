@@ -11,6 +11,7 @@
 | B.3 | Rota `GET /api/finance/notifications/read-only` v1 |
 | B.4 contrato | [PHASE5_7_NOTIFICATIONS_API.md](./PHASE5_7_NOTIFICATIONS_API.md) |
 | Comparação fontes | [PHASE5_7_LEGACY_VS_REACT.md](./PHASE5_7_LEGACY_VS_REACT.md) |
+| B.5 web | `HeaderNotifications` → API canônica — [homolog final](./PHASE5_7_HOMOLOG_FINAL.md) |
 
 ## Testes executados
 
