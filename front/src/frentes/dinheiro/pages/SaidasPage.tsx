@@ -134,8 +134,10 @@ import { movementListPresentationEligible } from '../../presentation/presentatio
 import { useFinancePresentationRead } from '../../presentation/useFinancePresentationRead';
 import {
     flattenCanonicalExpenseLines,
-    mergeExpenseFromStore
+    mergeExpenseFromStore,
+    resolvePersistedExpenseForAction
 } from '../../presentation/mapCanonicalLinesToMovement';
+import { movementListFiltersAffectSummary } from '../../presentation/presentationListFilters';
 import { applyMovementListFilters } from '../../presentation/applyMovementListFilters';
 import { parseCanonicalMoneyString } from '../../presentation/parseCanonicalMoney';
 
@@ -536,7 +538,8 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             listCanonicalEligible &&
             presentationRead.presentation &&
             !presentationRead.error &&
-            !cofrinhoCategoryFilter
+            !cofrinhoCategoryFilter &&
+            !movementListFiltersAffectSummary(listFilter)
         ) {
             const b = presentationRead.presentation.outflows.buckets;
             return {
@@ -1161,9 +1164,11 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
     const resolveExpenseBaseRow = useCallback(
         (m: Movement) => {
             const id = m.id.includes('::inst-') ? m.id.split('::inst-')[0] : m.id;
-            return data?.userExpenses.find((e) => e.id === id) ?? m;
+            const row = id === m.id ? m : { ...m, id };
+            if (!data) return row;
+            return resolvePersistedExpenseForAction(row, data) ?? row;
         },
-        [data?.userExpenses]
+        [data]
     );
 
     const editingFromListRow = useCallback(

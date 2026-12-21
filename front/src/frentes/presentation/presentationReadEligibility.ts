@@ -49,16 +49,3 @@ export function movementListPresentationEligible(
     if (d?.dateFrom?.trim() || d?.dateTo?.trim()) return false;
     return true;
 }
-
-/** throughDay omitido em meses fechados = mês civil inteiro. */
-export function resolvePresentationThroughDay(period: string, civilYear: number): number | undefined {
-    if (!/^month-\d{1,2}$/.test(period)) return undefined;
-    const m = parseInt(period.slice(6), 10);
-    if (!Number.isFinite(m) || m < 1 || m > 12) return undefined;
-    const now = new Date();
-    const monthIndex = m - 1;
-    if (civilYear === now.getFullYear() && monthIndex === now.getMonth()) {
-        return now.getDate();
-    }
-    return undefined;
-}

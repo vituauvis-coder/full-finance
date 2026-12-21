@@ -53,7 +53,11 @@ import { useAuth } from '../../../app/AuthProvider';
 import { isFinanceWebPresentationEntradasEnabled } from '../../presentation/financeWebPresentationFlags';
 import { movementListPresentationEligible } from '../../presentation/presentationReadEligibility';
 import { useFinancePresentationRead } from '../../presentation/useFinancePresentationRead';
-import { mergeGainFromStore } from '../../presentation/mapCanonicalLinesToMovement';
+import {
+    mergeGainFromStore,
+    resolvePersistedGainForAction
+} from '../../presentation/mapCanonicalLinesToMovement';
+import { movementListFiltersAffectSummary } from '../../presentation/presentationListFilters';
 import { applyMovementListFilters } from '../../presentation/applyMovementListFilters';
 import { parseCanonicalMoneyString } from '../../presentation/parseCanonicalMoney';
 
@@ -226,7 +230,7 @@ export function EntradasPage() {
             !listCanonicalEligible ||
             !presentationRead.presentation ||
             presentationRead.error ||
-            statusFilterActive
+            movementListFiltersAffectSummary(listFilter)
         ) {
             return legacy;
         }
@@ -241,6 +245,7 @@ export function EntradasPage() {
     }, [
         filtered,
         statusFilterActive,
+        listFilter,
         entradasCanonicalFlag,
         listCanonicalEligible,
         presentationRead.presentation,
@@ -327,7 +332,9 @@ export function EntradasPage() {
             }
             if (!isPersistedGainRow(m)) return;
             setCreateSeed(null);
-            setEditing(resolveStoredGain(data, m));
+            const persisted = resolvePersistedGainForAction(m, data);
+            if (!persisted) return;
+            setEditing(resolveStoredGain(data, persisted));
             setModalOpen(true);
         },
         [data]

@@ -1,6 +1,6 @@
 import { apiFetch } from '../../lib/http';
 import { FINANCE_DATA_CHANGED_EVENT } from '../dashboard/domain/fluxBalanceSeriesCacheCore';
-import type { FinanceCanonicalPresentation, PresentationReadApiBody, PresentationReadQuery } from './presentationReadTypes';
+import type { FinanceCanonicalPresentation, PresentationReadApiBody } from './presentationReadTypes';
 import {
     invalidatePresentationReadCache,
     presentationReadCacheGeneration,
@@ -8,14 +8,28 @@ import {
     readPresentationReadCache,
     writePresentationReadCache
 } from './presentationReadCacheCore';
+import { webPeriodToPresentationApiQuery } from './presentationCivilPeriod';
+import { assertPresentationReadMatchesQuery } from './validatePresentationReadResponse';
 
 export {
     invalidatePresentationReadCache,
     presentationReadCacheGeneration,
-    presentationReadCacheKey
+    presentationReadCacheKey,
+    subscribePresentationReadCache
 } from './presentationReadCacheCore';
 
-export type LoadPresentationReadOptions = PresentationReadQuery & {
+export class PresentationReadStaleError extends Error {
+    constructor() {
+        super('Presentation read stale (cache invalidated)');
+        this.name = 'PresentationReadStaleError';
+    }
+}
+
+export type LoadPresentationReadOptions = {
+    /** Período web month-0…11 */
+    webPeriod: string;
+    civilYear: number;
+    throughDay?: number;
     bypassCache?: boolean;
     requestGeneration?: number;
 };
@@ -27,35 +41,60 @@ function parseBody(body: PresentationReadApiBody): FinanceCanonicalPresentation 
     return body.presentation;
 }
 
-async function fetchFromApi(query: PresentationReadQuery): Promise<PresentationReadApiBody> {
+async function fetchFromApi(
+    apiPeriod: string,
+    civilYear: number,
+    throughDay?: number
+): Promise<PresentationReadApiBody> {
     const q = new URLSearchParams({
-        period: query.period,
-        civilYear: String(query.civilYear)
+        period: apiPeriod,
+        civilYear: String(civilYear)
     });
-    if (query.throughDay != null && Number.isFinite(query.throughDay)) {
-        q.set('throughDay', String(Math.floor(query.throughDay)));
+    if (throughDay != null && Number.isFinite(throughDay)) {
+        q.set('throughDay', String(Math.floor(throughDay)));
     }
     return apiFetch<PresentationReadApiBody>(`/api/finance/presentation/read-only?${q}`);
 }
 
-/** Cache compartilhado por usuário + competência (Fase 6). */
+/** Cache compartilhado por usuário + competência web (Fase 6). */
 export async function loadFinancePresentationRead(
     userId: string,
     opts: LoadPresentationReadOptions
 ): Promise<FinanceCanonicalPresentation> {
     const uid = String(userId ?? '').trim();
     if (!uid) throw new Error('Usuário não identificado para presentation');
-    const cacheKey = presentationReadCacheKey(opts);
+
+    const apiQuery = webPeriodToPresentationApiQuery(opts.webPeriod, opts.civilYear);
+    if (!apiQuery) {
+        throw new Error('Período civil inválido para presentation/read-only');
+    }
+
+    const cacheKey = presentationReadCacheKey({
+        webPeriod: apiQuery.webPeriod,
+        civilYear: opts.civilYear,
+        throughDay: opts.throughDay
+    });
     const atGeneration = opts.requestGeneration ?? presentationReadCacheGeneration();
 
     if (!opts.bypassCache) {
         const hit = readPresentationReadCache(uid, cacheKey);
-        if (hit?.body) return parseBody(hit.body);
+        if (hit?.body) {
+            const pres = parseBody(hit.body);
+            assertPresentationReadMatchesQuery(pres, apiQuery, opts.throughDay);
+            return pres;
+        }
     }
 
-    const body = await fetchFromApi(opts);
+    const body = await fetchFromApi(apiQuery.apiPeriod, opts.civilYear, opts.throughDay);
+
+    if (atGeneration !== presentationReadCacheGeneration()) {
+        throw new PresentationReadStaleError();
+    }
+
+    const pres = parseBody(body);
+    assertPresentationReadMatchesQuery(pres, apiQuery, opts.throughDay);
     writePresentationReadCache(uid, cacheKey, body, atGeneration);
-    return parseBody(body);
+    return pres;
 }
 
 if (typeof window !== 'undefined') {

@@ -3,16 +3,7 @@ import type {
     CanonicalGainLine
 } from '../../../../platform/finance-canonical/src/frentes/presentation/financeCanonicalLedger.ts';
 import type { FinanceData, Movement } from '../../lib/types/finance';
-
-function parseAmount(s: string): number {
-    const cleaned = String(s ?? '')
-        .replace(/\s/g, '')
-        .replace(/R\$\s?/i, '')
-        .replace(/\./g, '')
-        .replace(',', '.');
-    const n = Number(cleaned);
-    return Number.isFinite(n) ? n : 0;
-}
+import { parseCanonicalMoneyString } from './parseCanonicalMoney';
 
 function isoToMovementDate(iso: string | null | undefined): Movement['date'] {
     const d = String(iso ?? '').trim().slice(0, 10);
@@ -22,6 +13,7 @@ function isoToMovementDate(iso: string | null | undefined): Movement['date'] {
 
 export function mapCanonicalGainLineToMovement(line: CanonicalGainLine): Movement & {
     __syntheticExpectedSplit?: boolean;
+    __canonicalDisplay?: true;
     userId?: string;
 } {
     const dateIso =
@@ -30,7 +22,7 @@ export function mapCanonicalGainLineToMovement(line: CanonicalGainLine): Movemen
         null;
     return {
         id: line.id,
-        amount: parseAmount(line.amount),
+        amount: parseCanonicalMoneyString(line.amount),
         description: line.description ?? undefined,
         category: line.category,
         subcategory: line.subcategory ?? undefined,
@@ -41,11 +33,14 @@ export function mapCanonicalGainLineToMovement(line: CanonicalGainLine): Movemen
         recurringMonthly: line.recurringMonthly,
         installmentCount: line.installmentCount ?? undefined,
         relatedExpenseId: line.relatedExpenseId ?? undefined,
+        __canonicalDisplay: true,
         ...(line.syntheticExpectedSplit ? { __syntheticExpectedSplit: true } : {})
     };
 }
 
-export function mapCanonicalExpenseLineToMovement(line: CanonicalExpenseLine): Movement {
+export function mapCanonicalExpenseLineToMovement(line: CanonicalExpenseLine): Movement & {
+    __canonicalDisplay?: true;
+} {
     const dateIso =
         line.dates.settlement ??
         line.dates.due ??
@@ -53,7 +48,7 @@ export function mapCanonicalExpenseLineToMovement(line: CanonicalExpenseLine): M
         null;
     return {
         id: line.id,
-        amount: parseAmount(line.amount),
+        amount: parseCanonicalMoneyString(line.amount),
         description: line.description ?? undefined,
         category: line.category ?? undefined,
         subcategory: line.subcategory ?? undefined,
@@ -63,28 +58,60 @@ export function mapCanonicalExpenseLineToMovement(line: CanonicalExpenseLine): M
         recurringMonthly: line.recurringMonthly,
         installmentCount: line.installmentCount ?? undefined,
         isCofrinho: line.isCofrinho,
-        isFixed: line.bucket === 'fixed'
+        isFixed: line.bucket === 'fixed',
+        __canonicalDisplay: true
     };
 }
 
+/** Linha de tabela: valores/datas do contrato; metadados de persistência só para ações. */
 export function mergeGainFromStore(
     line: CanonicalGainLine,
     data: FinanceData
-): Movement & { userId?: string; __syntheticExpectedSplit?: boolean } {
-    const stored = data.userGains?.find((g) => g.id === line.id);
-    if (stored) {
-        return {
-            ...stored,
-            ...(line.syntheticExpectedSplit ? { __syntheticExpectedSplit: true } : {})
-        };
+): Movement & { userId?: string; __syntheticExpectedSplit?: boolean; __canonicalDisplay?: true } {
+    const mapped = mapCanonicalGainLineToMovement(line);
+    if (line.syntheticExpectedSplit) {
+        return mapped;
     }
-    return mapCanonicalGainLineToMovement(line);
+    const stored = data.userGains?.find((g) => g.id === line.id) as
+        | (Movement & { userId?: string })
+        | undefined;
+    if (!stored) return mapped;
+    return {
+        ...mapped,
+        userId: stored.userId
+    };
 }
 
-export function mergeExpenseFromStore(line: CanonicalExpenseLine, data: FinanceData): Movement & { userId?: string } {
-    const stored = data.userExpenses?.find((e) => e.id === line.id);
-    if (stored) return stored as Movement & { userId?: string };
-    return mapCanonicalExpenseLineToMovement(line);
+export function mergeExpenseFromStore(
+    line: CanonicalExpenseLine,
+    data: FinanceData
+): Movement & { userId?: string; __canonicalDisplay?: true } {
+    const mapped = mapCanonicalExpenseLineToMovement(line);
+    const stored = data.userExpenses?.find((e) => e.id === line.id) as
+        | (Movement & { userId?: string })
+        | undefined;
+    if (!stored) return mapped;
+    return {
+        ...mapped,
+        userId: stored.userId
+    };
+}
+
+export function resolvePersistedGainForAction(
+    row: Movement,
+    data: FinanceData
+): Movement | null {
+    if ((row as Movement & { __syntheticExpectedSplit?: boolean }).__syntheticExpectedSplit) {
+        return null;
+    }
+    return data.userGains?.find((g) => g.id === row.id) ?? null;
+}
+
+export function resolvePersistedExpenseForAction(
+    row: Movement,
+    data: FinanceData
+): Movement | null {
+    return data.userExpenses?.find((e) => e.id === row.id) ?? null;
 }
 
 export function flattenCanonicalExpenseLines(presentation: {

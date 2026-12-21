@@ -5,7 +5,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import session from 'express-session';
-import EmbeddedPostgres from '/tmp/mm-finance-readonly-pg/node_modules/embedded-postgres/dist/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MILLENA = '11111111-1111-1111-1111-111111111111';
@@ -81,7 +80,20 @@ async function getJson(server, pathName, userId) {
     return { status: response.status, body };
 }
 
+async function loadEmbeddedPostgres() {
+    try {
+        const mod = await import('embedded-postgres');
+        return mod.default ?? mod;
+    } catch {
+        const mod = await import(
+            '/tmp/mm-finance-readonly-pg/node_modules/embedded-postgres/dist/index.js'
+        );
+        return mod.default ?? mod;
+    }
+}
+
 test.before(async () => {
+    const EmbeddedPostgres = await loadEmbeddedPostgres();
     const dataDir = fs.mkdtempSync(path.join('/tmp', 'mm-finance-ro-'));
     pg = new EmbeddedPostgres({
         databaseDir: dataDir,

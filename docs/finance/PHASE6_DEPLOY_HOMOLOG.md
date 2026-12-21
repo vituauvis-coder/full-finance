@@ -2,6 +2,19 @@
 
 **Aguardar revisão titular** antes de merge/publicação em develop.
 
+## Estabilização pós-revisão (6.1–6.3)
+
+Correções consolidadas **sem** nova refatoração estrutural:
+
+| Área | Correção |
+|------|----------|
+| Monetário | `parseCanonicalMoneyString` — ponto decimal canônico; sem ×100 |
+| Competência | `webPeriodToPresentationApiQuery` — UI `month-0…11` → API `month-1…12` só na fronteira |
+| Cache/hook | Invalidação → refetch; geração stale descartada; `retry` com `bypassCache`; validação `meta` |
+| Listas | `merge*FromStore` preserva display canônico; ações usam `resolvePersisted*ForAction`; chips com `movementListFiltersAffectSummary` |
+
+Checkpoint Git: commit `phase6-stabilization` sobre `7588df4` (6.3). Testes: `npm run test:phase6` (27 front + 51 canônico + 11 read-only).
+
 ## Ativar flags no browser (titular / QA)
 
 ```js
