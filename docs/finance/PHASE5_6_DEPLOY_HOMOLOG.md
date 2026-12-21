@@ -30,7 +30,7 @@ Registrar na homolog autenticada (titular): duração `flux/read-only` year, yea
 | **Rollback imediato (pré Opção C)** | **`d112bf1`** | API flux + timing; sem web Opção C |
 | **Deploy develop 5.6 (Opção C)** | `f80d527` / `5849554` | Web saldo via `includeBalanceSeries=1` |
 | **Rollback imediato (pré projeção saldo)** | **`f80d527`** | Antes de `gainsForChartBalanceProjection` |
-| **Deploy develop 5.6 projeção saldo** | *(após push)* | `gainsForChartBalanceProjection` + testes 28 flux |
+| **Deploy develop 5.6 projeção saldo** | **`f097448`** | `gainsForChartBalanceProjection` + testes 28 flux |
 
 ## Smoke pós-deploy (sem sessão)
 
