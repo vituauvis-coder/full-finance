@@ -95,7 +95,7 @@ Preencher na re-homolog:
 
 - React header usa `dueDay` simples; API usa ciclo de faturamento (paridade legado).
 - React não mostra gastos elevados; API mantém **desligado** até produto.
-- Web ainda monta avisos no cliente; homolog API independente do bundle até flag B.5.
+- ~~Web ainda monta avisos no cliente até B.5~~ **B.5 ativo** (`6fed8ac`): header só API — revalidar `bellCount` autenticado pós-deploy.
 
 ## Próximo gate
 

@@ -24,4 +24,7 @@
 
 ## Próximo gate
 
-Validação Simulator iPhone 17 + deploy develop B.5 → re-homolog web após publicação.
+- ~~Simulator iPhone 17~~ ✅ homolog final titular (21 dez 2026).
+- Develop B.5 publicado (`0b94581`).
+- **5.8** homolog integrada (R$ 13,89, gráficos) — **não iniciada**.
+- Apple **V0.1 físico** — instalação aguarda confirmação titular (`MeuMundoApple/Docs/PHYSICAL_V0_1.md`).
