@@ -1,6 +1,6 @@
 # Fase 5.7 — Entrega backend local (B.1–B.3)
 
-**Data:** 20 dez 2026 · **Deploy:** não executado (aguarda revisão titular)
+**Data:** 20–21 dez 2026 · **Deploy develop:** `c961353` (+ doc `f860ac9`) — [homolog](./PHASE5_7_DEPLOY_HOMOLOG.md)
 
 ## Escopo entregue
 
