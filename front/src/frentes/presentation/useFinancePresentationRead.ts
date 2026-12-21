@@ -8,6 +8,11 @@ import {
 } from './presentationReadCache';
 import { subscribePresentationReadCache } from './presentationReadCacheCore';
 import { resolvePresentationThroughDay } from './presentationCivilPeriod';
+import {
+    pickPresentationReadForContext,
+    presentationReadContextKey,
+    type PresentationReadBound
+} from './presentationReadContext';
 
 export type PresentationReadState = {
     loading: boolean;
@@ -22,26 +27,24 @@ export function useFinancePresentationRead(
     civilYear: number
 ): PresentationReadState {
     const { user } = useAuth();
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [presentation, setPresentation] = useState<FinanceCanonicalPresentation | null>(null);
+    const activeKey = presentationReadContextKey(enabled, user?.uid, webPeriod, civilYear);
+    const [bound, setBound] = useState<PresentationReadBound<FinanceCanonicalPresentation>>({
+        contextKey: '',
+        loading: false,
+        error: null,
+        presentation: null
+    });
     const [cacheTick, setCacheTick] = useState(0);
     const requestIdRef = useRef(0);
     const bypassNextRef = useRef(false);
 
     useEffect(() => subscribePresentationReadCache(() => setCacheTick((t) => t + 1)), []);
 
-    useEffect(() => {
-        setPresentation(null);
-        setError(null);
-    }, [enabled, user?.uid, webPeriod, civilYear]);
-
     const run = useCallback(async () => {
         const uid = user?.uid;
-        if (!enabled || !uid) {
-            setPresentation(null);
-            setError(null);
-            setLoading(false);
+        const ctxKey = presentationReadContextKey(enabled, uid, webPeriod, civilYear);
+        if (!ctxKey) {
+            setBound({ contextKey: '', loading: false, error: null, presentation: null });
             return;
         }
         const reqId = ++requestIdRef.current;
@@ -49,11 +52,16 @@ export function useFinancePresentationRead(
         const bypassCache = bypassNextRef.current;
         bypassNextRef.current = false;
 
-        setLoading(true);
-        setError(null);
+        setBound({
+            contextKey: ctxKey,
+            loading: true,
+            error: null,
+            presentation: null
+        });
+
         try {
             const throughDay = resolvePresentationThroughDay(webPeriod, civilYear);
-            const pres = await loadFinancePresentationRead(uid, {
+            const pres = await loadFinancePresentationRead(uid!, {
                 webPeriod,
                 civilYear,
                 throughDay,
@@ -61,16 +69,40 @@ export function useFinancePresentationRead(
                 requestGeneration: genAtStart
             });
             if (reqId !== requestIdRef.current) return;
+            if (
+                presentationReadContextKey(enabled, uid, webPeriod, civilYear) !== ctxKey
+            ) {
+                return;
+            }
             if (genAtStart !== presentationReadCacheGeneration()) return;
-            setPresentation(pres);
-            setError(null);
+            setBound({
+                contextKey: ctxKey,
+                loading: false,
+                error: null,
+                presentation: pres
+            });
         } catch (e) {
             if (reqId !== requestIdRef.current) return;
-            if (e instanceof PresentationReadStaleError) return;
-            setPresentation(null);
-            setError(e instanceof Error ? e.message : 'Erro ao carregar indicadores canônicos');
-        } finally {
-            if (reqId === requestIdRef.current) setLoading(false);
+            if (
+                presentationReadContextKey(enabled, uid, webPeriod, civilYear) !== ctxKey
+            ) {
+                return;
+            }
+            if (e instanceof PresentationReadStaleError) {
+                setBound({
+                    contextKey: ctxKey,
+                    loading: false,
+                    error: null,
+                    presentation: null
+                });
+                return;
+            }
+            setBound({
+                contextKey: ctxKey,
+                loading: false,
+                error: e instanceof Error ? e.message : 'Erro ao carregar indicadores canônicos',
+                presentation: null
+            });
         }
     }, [enabled, user?.uid, webPeriod, civilYear, cacheTick]);
 
@@ -83,5 +115,12 @@ export function useFinancePresentationRead(
         void run();
     }, [run]);
 
-    return { loading, error, presentation, retry };
+    const visible = pickPresentationReadForContext(bound, activeKey);
+
+    return {
+        loading: visible.loading,
+        error: visible.error,
+        presentation: visible.presentation,
+        retry
+    };
 }
