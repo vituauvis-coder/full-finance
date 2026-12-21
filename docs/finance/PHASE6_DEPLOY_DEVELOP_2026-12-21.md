@@ -7,7 +7,7 @@
 
 | Papel | SHA | Notas |
 |-------|-----|--------|
-| **Deploy Fase 6 (atual)** | _preencher pós-push_ | `a46ed2f` estabilização + gate contexto hook |
+| **Deploy Fase 6 (atual)** | **`f746825`** | `a46ed2f` estabilização + gate uid/competência (`f746825`) |
 | **Rollback imediato (pré-Fase 6 web)** | `96931a0` | Último develop estável 5.7 sem flags presentation |
 | **Rollback por checkpoint** | `b15e171` / `59b22be` / `7588df4` | 6.1 / 6.2 / 6.3 isolados |
 
