@@ -28,6 +28,7 @@ import {
 } from '../calendar/financeCalendarReadScratch';
 import { listPendingCashOutForProfile } from '../dashboard/domain/ledgerExtratoEnrichment';
 import { isSettledCashMovement } from '../dashboard/domain/confirmedCashSaldo';
+import { calendarWalletGains } from '../calendar/calendarWalletGains';
 
 export const FINANCE_STATEMENT_LEDGER_PRESENTATION_VERSION = 1 as const;
 
@@ -249,6 +250,13 @@ export function buildFinanceStatementLedgerPresentation(
     const lines = enriched.map((it) => serializeLine(it, data, civilYear, monthIndex, now));
     markPerf(scratch, 'ledgerSerializeMs', performance.now() - tSer0);
 
+    const walletGains = calendarWalletGains(data, {
+        view: scope === 'year' && params.fullCivilYear ? 'year' : 'month',
+        monthIndex,
+        civilYear,
+        now
+    });
+
     const monthsForBalances =
         scope === 'year' && params.fullCivilYear
             ? Array.from({ length: 12 }, (_, i) => i)
@@ -289,7 +297,7 @@ export function buildFinanceStatementLedgerPresentation(
                 mi,
                 day,
                 scratch.cashBalanceMonths,
-                now
+                { now, walletGains }
             );
             const balanceEnd = snap.balanceEnd;
             dayBalances.push({

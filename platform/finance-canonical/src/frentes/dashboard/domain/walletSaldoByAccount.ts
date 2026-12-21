@@ -178,23 +178,20 @@ function applyWalletSaldoDayItems(
     }
 }
 
-function walletSaldoTotalFromAmounts(amounts: Map<string, number>): number {
-    let total = 0;
-    for (const amount of amounts.values()) {
-        total += Number(amount) || 0;
-    }
-    return total;
+function walletSaldoTotalFromSlices(amounts: Map<string, number>, labels: Map<string, string>): number {
+    return mapSlices(amounts, labels).reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
 }
 
 /**
- * Saldo em conta ao fim de cada dia civil do mês (um passe; evita O(dias²) em cache de extrato).
- * Com `byDay`, reutiliza mapa `buildMonthDayDetailItemsMap` (cashSaldo).
+ * Saldo em conta ao fim de cada dia civil do mês (um passe; evita O(dias²) ao repetir
+ * `computeWalletSaldoThroughCivilDay` por dia). **Deve** espelhar `computeWalletSaldoByAccount`
+ * com `buildDayDetailItemsTyped` por dia — não usar mapa `buildMonthDayDetailItemsMap` alternativo.
  */
 export function computeWalletSaldoThroughCivilDaysInMonth(
     data: FinanceData,
     year: number,
     monthIndex: number,
-    opts?: { gainsInPeriod?: Movement[]; now?: Date; byDay?: Map<number, DayDetailItem[]> }
+    opts?: { gainsInPeriod?: Movement[]; now?: Date }
 ): Map<number, number> {
     const accounts = data.userAccounts ?? [];
     const out = new Map<number, number>();
@@ -240,12 +237,17 @@ export function computeWalletSaldoThroughCivilDaysInMonth(
     };
     const expenses = data.userExpenses ?? [];
     const gains = gainsForLookup;
-    const byDay = opts?.byDay;
 
     for (let day = 1; day <= daysInMonth; day++) {
-        const items =
-            byDay?.get(day) ??
-            buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day, dayOpts);
+        const items = buildDayDetailItemsTyped(
+            expenses,
+            gains,
+            accounts,
+            year,
+            monthIndex,
+            day,
+            dayOpts
+        );
         applyWalletSaldoDayItems(
             amounts,
             labels,
@@ -259,7 +261,7 @@ export function computeWalletSaldoThroughCivilDaysInMonth(
             focus,
             now
         );
-        out.set(day, walletSaldoTotalFromAmounts(amounts));
+        out.set(day, walletSaldoTotalFromSlices(amounts, labels));
     }
     return out;
 }

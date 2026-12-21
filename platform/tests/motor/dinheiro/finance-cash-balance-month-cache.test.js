@@ -52,7 +52,9 @@ test('cache mensal cashSaldo equivale a snapshots por dia', () => {
     const cache = buildCashBalanceMonthSnapshotCache(data, 2026, 10, now);
     for (const day of [5, 15, 20, 28]) {
         const viaCache = cache.get(day);
-        const viaApi = getCashBalanceDaySnapshot(data, 2026, 10, day, new Map([['2026:10', cache]]), now);
+        const viaApi = getCashBalanceDaySnapshot(data, 2026, 10, day, new Map([['2026:10', cache]]), {
+            now
+        });
         assert.equal(viaCache.balanceEnd, viaApi.balanceEnd);
         assert.equal(viaCache.totalIn, viaApi.totalIn);
         assert.equal(viaCache.totalOut, viaApi.totalOut);

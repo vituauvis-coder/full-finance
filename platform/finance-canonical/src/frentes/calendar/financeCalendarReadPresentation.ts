@@ -225,7 +225,9 @@ export function buildFinanceCalendarReadPresentation(
                 cumulativeNetFlow: day <= throughDay ? cumulativeNet : undefined
             };
             if (semantics === 'cashSaldo') {
-                const snap = getCashBalanceDaySnapshot(data, year, monthIndex, day, scratch.cashBalanceMonths, now);
+                const snap = getCashBalanceDaySnapshot(data, year, monthIndex, day, scratch.cashBalanceMonths, {
+                    now
+                });
                 extras.balanceEnd = snap.balanceEnd;
                 extras.totalInSettled = snap.totalIn;
                 extras.totalOutSettled = snap.totalOut;
