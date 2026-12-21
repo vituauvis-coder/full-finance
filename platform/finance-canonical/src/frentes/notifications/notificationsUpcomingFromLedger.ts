@@ -8,6 +8,7 @@ import { calendarWalletGains } from '../calendar/calendarWalletGains';
 import { gainCountsAsIncome } from '../dinheiro/domain/gainIncome';
 import {
     civilDateKeyFromInstant,
+    civilMonthsInHorizon,
     civilPartsInRecife,
     formatMoneyBrl,
     formatPtBrDate,
@@ -18,24 +19,6 @@ import type { NotificationFeedItemDraft } from './financeNotificationsTypes';
 
 function civilDateKey(year: number, monthIndex: number, day: number): string {
     return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function monthsInHorizon(now: Date, horizonDays: number): { year: number; monthIndex: number }[] {
-    const start = civilPartsInRecife(now);
-    const endMs = startOfCivilDayRecife(now).getTime() + horizonDays * 86_400_000;
-    const end = civilPartsInRecife(new Date(endMs));
-    const out: { year: number; monthIndex: number }[] = [];
-    let y = start.year;
-    let m = start.monthIndex;
-    while (y < end.year || (y === end.year && m <= end.monthIndex)) {
-        out.push({ year: y, monthIndex: m });
-        m += 1;
-        if (m > 11) {
-            m = 0;
-            y += 1;
-        }
-    }
-    return out;
 }
 
 function dayNumbersForUpcomingMonth(
@@ -76,7 +59,7 @@ export function buildUpcomingCommitmentsFromOfficialLedger(
     const candidates: NotificationFeedItemDraft[] = [];
     const seen = new Set<string>();
 
-    for (const { year, monthIndex } of monthsInHorizon(now, horizonDays)) {
+    for (const { year, monthIndex } of civilMonthsInHorizon(now, horizonDays)) {
         const gains = calendarWalletGains(data, {
             view: 'month',
             monthIndex,

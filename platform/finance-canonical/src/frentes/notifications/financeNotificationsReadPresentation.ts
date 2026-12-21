@@ -1,26 +1,20 @@
 /**
  * Fase 5.7 — Feed read-only de notificações e compromissos (Web × Apple).
  */
-import type { Account, FinanceData } from '../../lib/types/finance';
-import { isCreditCardType } from '../../lib/accounts';
+import type { FinanceData } from '../../lib/types/finance';
 import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-cash-outs.js';
-import { buildFinanceInvoicesReadPresentation } from '../invoices/financeInvoicesReadPresentation';
 import {
     buildCofrinhoAlerts,
     buildInvoiceDueAlerts,
     buildSpendingAlerts,
     DEFAULT_INVOICE_HORIZON_DAYS
 } from './headerNotificationsDerivation';
+import { buildParcelDueAlertsFromInvoicesInHorizon } from './notificationsInvoiceHorizon';
 import {
     civilDateKeyFromField,
     civilDateKeyFromInstant,
-    civilPartsInRecife,
-    daysBetweenCivil,
     formatMoneyBrl,
-    formatPtBrDate,
-    NOTIFICATION_TIME_ZONE,
-    parseIsoDateKey,
-    startOfCivilDayRecife
+    NOTIFICATION_TIME_ZONE
 } from './notificationCivilTime';
 import { buildUpcomingCommitmentsFromOfficialLedger } from './notificationsUpcomingFromLedger';
 import type {
@@ -53,10 +47,6 @@ function normalizeStatus(s: string | undefined): string {
 function persistedReadState(readAt: unknown): 'unread' | 'read' {
     if (readAt == null || readAt === '') return 'unread';
     return 'read';
-}
-
-function accountByIdMap(accounts: Account[]): Map<string, Account> {
-    return new Map((accounts ?? []).map((a) => [String(a.id), a]));
 }
 
 function mergeUniqueById(items: NotificationFeedItemDraft[]): NotificationFeedItem[] {
@@ -180,6 +170,14 @@ function buildSplitNotifications(
     return { action, derived };
 }
 
+function cashOutActionCreatedAt(periodKey: string, now: Date): string {
+    const pk = String(periodKey ?? '').trim();
+    if (/^\d{4}-\d{2}$/.test(pk)) {
+        return civilDateKeyFromInstant(now);
+    }
+    return civilDateKeyFromField(periodKey, now);
+}
+
 function buildCashOutActions(
     data: FinanceData,
     now: Date
@@ -210,7 +208,7 @@ function buildCashOutActions(
                 title: 'Pagamento a confirmar',
                 body: `${it.title} — confirme no extrato (ícone de check na linha).`,
                 priority: 1,
-                createdAt: civilDateKeyFromField(it.periodKey, now),
+                createdAt: cashOutActionCreatedAt(it.periodKey, now),
                 readState: 'not_applicable',
                 navigation: {
                     target: 'statement',
@@ -234,62 +232,6 @@ function buildCashOutActions(
             navigation: { target: 'statement', ids: {} }
         }
     ];
-}
-
-function buildParcelAndRecurrenceDueAlerts(
-    data: FinanceData,
-    now: Date,
-    horizonDays: number
-): NotificationFeedItemDraft[] {
-    const civil = civilPartsInRecife(now);
-    const period = `month-${civil.monthIndex + 1}`;
-    const invoices = buildFinanceInvoicesReadPresentation(data, {
-        period,
-        civilYear: civil.year,
-        now
-    });
-    const today = startOfCivilDayRecife(now);
-    const out: NotificationFeedItemDraft[] = [];
-    const currency = String(data.userProfile?.currency ?? 'BRL');
-    const seen = new Set<string>();
-
-    for (const p of invoices.purchases) {
-        if (p.listPayment.isPaid) continue;
-        const dueIso = p.dates.periodParcelDue;
-        if (!p.dates.periodParcelDueDataAvailable || !dueIso) continue;
-        const due = parseIsoDateKey(dueIso);
-        if (!due) continue;
-        const days = daysBetweenCivil(today, due);
-        if (days < 0 || days > horizonDays) continue;
-        const cardKey = p.accountId ? String(p.accountId) : 'none';
-        const dedupeKey = `${p.id}:${dueIso}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        out.push({
-            id: `derived:due:${p.id}:${dueIso}`,
-            family: 'derived',
-            kind: p.installmentCountEffective != null && p.installmentCountEffective >= 2 ? 'installment_due' : 'expense_due',
-            role: 'informational',
-            title: p.description || 'Compromisso financeiro',
-            body: `Vencimento ${formatPtBrDate(due)} · ${formatMoneyBrl(parseFloat(p.amounts.billedNet) || 0, currency)}`,
-            priority: days <= 2 ? 0 : 2,
-            createdAt: dueIso,
-            readState: 'not_applicable',
-            navigation: {
-                target: isCreditCardType(
-                    accountByIdMap(data.userAccounts).get(String(p.accountId ?? ''))?.type
-                )
-                    ? 'invoice'
-                    : 'expense',
-                ids: {
-                    expenseId: String(p.baseExpenseId || p.id),
-                    accountId: cardKey
-                }
-            }
-        });
-    }
-
-    return out;
 }
 
 export type FinanceNotificationsReadPresentation = {
@@ -338,7 +280,7 @@ export function buildFinanceNotificationsReadPresentation(
     const invoiceAlerts = buildInvoiceDueAlerts(data, now, horizonDays);
     const cofrinhoAlerts = buildCofrinhoAlerts(data, now);
     const spendingAlerts = includeLegacySpending ? buildSpendingAlerts(data, now) : [];
-    const parcelDueRaw = buildParcelAndRecurrenceDueAlerts(data, now, horizonDays);
+    const parcelDueRaw = buildParcelDueAlertsFromInvoicesInHorizon(data, now, horizonDays);
     const parcelDue = filterParcelDueAgainstInvoiceAlerts(parcelDueRaw, invoiceAlerts);
 
     const derivedAlerts = mergeUniqueById([

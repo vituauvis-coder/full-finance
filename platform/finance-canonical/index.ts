@@ -71,8 +71,14 @@ export {
 
 export {
     civilDateKeyFromInstant,
-    civilDateKeyFromField
+    civilDateKeyFromField,
+    civilMonthsInHorizon
 } from './src/frentes/notifications/notificationCivilTime.ts';
+
+export {
+    buildInvoiceDueAlerts,
+    buildParcelDueAlertsFromInvoicesInHorizon
+} from './src/frentes/notifications/notificationsInvoiceHorizon.ts';
 
 export {
     buildFluxReadParamsFromQuery,

@@ -19,9 +19,10 @@ test('civil Recife: 23:30 UTC 20/dez → createdAt cash-out 20/dez (não 21)', (
                 amount: 100,
                 date: '2026-12-05',
                 accountId: 'a1',
-                isPaid: true,
+                isPaid: false,
                 isFixed: true,
-                recurringMonthly: true
+                recurringMonthly: true,
+                category: 'Fixo'
             }
         ],
         userGains: [],
@@ -31,9 +32,8 @@ test('civil Recife: 23:30 UTC 20/dez → createdAt cash-out 20/dez (não 21)', (
     };
     const built = buildFinanceNotificationsReadPresentation(data, { now: instant });
     const cash = built.sections.actionRequired.find((x) => x.kind === 'cash_out_confirm');
-    if (cash) {
-        assert.equal(cash.createdAt, '2026-12-20');
-    }
+    assert.ok(cash, 'esperado cash_out_confirm para mensal com manualCashOut');
+    assert.equal(cash.createdAt, '2026-12-20');
 });
 
 test('homolog: muitas persistidas unread + action sem splits históricos', () => {

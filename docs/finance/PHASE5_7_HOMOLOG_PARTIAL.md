@@ -26,7 +26,8 @@
 2. **API:** Remove derivados `ACCEPTED`/`DECLINED`/`REJECTED`; histórico fica em persistidas ou bundle pendente apenas.
 3. **Civil:** `civilDateKeyFromInstant` / `civilDateKeyFromField` em cash-out e persistidas.
 4. **Upcoming:** `buildUpcomingCommitmentsFromOfficialLedger` (calendário + `calendarWalletGains` + extrato).
-5. **Faturas:** `buildInvoiceDueAlerts` usa `invoices/read-only` 5.4 (`invoiceStatus` / `invoiceAmountInPeriod`).
+5. **Faturas:** `buildInvoiceDueAlerts` usa `invoices/read-only` 5.4 (`invoiceStatus` / `invoiceAmountInPeriod`) **por competência no horizonte** (`notificationsInvoiceHorizon.ts`); vencimento oficial `bundle.dates.due` (não `getBillingCycleForReference` × mês atual).
+6. **Parcelas:** `buildParcelDueAlertsFromInvoicesInHorizon` — mesma varredura de competências.
 
 ## Limitações web documentadas (pós-correção)
 
@@ -37,7 +38,7 @@
 
 | Suíte | Pass |
 |-------|------|
-| `finance-notifications-*` (incl. `homolog-fixes`) | 15 |
+| `finance-notifications-*` (homolog-fixes + invoice-competence) | 19 |
 | `finance-read-only.test.js` (fingerprint) | 11 |
 | `test:finance-canonical` | 51 |
 | `test:finance-flux` / `statement` / `wallet` / `invoices` | 28 / 23 / 16 / 22 |

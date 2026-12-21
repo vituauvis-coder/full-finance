@@ -12,18 +12,11 @@
  * | Rateio | incoming no header | in+out computed | **splits** no builder principal |
  */
 import type { Account, FinanceData, Movement } from '../../lib/types/finance';
-import { isCreditCardType } from '../../lib/accounts';
 import { movementDateToJsDate } from '@motor/dinheiro/movement-date.js';
 import { listCofrinhoPoolPendingByMonth } from '../dinheiro/domain/cofrinhoPending';
-import { buildFinanceInvoicesReadPresentation } from '../invoices/financeInvoicesReadPresentation';
-import {
-    civilDateKeyFromInstant,
-    civilPartsInRecife,
-    daysBetweenCivil,
-    formatMoneyBrl,
-    formatPtBrDate,
-    startOfCivilDayRecife
-} from './notificationCivilTime';
+import { civilPartsInRecife, formatMoneyBrl, formatPtBrDate, startOfCivilDayRecife } from './notificationCivilTime';
+
+export { buildInvoiceDueAlerts } from './notificationsInvoiceHorizon';
 import type { NotificationFeedItemDraft } from './financeNotificationsTypes';
 
 export const DEFAULT_INVOICE_HORIZON_DAYS = 14;
@@ -76,63 +69,6 @@ function categorySumInMonth(
                 dateInCalendarMonth(e.date, year, monthIndex)
         )
         .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-}
-
-export function buildInvoiceDueAlerts(
-    data: FinanceData,
-    now: Date,
-    horizonDays: number
-): NotificationFeedItemDraft[] {
-    const accounts = data.userAccounts ?? [];
-    const currency = String(data.userProfile?.currency ?? 'BRL');
-    const today = startOfCivilDayRecife(now);
-    const civil = civilPartsInRecife(now);
-    const invoices = buildFinanceInvoicesReadPresentation(data, {
-        period: `month-${civil.monthIndex + 1}`,
-        civilYear: civil.year,
-        now
-    });
-    const out: NotificationFeedItemDraft[] = [];
-
-    for (const bundle of invoices.bundles) {
-        if (bundle.aggregateStatus !== 'pending' && bundle.invoiceStatus !== 'pending') continue;
-        const billTotal = parseFloat(bundle.invoiceAmountInPeriod) || 0;
-        if (billTotal <= 0) continue;
-
-        const card = accounts.find((a) => String(a.id) === String(bundle.accountId));
-        if (!card || !isCreditCardType(card.type)) continue;
-
-        const cycle = getBillingCycleForReference(card, now);
-        if (cycle.due.getTime() < today.getTime()) continue;
-
-        const daysUntil = daysBetweenCivil(today, cycle.due);
-        if (daysUntil < 0 || daysUntil > horizonDays) continue;
-
-        let dueText: string;
-        if (daysUntil === 0) dueText = 'Vence hoje';
-        else if (daysUntil === 1) dueText = 'Vence amanhã';
-        else dueText = `Vence em ${daysUntil} dias`;
-
-        const priority = daysUntil <= 2 ? 0 : 1;
-        const dueIso = civilDateKeyFromInstant(cycle.due);
-        out.push({
-            id: `derived:invoice:${card.id}:${dueIso}`,
-            family: 'derived',
-            kind: 'invoice_due',
-            role: 'informational',
-            title: `Fatura · ${bundle.cardName ?? card.name ?? 'Cartão'}`,
-            body: `${dueText} (${formatPtBrDate(cycle.due)}) · ${formatMoneyBrl(billTotal, currency)}`,
-            priority,
-            createdAt: dueIso,
-            readState: 'not_applicable',
-            navigation: {
-                target: 'invoice',
-                ids: { accountId: String(card.id) }
-            }
-        });
-    }
-
-    return out;
 }
 
 export function buildCofrinhoAlerts(

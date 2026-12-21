@@ -82,6 +82,40 @@ export function parseIsoDateKey(iso: string | null | undefined): Date | null {
     return startOfCivilDayRecife(new Date(Date.UTC(y, mo, d, 12, 0, 0)));
 }
 
+/** Meses civis Recife tocados pelo intervalo [hoje, hoje + horizonDays] (inclusivo). */
+export function civilMonthsInHorizon(
+    now: Date,
+    horizonDays: number
+): { year: number; monthIndex: number }[] {
+    const start = civilPartsInRecife(now);
+    const endMs = startOfCivilDayRecife(now).getTime() + horizonDays * 86_400_000;
+    const end = civilPartsInRecife(new Date(endMs));
+    const out: { year: number; monthIndex: number }[] = [];
+    let y = start.year;
+    let m = start.monthIndex;
+    while (y < end.year || (y === end.year && m <= end.monthIndex)) {
+        out.push({ year: y, monthIndex: m });
+        m += 1;
+        if (m > 11) {
+            m = 0;
+            y += 1;
+        }
+    }
+    return out;
+}
+
+export function notificationHorizonDateKeys(
+    now: Date,
+    horizonDays: number
+): { todayKey: string; horizonEndKey: string } {
+    return {
+        todayKey: civilDateKeyFromInstant(now),
+        horizonEndKey: civilDateKeyFromInstant(
+            new Date(startOfCivilDayRecife(now).getTime() + horizonDays * 86_400_000)
+        )
+    };
+}
+
 export function daysBetweenCivil(fromDay: Date, toDay: Date): number {
     const a = startOfCivilDayRecife(fromDay).getTime();
     const b = startOfCivilDayRecife(toDay).getTime();
