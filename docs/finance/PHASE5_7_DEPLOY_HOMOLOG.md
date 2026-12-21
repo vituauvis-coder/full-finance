@@ -34,8 +34,16 @@
 | Papel | SHA | Notas |
 |-------|-----|--------|
 | **Pré-5.7 notifications** | `bbcb355` | Primeira API v1 |
-| **Deploy develop 5.7 (gates)** | *(registrar pós-push)* | Gates + dedup + spending off |
-| **Rollback imediato** | `bbcb355` ou SHA develop anterior | `git push origin <sha>:develop` |
+| **Deploy develop 5.7 (gates)** | **`c961353`** | Publicado 21 dez 2026 · dedup + spending off |
+| **Rollback imediato** | `27de512` | Pré-notifications (`bbcb355` sem gates) ou `git push origin 27de512:develop` |
+
+### Smoke develop (21 dez 2026, sem cookie)
+
+| Rota | HTTP | TTFB ~ |
+|------|------|--------|
+| `/api/health` | 200 | ~2s |
+| `/api/finance/notifications/read-only` | **401** | ~350–700ms (pós-deploy) |
+| Demais `finance/*` read-only | 401 | ~280–700ms |
 
 ## Smoke pós-deploy (sem sessão)
 
