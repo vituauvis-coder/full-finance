@@ -13,6 +13,13 @@
 | `createdAt` cash-out | — | 21/12 vs civil 20/12 | `toISOString()` UTC |
 | Upcoming TD-29 | — | 1 item jan/2027 | Motor paralelo insuficiente |
 
+## Checkpoint local
+
+| Repositório | Branch | SHA |
+|-------------|--------|-----|
+| full-finance worktree | `feat/finance-canonical-5a-ledgers` | **`b46b2e6`** |
+| MeuMundoApple | `main` | **`0f0587f`** (roadmap) |
+
 ## Correções locais (aguardam revisão — **sem deploy**)
 
 1. **Web:** `HeaderNotifications` mapeia `readAt` → `read`.

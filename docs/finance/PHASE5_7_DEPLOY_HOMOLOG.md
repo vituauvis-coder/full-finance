@@ -35,7 +35,7 @@
 |-------|-----|--------|
 | **Pré-5.7 notifications** | `bbcb355` | Primeira API v1 |
 | **Deploy develop 5.7 (gates)** | **`c961353`** | Publicado 21 dez 2026 · dedup + spending off |
-| **Correção homolog parcial (local)** | *(este commit)* | Sino, civil, upcoming oficial, faturas 5.4, web `readAt` — **sem push** |
+| **Correção homolog parcial (local)** | **`b46b2e6`** | Sino, civil, upcoming oficial, faturas 5.4, web `readAt` — **sem push** |
 | **Rollback imediato** | `27de512` | Pré-notifications (`bbcb355` sem gates) ou `git push origin 27de512:develop` |
 
 ### Smoke develop (21 dez 2026, sem cookie)
