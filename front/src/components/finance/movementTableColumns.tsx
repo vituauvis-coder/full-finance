@@ -18,6 +18,10 @@ import {
     isExpenseInstallmentTableRow,
     type ExpenseInstallmentTableRow
 } from '../../frentes/dinheiro/domain/expenseInstallmentTableRows';
+import {
+    MovementHouseholdHint,
+    movementIsHouseholdPeer
+} from '../../frentes/presentation/MovementHouseholdHint';
 
 export type MovementSortKey = 'date' | 'description' | 'category' | 'account' | 'amount' | 'status';
 
@@ -25,6 +29,7 @@ type BaseOpts = {
     currency: string;
     accountLabel: (accountId?: string) => string;
     prefix: 'gains' | 'expenses';
+    sessionUserId?: string | null;
 };
 
 type GainsOpts = BaseOpts & {
@@ -94,7 +99,14 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
             header: 'Descrição',
             sortKey: 'description',
             cellClassName: descClass,
-            render: (m) => <span title={m.description ?? ''}>{m.description?.trim() || '—'}</span>
+            render: (m) => (
+                <span className="movement-description-cell" title={m.description ?? ''}>
+                    {m.description?.trim() || '—'}
+                    <MovementHouseholdHint
+                        visible={movementIsHouseholdPeer(m as { userId?: string }, opts.sessionUserId)}
+                    />
+                </span>
+            )
         }
     ];
 

@@ -49,9 +49,18 @@ import type { Movement } from '../../../lib/types/finance';
 import { useConfirm } from '../../../components/ui/confirm';
 import { filterGainsAsIncome, gainCountsAsIncome } from '../domain/gainIncome';
 import { MovementsLedgerPanel } from '../components/MovementsLedgerPanel';
+import { useAuth } from '../../../app/AuthProvider';
+import { isFinanceWebPresentationEntradasEnabled } from '../../presentation/financeWebPresentationFlags';
+import { movementListPresentationEligible } from '../../presentation/presentationReadEligibility';
+import { useFinancePresentationRead } from '../../presentation/useFinancePresentationRead';
+import { mergeGainFromStore } from '../../presentation/mapCanonicalLinesToMovement';
+import { applyMovementListFilters } from '../../presentation/applyMovementListFilters';
+import { parseCanonicalMoneyString } from '../../presentation/parseCanonicalMoney';
 
 export function EntradasPage() {
     const { confirm } = useConfirm();
+    const { user } = useAuth();
+    const entradasCanonicalFlag = isFinanceWebPresentationEntradasEnabled();
     const { data, loading, error, refresh } = useFinanceData();
     const showSkeleton = useFinanceShellVeil('gains');
     const listFilters = useMovementListFilters();
@@ -109,7 +118,23 @@ export function EntradasPage() {
         ]
     );
 
-    const inPeriod = useMemo(() => {
+    const listCanonicalEligible = useMemo(
+        () =>
+            movementListPresentationEligible(period, {
+                dateManual: listFilters?.dateManual,
+                drawer,
+                searchQ: listFilters?.searchQ
+            }),
+        [period, listFilters?.dateManual, listFilters?.searchQ, drawer]
+    );
+
+    const presentationRead = useFinancePresentationRead(
+        entradasCanonicalFlag && listCanonicalEligible,
+        period,
+        year
+    );
+
+    const legacyInPeriod = useMemo(() => {
         if (!data) return [];
         return filterGainsInPeriod(data.userGains, period, year, listFilter, {
             expenses: data.userExpenses,
@@ -117,6 +142,30 @@ export function EntradasPage() {
             outgoingSplits: data.expenseSplitRequests?.outgoing
         });
     }, [data, period, year, listFilter]);
+
+    const inPeriod = useMemo(() => {
+        if (
+            !data ||
+            !entradasCanonicalFlag ||
+            !listCanonicalEligible ||
+            !presentationRead.presentation ||
+            presentationRead.error
+        ) {
+            return legacyInPeriod;
+        }
+        const base = presentationRead.presentation.income.ledger.display.map((line) =>
+            mergeGainFromStore(line, data)
+        );
+        return applyMovementListFilters(base, listFilter);
+    }, [
+        data,
+        entradasCanonicalFlag,
+        listCanonicalEligible,
+        presentationRead.presentation,
+        presentationRead.error,
+        legacyInPeriod,
+        listFilter
+    ]);
 
     const displayRows = useMemo(() => {
         return inPeriod.filter(
@@ -170,10 +219,33 @@ export function EntradasPage() {
     const treemapBlocks = useMemo(() => buildGainTreemapBlocks(filtered), [filtered]);
 
     const statusFilterActive = Boolean(listFilters?.gainsStatus.paid || listFilters?.gainsStatus.unpaid);
-    const gainSummary = useMemo(
-        () => gainSummaryFromRows(filtered, statusFilterActive),
-        [filtered, statusFilterActive]
-    );
+    const gainSummary = useMemo(() => {
+        const legacy = gainSummaryFromRows(filtered, statusFilterActive);
+        if (
+            !entradasCanonicalFlag ||
+            !listCanonicalEligible ||
+            !presentationRead.presentation ||
+            presentationRead.error ||
+            statusFilterActive
+        ) {
+            return legacy;
+        }
+        const pres = presentationRead.presentation;
+        return {
+            ...legacy,
+            showHint: false as const,
+            total: parseCanonicalMoneyString(pres.income.total.amount),
+            fixed: parseCanonicalMoneyString(pres.income.fixed.amount),
+            extra: parseCanonicalMoneyString(pres.income.extra.amount)
+        };
+    }, [
+        filtered,
+        statusFilterActive,
+        entradasCanonicalFlag,
+        listCanonicalEligible,
+        presentationRead.presentation,
+        presentationRead.error
+    ]);
     const gainMom = useMemo(() => {
         if (!data || gainSummary.showHint) return gainSummaryMomWhenHint();
         return gainSummaryMomStates(data, period, year, gainSummary, listFilter);
@@ -425,6 +497,7 @@ export function EntradasPage() {
                         idPrefix="gains"
                         rows={rows}
                         currency={currency}
+                        sessionUserId={user?.uid ?? data.userProfile?.id}
                         accountLabel={(id) => accountName(data.userAccounts, id)}
                         statusLabel={(m) => (m.isPaid === false ? 'Pendente' : 'Recebido')}
                         onToggleStatus={(m) => void onGainToggleStatus(m)}
