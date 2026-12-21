@@ -25,8 +25,8 @@ Registrar na homolog autenticada (titular): duração `flux/read-only` year, yea
 
 | Papel | SHA | Notas |
 |-------|-----|--------|
-| **Rollback develop (pré-5.6)** | _preencher após push_ | Último develop antes deste deploy |
-| **Deploy develop 5.6** | _preencher após push_ | flux read-only v1 + gates |
+| **Rollback develop (pré-5.6)** | `05eeaaa` | Extrato 5.5 (sem rota flux) |
+| **Deploy develop 5.6** | **`0f523ab`** | `e75be49` implementação + gates pré-deploy |
 
 ## Smoke pós-deploy (sem sessão)
 
