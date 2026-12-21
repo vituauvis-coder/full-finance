@@ -8,6 +8,7 @@ import { normalizeFinanceAccounts } from '../lib/normalizeAccounts';
 import { PROFILE_UPDATED_EVENT } from '../lib/profileEvents';
 import type { FinanceData, LifeProjectRow, LifeTaskRow } from '../lib/types/finance';
 import { applyScreenAccentsFromProfile } from './screenAccents';
+import { invalidateFluxBalanceSeriesCache } from '../frentes/dashboard/domain/fluxBalanceSeriesCacheCore';
 
 function normalizeLifeTaskRow(t: LifeTaskRow): LifeTaskRow {
     return {
@@ -116,6 +117,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     const [data, setData] = useState<FinanceData | null>(null);
 
     const refresh = useCallback(async () => {
+        invalidateFluxBalanceSeriesCache();
         try {
             setError(null);
             const core = await apiFetch<FinanceData>('/api/data/core');

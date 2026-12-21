@@ -16,8 +16,11 @@
 |-----------|----------------|
 | Só quando saldo habilitado | `useEffect` quando `showSaldoTotal && chartType === 'year'` |
 | Gráfico principal | `baseSeries` local (inalterado) |
-| Cache usuário + ano | `fluxBalanceSeriesCacheCore` chave `userId:civilYear` |
-| Invalidação | Evento `finance:data-changed` + `invalidateFluxBalanceSeriesCache` |
+| Cache usuário + ano | `fluxBalanceSeriesCacheCore` chave `userId:civilYear` + **geração** |
+| Anti repovoamento | `writeFluxBalanceSeriesCache(..., atGeneration)`; request com `requestGeneration` |
+| Invalidação | `finance:data-changed`, **`FinanceDataProvider.refresh()`** |
+| Série na tela | `balanceOwnerKey` deve coincidir com usuário/ano ativos |
+| Contrato API | `validateFluxReadBalanceResponse` — 12 posições, v1, year, ano |
 | Erro | `balanceError`, `balanceData` vazio — **sem** zero fictício, **sem** `/api/dashboard/balance` |
 | Retry | Botão saldo com erro → `retryBalanceSeries` (bypass cache) |
 | Card KPI saldo | **Não alterado** |

@@ -6,6 +6,7 @@ import {
     loadFluxChartBalanceSeries,
     subscribeFluxBalanceSeriesCache
 } from '../domain/fluxBalanceSeriesCache';
+import { fluxBalanceCacheGeneration } from '../domain/fluxBalanceSeriesCacheCore';
 import { MONTH_NAMES, monthIndexFromPeriod } from '../../../lib/period';
 import type { Account, DashboardFacets, Movement, SplitBundle, UserProfile } from '../../../lib/types/finance';
 
@@ -59,6 +60,7 @@ export function useFinancialFluxChart(params: {
 }) {
     const [showSaldoTotal, setShowSaldoTotal] = useState(readShowSaldoTotal);
     const [balanceData, setBalanceData] = useState<(number | null)[]>([]);
+    const [balanceOwnerKey, setBalanceOwnerKey] = useState<string | null>(null);
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [balanceError, setBalanceError] = useState<string | null>(null);
     const [balanceFetchToken, setBalanceFetchToken] = useState(0);
@@ -134,34 +136,46 @@ export function useFinancialFluxChart(params: {
     useEffect(() => {
         if (!showSaldoTotal || params.chartType !== 'year') {
             setBalanceData([]);
+            setBalanceOwnerKey(null);
             setBalanceLoading(false);
             setBalanceError(null);
             return;
         }
         const uid = String(financeUserId ?? '').trim();
+        const ownerKey = `${uid}:${params.civilYear}`;
         if (!uid) {
             setBalanceData([]);
+            setBalanceOwnerKey(null);
             setBalanceLoading(false);
             setBalanceError('Sessão indisponível para carregar saldo do gráfico.');
             return;
         }
 
+        setBalanceData([]);
+        setBalanceOwnerKey(null);
+
         let cancelled = false;
         setBalanceLoading(true);
         setBalanceError(null);
+        const requestGeneration = fluxBalanceCacheGeneration();
+        const civilYear = params.civilYear;
+
         void (async () => {
             try {
                 const bypass = balanceFetchToken > 0;
-                const balances = await loadFluxChartBalanceSeries(uid, params.civilYear, { bypassCache: bypass });
-                if (!cancelled) {
-                    setBalanceData(balances);
-                    setBalanceError(null);
-                }
+                const balances = await loadFluxChartBalanceSeries(uid, civilYear, {
+                    bypassCache: bypass,
+                    requestGeneration
+                });
+                if (cancelled) return;
+                setBalanceData(balances);
+                setBalanceOwnerKey(ownerKey);
+                setBalanceError(null);
             } catch (e) {
-                if (!cancelled) {
-                    setBalanceData([]);
-                    setBalanceError(e instanceof Error ? e.message : 'Erro ao carregar saldo do gráfico');
-                }
+                if (cancelled) return;
+                setBalanceData([]);
+                setBalanceOwnerKey(null);
+                setBalanceError(e instanceof Error ? e.message : 'Erro ao carregar saldo do gráfico');
             } finally {
                 if (!cancelled) setBalanceLoading(false);
             }
@@ -178,12 +192,23 @@ export function useFinancialFluxChart(params: {
         cacheGeneration
     ]);
 
+    const activeOwnerKey =
+        String(financeUserId ?? '').trim() && params.chartType === 'year'
+            ? `${String(financeUserId ?? '').trim()}:${params.civilYear}`
+            : null;
+
     const series: FluxChartSeries = useMemo(
         () => ({
             ...baseSeries,
-            balanceData: showSaldoTotal && params.chartType === 'year' ? balanceData : []
+            balanceData:
+                showSaldoTotal &&
+                params.chartType === 'year' &&
+                activeOwnerKey != null &&
+                balanceOwnerKey === activeOwnerKey
+                    ? balanceData
+                    : []
         }),
-        [baseSeries, balanceData, showSaldoTotal, params.chartType]
+        [baseSeries, balanceData, balanceOwnerKey, activeOwnerKey, showSaldoTotal, params.chartType]
     );
 
     const monthLabel = MONTH_NAMES[monthIndexFromPeriod(params.period)];
