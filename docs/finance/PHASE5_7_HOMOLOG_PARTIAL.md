@@ -17,7 +17,7 @@
 
 | Repositório | Branch | SHA |
 |-------------|--------|-----|
-| full-finance worktree | `feat/finance-canonical-5a-ledgers` | **`b46b2e6`** |
+| full-finance worktree | `feat/finance-canonical-5a-ledgers` | **`1fd927b`** (develop após deploy) |
 | MeuMundoApple | `main` | **`0f0587f`** (roadmap) |
 
 ## Correções locais (aguardam revisão — **sem deploy**)

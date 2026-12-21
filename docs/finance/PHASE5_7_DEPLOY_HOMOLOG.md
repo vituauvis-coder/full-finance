@@ -19,7 +19,7 @@
 
 | Suíte | Pass |
 |-------|------|
-| `finance-notifications-*` + gates + homolog-fixes | 15 |
+| `finance-notifications-*` + gates + homolog + invoice-competence | 30 |
 | `finance-read-only.test.js` | 11 |
 | `test:finance-canonical` | 51 |
 | `test:finance-flux` | 28 |
@@ -35,8 +35,10 @@
 |-------|-----|--------|
 | **Pré-5.7 notifications** | `bbcb355` | Primeira API v1 |
 | **Deploy develop 5.7 (gates)** | **`c961353`** | Publicado 21 dez 2026 · dedup + spending off |
-| **Correção homolog parcial (local)** | **`b46b2e6`** | Sino, civil, upcoming oficial, faturas 5.4, web `readAt` — **sem push** |
-| **Rollback imediato** | `27de512` | Pré-notifications (`bbcb355` sem gates) ou `git push origin 27de512:develop` |
+| **Homolog parcial (correções)** | **`b46b2e6`** | Sino, civil, upcoming, faturas 5.4, web `readAt` |
+| **Deploy develop 5.7 (pós-homolog)** | **`1fd927b`** | Faturas/parcelas por competência no horizonte · smoke abaixo |
+| **Rollback imediato (pré-fix homolog)** | **`c961353`** | `git push origin c961353:develop` |
+| **Rollback imediato** | `27de512` | Pré-notifications |
 
 ### Smoke develop (21 dez 2026, sem cookie)
 
@@ -71,9 +73,9 @@ Latência (sem PII): Railway logs `notifications-read-only-timing` — anotar `b
 
 ## Homolog autenticada Web × API (titular)
 
-**21 dez 2026 — resultado parcial** (develop `c961353`, pré-correção local): ver [PHASE5_7_HOMOLOG_PARTIAL.md](./PHASE5_7_HOMOLOG_PARTIAL.md). Contador web 28 vs API 51; correções em checkpoint local — **sem novo deploy** até revisão.
+**21 dez 2026 — homolog parcial** (`c961353`): ver [PHASE5_7_HOMOLOG_PARTIAL.md](./PHASE5_7_HOMOLOG_PARTIAL.md). **Deploy `1fd927b`:** aguardando re-homolog autenticada titular.
 
-Preencher após re-deploy:
+Preencher na re-homolog:
 
 | Item | Web (sino / Home) | API `notifications/read-only` | OK? |
 |------|-------------------|-------------------------------|-----|
