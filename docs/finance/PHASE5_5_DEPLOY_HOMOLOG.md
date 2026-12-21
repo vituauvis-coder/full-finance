@@ -42,7 +42,7 @@ Saldos diários Web×API: nov **0/20**, dez **0/12**, jan **6/7**. Ver [PHASE5_5
 | **Rollback develop (pré-perf)** | `4c6f292` | Último homolog dez/jan sem otimização `dayBalances` |
 | **Rollback develop (pré-status-fix)** | `b16038b` | 5.5 ledger sem `applyOfficial…` |
 | **Rollback imediato** | `4c6f292` | Pré-perf homologado dez/jan (sem passe único) |
-| **Deploy develop atual** | **`a6b2dd0`** (`9abe354` fix) | Publicado 21 dez 2026 — perf com equivalência oficial |
+| **Deploy develop atual** | **`a6b2dd0`** (`9abe354` fix; tip docs **`a7ce618`**) | Publicado 21 dez 2026 — perf com equivalência oficial |
 | Histórico reprovado | `1deb4e3` | Mapa mensal cashSaldo sem `splitRequests` |
 
 ### Rollback develop
