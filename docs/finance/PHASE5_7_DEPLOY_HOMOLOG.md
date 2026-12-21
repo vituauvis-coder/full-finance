@@ -37,7 +37,8 @@
 | **Deploy develop 5.7 (gates)** | **`c961353`** | Publicado 21 dez 2026 · dedup + spending off |
 | **Homolog parcial (correções)** | **`b46b2e6`** | Sino, civil, upcoming, faturas 5.4, web `readAt` |
 | **Deploy develop 5.7 (pós-homolog)** | **`96931a0`** | API homologada titular |
-| **B.5 web (checkpoint)** | *(commit abaixo)* | Header canônico + cache |
+| **B.5 web (develop)** | **`6fed8ac`** | Header canônico + cache |
+| **Rollback B.5 (só API)** | **`96931a0`** | `git push origin 96931a0:develop` |
 | **Rollback imediato (pré-fix homolog)** | **`c961353`** | `git push origin c961353:develop` |
 | **Rollback imediato** | `27de512` | Pré-notifications |
 
