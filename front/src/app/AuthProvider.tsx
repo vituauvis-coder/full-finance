@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiFetch } from '../lib/http';
+import { invalidateFluxBalanceSeriesCache } from '../frentes/dashboard/domain/fluxBalanceSeriesCacheCore';
+import { invalidateNotificationsReadCache } from '../frentes/notifications/notificationsReadCacheCore';
+import { invalidatePresentationReadCache } from '../frentes/presentation/presentationReadCache';
 
 type AuthUser = { uid: string; email: string; role: string; isAdmin?: boolean };
 
@@ -23,8 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = useCallback(async () => {
         await apiFetch('/api/auth/logout', { method: 'POST' });
+        const uid = user?.uid;
+        invalidatePresentationReadCache(uid);
+        invalidateFluxBalanceSeriesCache(uid);
+        invalidateNotificationsReadCache(uid);
         setUser(null);
-    }, []);
+    }, [user?.uid]);
 
     useEffect(() => {
         void (async () => {

@@ -10,6 +10,10 @@ import { gainsWithSyntheticExpectedSplits } from '../domain/syntheticSplitGains'
 import { acceptedOutgoingSplits } from '../domain/splitRequestsForBalance';
 import { DashboardPageSkeleton } from '../../../components/skeleton/DashboardPageSkeleton';
 import { useFinanceShellVeil } from '../../../hooks/useFinanceShellVeil';
+import { isFinanceWebPresentationResumoEnabled } from '../../presentation/financeWebPresentationFlags';
+import { dashboardPresentationKpisEligible } from '../../presentation/presentationReadEligibility';
+import { dashboardMetricsFromPresentation } from '../../presentation/dashboardMetricsFromPresentation';
+import { useFinancePresentationRead } from '../../presentation/useFinancePresentationRead';
 
 const EMPTY_METRICS: DashboardMetricsDisplay = {
     balance: '—',
@@ -27,6 +31,7 @@ const EMPTY_METRICS: DashboardMetricsDisplay = {
 
 export function DashboardPage() {
     const { data, error } = useFinanceData();
+    const resumoCanonicalFlag = isFinanceWebPresentationResumoEnabled();
     const showSkeleton = useFinanceShellVeil('dashboard');
     const facetsCtx = useDashboardFacets();
     const { period, year, onPeriodChange, onYearChange, selectChartMonth } = useCivilPeriodState();
@@ -40,6 +45,17 @@ export function DashboardPage() {
         [...facets.expenses].sort().join(',') +
         '|' +
         expenseCategoriesKey;
+
+    const kpiCanonicalEligible = useMemo(
+        () => dashboardPresentationKpisEligible(period, facets, expenseCategories),
+        [period, facets, expenseCategories]
+    );
+
+    const presentationRead = useFinancePresentationRead(
+        resumoCanonicalFlag && kpiCanonicalEligible,
+        period,
+        year
+    );
 
     const dashboardGains = useMemo(() => {
         if (!data) return [];
@@ -55,7 +71,7 @@ export function DashboardPage() {
 
     const cards = useMemo((): DashboardMetricsDisplay => {
         if (!data) return EMPTY_METRICS;
-        return computeDashboardMetrics({
+        const legacy = computeDashboardMetrics({
             period,
             civilYear: year,
             facets,
@@ -69,7 +85,27 @@ export function DashboardPage() {
             financeData: data,
             userProfile: data.userProfile
         });
-    }, [data, period, year, facetKey, currency, facets, expenseCategories, dashboardGains]);
+        const useCanonical =
+            resumoCanonicalFlag &&
+            kpiCanonicalEligible &&
+            presentationRead.presentation &&
+            !presentationRead.error;
+        if (!useCanonical) return legacy;
+        return dashboardMetricsFromPresentation(presentationRead.presentation!, currency, legacy);
+    }, [
+        data,
+        period,
+        year,
+        facetKey,
+        currency,
+        facets,
+        expenseCategories,
+        dashboardGains,
+        resumoCanonicalFlag,
+        kpiCanonicalEligible,
+        presentationRead.presentation,
+        presentationRead.error
+    ]);
 
     if (showSkeleton) {
         return <DashboardPageSkeleton />;
@@ -83,8 +119,19 @@ export function DashboardPage() {
         );
     }
 
+    const canonicalKpiNotice =
+        resumoCanonicalFlag && kpiCanonicalEligible && presentationRead.error ? (
+            <p className="finance-canonical-fallback-hint" role="status">
+                Indicadores do período no modo local (falha ao carregar contrato canônico).{' '}
+                <button type="button" className="link-button" onClick={() => presentationRead.retry()}>
+                    Tentar de novo
+                </button>
+            </p>
+        ) : null;
+
     return (
         <section id="dashboard-page" className="page active dashboard-page--modern dashboard-page--compact">
+            {canonicalKpiNotice}
             <CivilPeriodToolbar
                 period={period}
                 year={year}

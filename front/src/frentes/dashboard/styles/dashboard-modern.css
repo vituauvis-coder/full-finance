@@ -74,3 +74,23 @@
     background: var(--heatmap-expense-accent);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--dash-surface-bg) 85%, transparent);
 }
+
+.finance-canonical-fallback-hint {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #737373);
+    margin: 0 0 0.5rem;
+}
+
+.movement-household-hint {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    border-radius: 4px;
+    color: var(--text-secondary, #737373);
+    background: color-mix(in srgb, var(--text-secondary, #737373) 12%, transparent);
+    vertical-align: middle;
+}
