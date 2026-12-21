@@ -14,6 +14,7 @@ import {
 } from '../dashboard/domain/fluxSeries';
 import { computeWalletSaldoThroughCivilDay } from '../dashboard/domain/walletSaldoByAccount';
 import { calendarWalletGains } from '../calendar/calendarWalletGains';
+import { DEFAULT_DASHBOARD_FACETS } from '../dashboard/domain/dashboardFacetDefaults';
 import {
     parseFluxReadCivilPeriod,
     parseFluxReadScope,
@@ -124,19 +125,23 @@ export async function buildFinanceFluxReadPresentation(
     const gainsRaw = data.userGains ?? [];
     const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
 
-    const civilPeriod = parseFluxReadCivilPeriod(scope, params.period);
+    const facets = DEFAULT_DASHBOARD_FACETS;
+    const expenseCategories = undefined;
+
+    const civilPeriod = scope === 'month' ? parseFluxReadCivilPeriod(scope, params.period) : null;
     if (scope === 'month' && !civilPeriod) {
         throw new Error('period inválido');
     }
 
     const monthIndex = civilPeriod?.monthIndex;
-    const throughDay = parseFluxReadThroughDay(
-        scope,
-        params.throughDay,
-        civilYear,
-        monthIndex ?? now.getMonth(),
-        now
-    );
+    const throughDayRaw = scope === 'month' ? params.throughDay : undefined;
+    const throughDay =
+        scope === 'month'
+            ? throughDayRaw != null
+                ? parseFluxReadThroughDay(scope, throughDayRaw, civilYear, monthIndex!)
+                : parseFluxReadThroughDay(scope, '', civilYear, monthIndex!)
+            : undefined;
+    const throughDayExplicit = scope === 'month' && throughDayRaw != null;
 
     const fluxGainsPeriod = scope === 'year' ? FLUX_CHART_SYNTHETIC_PERIOD : civilPeriod!.internalPeriod;
     const gainsForFlux = gainsWithSyntheticExpectedSplits({
@@ -156,19 +161,23 @@ export async function buildFinanceFluxReadPresentation(
             expenses,
             civilPeriod!.internalPeriod,
             civilYear,
-            undefined,
+            facets,
             accounts,
-            splitRequests
+            splitRequests,
+            expenseCategories
         );
-        rawSeries = sliceSeriesToThroughDay(rawSeries, throughDay);
+        if (throughDay != null) {
+            rawSeries = sliceSeriesToThroughDay(rawSeries, throughDay);
+        }
     } else {
         rawSeries = buildYearFluxSeries(
             gainsForFlux,
             expenses,
             civilYear,
-            undefined,
+            facets,
             accounts,
-            splitRequests
+            splitRequests,
+            expenseCategories
         );
     }
 
@@ -187,13 +196,24 @@ export async function buildFinanceFluxReadPresentation(
             civilMonth: civilPeriod?.civilMonth,
             monthIndex,
             throughDay: scope === 'month' ? throughDay : undefined,
+            throughDayExplicit: scope === 'month' ? throughDayExplicit : undefined,
             currency,
             timeZone: 'America/Recife' as const,
             semantics: 'fluxChart' as const,
             includeBalanceSeries,
+            webParity: {
+                facets: {
+                    gains: [...DEFAULT_DASHBOARD_FACETS.gains],
+                    expenses: [...DEFAULT_DASHBOARD_FACETS.expenses]
+                },
+                expenseCategories: null as null,
+                customFiltersInV1: false
+            },
             semanticsDoc: {
                 temporal:
-                    'Eixo civil America/Recife; scope=month usa dias 1..throughDay; scope=year usa 12 meses civis.',
+                    'Eixo civil America/Recife; scope=month sem throughDay = mês civil inteiro (paridade web); throughDay explícito recorta 1..N; scope=year = 12 meses civis.',
+                filters:
+                    'Facetas DEFAULT_DASHBOARD_FACETS (paid/unpaid em ganhos e despesas); sem filtro por categoria. Filtros personalizados do painel (localStorage / expenseCategories) ficam fora da v1.',
                 gains:
                     'Entradas via filterGainsInPeriod + gainsWithSyntheticExpectedSplits (fixas, projetadas, rateio esperado) — gainCountsAsIncome.',
                 expenses:

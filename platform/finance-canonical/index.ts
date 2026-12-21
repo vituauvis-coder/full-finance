@@ -58,7 +58,11 @@ export {
     type FinanceFluxReadPresentation
 } from './src/frentes/flux/financeFluxReadPresentation.ts';
 
-export type { BuildFinanceFluxReadParams } from './src/frentes/flux/financeFluxReadParams.ts';
+export {
+    buildFluxReadParamsFromQuery,
+    parseFluxReadScope,
+    type BuildFinanceFluxReadParams
+} from './src/frentes/flux/financeFluxReadParams.ts';
 
 export {
     buildYearFluxSeries,

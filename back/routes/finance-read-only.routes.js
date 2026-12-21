@@ -8,7 +8,8 @@ import {
     buildFinanceCalendarReadPresentationFromBundle,
     buildFinanceWalletReadPresentationFromBundle,
     buildFinanceInvoicesReadPresentationFromBundle,
-    buildFinanceFluxReadPresentationFromBundle
+    buildFinanceFluxReadPresentationFromBundle,
+    parseFinanceFluxReadQuery
 } from '../finance-canonical-loader.js';
 import { withReadOnlyTransaction } from '../db.js';
 import {
@@ -323,29 +324,20 @@ export function registerFinanceReadOnlyRoutes(app, { requireAuth }) {
             if (!uid) {
                 return res.status(401).json({ error: 'Não autenticado' });
             }
-            const scope = String(req.query.scope || 'year').trim();
-            const civilYear = parseInt(String(req.query.civilYear || new Date().getFullYear()), 10);
-            const period = req.query.period != null ? String(req.query.period).trim() : undefined;
-            const throughDayRaw = req.query.throughDay;
-            const throughDay =
-                throughDayRaw == null || throughDayRaw === ''
-                    ? undefined
-                    : parseInt(String(throughDayRaw), 10);
-            const includeBalanceSeriesRaw = String(req.query.includeBalanceSeries ?? '').trim();
-            const includeBalanceSeries =
-                includeBalanceSeriesRaw === '1' ||
-                includeBalanceSeriesRaw.toLowerCase() === 'true' ||
-                includeBalanceSeriesRaw.toLowerCase() === 'yes';
+            let fluxParams;
+            try {
+                fluxParams = await parseFinanceFluxReadQuery(req.query);
+            } catch (e) {
+                const msg = e.message || 'Parâmetros inválidos';
+                if (/inválido|obrigatório|scope|válido/i.test(msg)) {
+                    return res.status(400).json({ error: msg });
+                }
+                throw e;
+            }
 
             const payload = await withReadOnlyTransaction(async () => {
                 const bundle = await buildFinanceDataPayloadReadOnlyInContext(uid);
-                const presentation = await buildFinanceFluxReadPresentationFromBundle(bundle, {
-                    scope,
-                    civilYear,
-                    period,
-                    throughDay,
-                    includeBalanceSeries
-                });
+                const presentation = await buildFinanceFluxReadPresentationFromBundle(bundle, fluxParams);
                 return { presentation, readOnlyMeta: bundle.readOnlyMeta ?? null };
             });
             res.json(payload);

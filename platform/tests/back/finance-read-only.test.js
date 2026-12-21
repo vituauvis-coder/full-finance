@@ -523,6 +523,33 @@ test('flux read-only: contrato v1 year/month e includeBalanceSeries', async () =
             MILLENA
         );
         assert.equal(badScope.status, 400);
+
+        const fullMonth = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=month&period=month-12&civilYear=2026',
+            MILLENA
+        );
+        assert.equal(fullMonth.status, 200);
+        assert.equal(fullMonth.body.presentation.meta.throughDay, 31);
+        assert.equal(fullMonth.body.presentation.meta.throughDayExplicit, false);
+        assert.equal(fullMonth.body.presentation.series.labels.length, 31);
+
+        const badScopeBal = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=month&period=month-12&civilYear=2026&includeBalanceSeries=1',
+            MILLENA
+        );
+        assert.equal(badScopeBal.status, 400);
+
+        const badYear = await getJson(server, '/api/finance/flux/read-only?scope=year&civilYear=abc', MILLENA);
+        assert.equal(badYear.status, 400);
+
+        const badThrough = await getJson(
+            server,
+            '/api/finance/flux/read-only?scope=month&period=month-2&civilYear=2026&throughDay=31',
+            MILLENA
+        );
+        assert.equal(badThrough.status, 400);
     } finally {
         server.close();
     }

@@ -36,30 +36,78 @@ export function parseFluxReadCivilPeriod(scope: FluxReadScope, raw: unknown) {
     return civil;
 }
 
+/**
+ * Recorte diário no fluxo mensal. Omitido = mês civil **inteiro** (paridade web — sem corte em “hoje”).
+ * `throughDay` explícito recorta labels e séries em 1..N.
+ */
 export function parseFluxReadThroughDay(
     scope: FluxReadScope,
     raw: unknown,
     civilYear: number,
-    monthIndex: number,
-    now = new Date()
-): number {
-    if (scope === 'year') {
-        if (raw == null || raw === '') {
-            return Math.min(Math.max(1, now.getDate()), daysInCivilMonth(civilYear, now.getMonth()));
-        }
-    }
+    monthIndex: number
+): number | undefined {
+    if (scope !== 'month') return undefined;
     const daysInMonth = daysInCivilMonth(civilYear, monthIndex);
     if (raw == null || raw === '') {
-        if (civilYear === now.getFullYear() && monthIndex === now.getMonth()) {
-            return Math.min(Math.max(1, now.getDate()), daysInMonth);
-        }
         return daysInMonth;
     }
     const d = parseInt(String(raw), 10);
     if (!Number.isFinite(d) || d < 1 || d > 31) {
         throw new Error('throughDay inválido');
     }
-    return Math.min(d, daysInMonth);
+    if (d > daysInMonth) {
+        throw new Error('throughDay inválido para o mês civil');
+    }
+    return d;
+}
+
+export function assertFluxBalanceSeriesScope(scope: FluxReadScope, includeBalanceSeries: boolean) {
+    if (includeBalanceSeries && scope !== 'year') {
+        throw new Error('includeBalanceSeries só é válido com scope=year');
+    }
+}
+
+export type FluxReadQueryInput = {
+    scope?: unknown;
+    civilYear?: unknown;
+    period?: unknown;
+    throughDay?: unknown;
+    includeBalanceSeries?: unknown;
+};
+
+/** Valida query HTTP e devolve params do builder (sem I/O). */
+export function buildFluxReadParamsFromQuery(
+    query: FluxReadQueryInput,
+    now = new Date()
+): BuildFinanceFluxReadParams {
+    const scope = parseFluxReadScope(query.scope);
+    const civilYear = parseFluxReadCivilYear(query.civilYear, now.getFullYear());
+    const includeBalanceSeries = parseIncludeBalanceSeries(query.includeBalanceSeries);
+    assertFluxBalanceSeriesScope(scope, includeBalanceSeries);
+
+    let period: string | undefined;
+    let monthIndex = now.getMonth();
+    if (scope === 'month') {
+        const civil = parseFluxReadCivilPeriod(scope, query.period);
+        if (!civil) {
+            throw new Error('period obrigatório para scope=month (month-1 … month-12)');
+        }
+        period = civil.externalPeriod;
+        monthIndex = civil.monthIndex;
+    }
+
+    let throughDay: number | undefined;
+    if (scope === 'month' && query.throughDay != null && String(query.throughDay).trim() !== '') {
+        throughDay = parseFluxReadThroughDay(scope, query.throughDay, civilYear, monthIndex);
+    }
+
+    return {
+        scope,
+        civilYear,
+        period,
+        throughDay,
+        includeBalanceSeries
+    };
 }
 
 export function parseIncludeBalanceSeries(raw: unknown): boolean {

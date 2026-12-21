@@ -81,3 +81,8 @@ export async function financeFluxReadPresentationVersion() {
     const mod = await loadModule();
     return mod.FINANCE_FLUX_READ_PRESENTATION_VERSION;
 }
+
+export async function parseFinanceFluxReadQuery(query) {
+    const mod = await loadModule();
+    return mod.buildFluxReadParamsFromQuery(query);
+}
