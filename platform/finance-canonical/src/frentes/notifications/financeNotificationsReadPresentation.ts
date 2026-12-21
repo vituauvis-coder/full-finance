@@ -4,10 +4,6 @@
 import type { Account, FinanceData } from '../../lib/types/finance';
 import { isCreditCardType } from '../../lib/accounts';
 import { buildPendingCashOutItems } from '@legacy/js/features/finance/pending-cash-outs.js';
-import { movementDateToJsDate } from '@motor/dinheiro/movement-date.js';
-import { gainCountsAsIncome } from '../dinheiro/domain/gainIncome';
-import { expenseListDisplayDueDate } from '@motor/dinheiro/expense-list-period.js';
-import { expenseRowAppearsPaid } from '../../lib/expenseRowCashOut';
 import { buildFinanceInvoicesReadPresentation } from '../invoices/financeInvoicesReadPresentation';
 import {
     buildCofrinhoAlerts,
@@ -16,6 +12,8 @@ import {
     DEFAULT_INVOICE_HORIZON_DAYS
 } from './headerNotificationsDerivation';
 import {
+    civilDateKeyFromField,
+    civilDateKeyFromInstant,
     civilPartsInRecife,
     daysBetweenCivil,
     formatMoneyBrl,
@@ -24,6 +22,7 @@ import {
     parseIsoDateKey,
     startOfCivilDayRecife
 } from './notificationCivilTime';
+import { buildUpcomingCommitmentsFromOfficialLedger } from './notificationsUpcomingFromLedger';
 import type {
     NotificationFeedItem,
     NotificationFeedItemDraft
@@ -31,7 +30,6 @@ import type {
 import type { BuildFinanceNotificationsReadParams } from './financeNotificationsReadParams';
 import {
     assertBellCountCoherent,
-    expenseIdsFromDueAlerts,
     filterParcelDueAgainstInvoiceAlerts,
     filterPersistedAgainstSplitActions
 } from './notificationFeedDedup';
@@ -55,17 +53,6 @@ function normalizeStatus(s: string | undefined): string {
 function persistedReadState(readAt: unknown): 'unread' | 'read' {
     if (readAt == null || readAt === '') return 'unread';
     return 'read';
-}
-
-function isoDateOnly(d: Date | string | null | undefined): string {
-    if (!d) return '1970-01-01';
-    if (typeof d === 'string') {
-        const m = d.match(/^(\d{4}-\d{2}-\d{2})/);
-        if (m) return m[1];
-    }
-    const date = d instanceof Date ? d : new Date(d);
-    if (Number.isNaN(date.getTime())) return '1970-01-01';
-    return date.toISOString().slice(0, 10);
 }
 
 function accountByIdMap(accounts: Account[]): Map<string, Account> {
@@ -127,7 +114,7 @@ function buildPersistedNotifications(
             title: String(n.title ?? 'Notificação'),
             body: String(n.detail ?? ''),
             priority: kind === 'split_payer_confirmed' ? 0 : 2,
-            createdAt: isoDateOnly(n.createdAt ?? n.readAt),
+            createdAt: civilDateKeyFromField(n.createdAt ?? n.readAt, undefined),
             readState,
             navigation:
                 kind === 'split_payer_confirmed'
@@ -162,24 +149,7 @@ function buildSplitNotifications(
                 title: 'Divisão de saída pendente',
                 body: `${name} pediu para dividir ${formatMoneyBrl(amount, currency)} · ${desc}`,
                 priority: 0,
-                createdAt: isoDateOnly(s.createdAt),
-                readState: 'not_applicable',
-                splitRequestId: String(s.id),
-                navigation: { target: 'split', ids: { splitRequestId: String(s.id) } }
-            });
-        } else if (status === 'ACCEPTED' || status === 'DECLINED' || status === 'REJECTED') {
-            derived.push({
-                id: `derived:split-incoming:${s.id}:${status}`,
-                family: 'derived',
-                kind: `split_${status.toLowerCase()}`,
-                role: 'informational',
-                title: 'Compartilhamento recebido',
-                body:
-                    status === 'ACCEPTED'
-                        ? 'Pedido de rateio aceito.'
-                        : 'Pedido de rateio recusado ou encerrado.',
-                priority: 5,
-                createdAt: isoDateOnly(s.createdAt),
+                createdAt: civilDateKeyFromField(s.createdAt, undefined),
                 readState: 'not_applicable',
                 splitRequestId: String(s.id),
                 navigation: { target: 'split', ids: { splitRequestId: String(s.id) } }
@@ -199,7 +169,7 @@ function buildSplitNotifications(
                 title: 'Compartilhamento enviado',
                 body: 'Aguardando resposta do outro usuário.',
                 priority: 3,
-                createdAt: isoDateOnly(s.createdAt),
+                createdAt: civilDateKeyFromField(s.createdAt, undefined),
                 readState: 'not_applicable',
                 splitRequestId: String(s.id),
                 navigation: { target: 'split', ids: { splitRequestId: String(s.id) } }
@@ -240,7 +210,7 @@ function buildCashOutActions(
                 title: 'Pagamento a confirmar',
                 body: `${it.title} — confirme no extrato (ícone de check na linha).`,
                 priority: 1,
-                createdAt: it.periodKey,
+                createdAt: civilDateKeyFromField(it.periodKey, now),
                 readState: 'not_applicable',
                 navigation: {
                     target: 'statement',
@@ -259,7 +229,7 @@ function buildCashOutActions(
             title: `${items.length} pagamentos a confirmar`,
             body: 'Confirme no extrato do painel — ícone de check na linha do lançamento.',
             priority: 1,
-            createdAt: isoDateOnly(now),
+            createdAt: civilDateKeyFromInstant(now),
             readState: 'not_applicable',
             navigation: { target: 'statement', ids: {} }
         }
@@ -322,76 +292,6 @@ function buildParcelAndRecurrenceDueAlerts(
     return out;
 }
 
-function buildUpcomingCommitments(
-    data: FinanceData,
-    now: Date,
-    horizonDays: number,
-    limit: number,
-    excludeExpenseIds: Set<string> = new Set()
-): NotificationFeedItemDraft[] {
-    const civil = civilPartsInRecife(now);
-    const today = startOfCivilDayRecife(now);
-    const horizonEnd = new Date(today.getTime() + horizonDays * 86_400_000);
-    const accounts = accountByIdMap(data.userAccounts);
-    const currency = String(data.userProfile?.currency ?? 'BRL');
-    const candidates: NotificationFeedItemDraft[] = [];
-
-    const periodStart = new Date(civil.year, civil.monthIndex, 1);
-    const periodEnd = new Date(civil.year, civil.monthIndex + 1, 0, 23, 59, 59);
-
-    for (const g of data.userGains ?? []) {
-        if (g.isPaid === true) continue;
-        if (!gainCountsAsIncome(g)) continue;
-        const d = movementDateToJsDate(g.date);
-        const civilD = startOfCivilDayRecife(d);
-        if (civilD.getTime() < today.getTime() || civilD.getTime() > horizonEnd.getTime()) continue;
-        const dueIso = isoDateOnly(civilD);
-        candidates.push({
-            id: `commitment:gain:${g.id}:${dueIso}`,
-            family: 'derived',
-            kind: 'upcoming_gain',
-            role: 'commitment',
-            title: String(g.description || 'Entrada prevista'),
-            body: `Previsto · ${formatPtBrDate(civilD)} · ${formatMoneyBrl(Number(g.amount) || 0, currency)}`,
-            priority: 2,
-            createdAt: dueIso,
-            readState: 'not_applicable',
-            navigation: { target: 'gain', ids: { gainId: String(g.id) } }
-        });
-    }
-
-    for (const e of data.userExpenses ?? []) {
-        if (excludeExpenseIds.has(String(e.id))) continue;
-        const acc = e.accountId ? accounts.get(String(e.accountId)) : undefined;
-        if (expenseRowAppearsPaid(e, acc, data.userProfile, { startDate: periodStart, endDate: periodEnd }, now)) {
-            continue;
-        }
-        if (acc && isCreditCardType(acc.type)) continue;
-        const dueDate =
-            expenseListDisplayDueDate(e, acc, periodStart, periodEnd) ??
-            movementDateToJsDate(e.date);
-        const civilD = startOfCivilDayRecife(dueDate);
-        if (civilD.getTime() < today.getTime() || civilD.getTime() > horizonEnd.getTime()) continue;
-        const dueIso = isoDateOnly(civilD);
-        candidates.push({
-            id: `commitment:expense:${e.id}:${dueIso}`,
-            family: 'derived',
-            kind: 'upcoming_expense',
-            role: 'commitment',
-            title: String(e.description || 'Saída pendente'),
-            body: `${formatPtBrDate(civilD)} · ${formatMoneyBrl(Number(e.amount) || 0, currency)}`,
-            priority: 2,
-            createdAt: dueIso,
-            readState: 'not_applicable',
-            navigation: { target: 'expense', ids: { expenseId: String(e.id) } }
-        });
-    }
-
-    return sortFeed(mergeUniqueById(candidates))
-        .slice(0, limit)
-        .map((c) => ({ ...c, family: 'derived' as const }));
-}
-
 export type FinanceNotificationsReadPresentation = {
     meta: {
         version: typeof FINANCE_NOTIFICATIONS_READ_PRESENTATION_VERSION;
@@ -440,7 +340,6 @@ export function buildFinanceNotificationsReadPresentation(
     const spendingAlerts = includeLegacySpending ? buildSpendingAlerts(data, now) : [];
     const parcelDueRaw = buildParcelAndRecurrenceDueAlerts(data, now, horizonDays);
     const parcelDue = filterParcelDueAgainstInvoiceAlerts(parcelDueRaw, invoiceAlerts);
-    const upcomingExcludeExpenses = expenseIdsFromDueAlerts(parcelDue);
 
     const derivedAlerts = mergeUniqueById([
         ...invoiceAlerts,
@@ -455,15 +354,7 @@ export function buildFinanceNotificationsReadPresentation(
     const actionSorted = sortFeed(actionRequired);
 
     const upcomingCommitments = includeUpcoming
-        ? sortFeed(
-              buildUpcomingCommitments(
-                  data,
-                  now,
-                  horizonDays,
-                  upcomingLimit,
-                  upcomingExcludeExpenses
-              )
-          )
+        ? buildUpcomingCommitmentsFromOfficialLedger(data, now, horizonDays, upcomingLimit)
         : [];
 
     const unreadPersistedCount = persisted.filter((p) => p.readState === 'unread').length;

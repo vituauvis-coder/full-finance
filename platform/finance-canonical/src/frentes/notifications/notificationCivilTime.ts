@@ -46,6 +46,32 @@ export function startOfCivilDayRecife(at: Date): Date {
     return new Date(year, monthIndex, day);
 }
 
+/** `YYYY-MM-DD` civil em Recife para um instante (não usar `toISOString().slice(0,10)`). */
+export function civilDateKeyFromInstant(at: Date): string {
+    const p = civilPartsInRecife(at);
+    const mm = String(p.monthIndex + 1).padStart(2, '0');
+    const dd = String(p.day).padStart(2, '0');
+    return `${p.year}-${mm}-${dd}`;
+}
+
+/** Data civil a partir de ISO com hora ou só dia; sem converter dia civil via UTC. */
+export function civilDateKeyFromField(value: Date | string | null | undefined, fallback?: Date): string {
+    if (value == null || value === '') {
+        return fallback ? civilDateKeyFromInstant(fallback) : '1970-01-01';
+    }
+    if (typeof value === 'string') {
+        const dayOnly = value.trim().match(/^(\d{4}-\d{2}-\d{2})$/);
+        if (dayOnly) return dayOnly[1];
+        const parsed = new Date(value);
+        if (!Number.isNaN(parsed.getTime())) return civilDateKeyFromInstant(parsed);
+        return fallback ? civilDateKeyFromInstant(fallback) : '1970-01-01';
+    }
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return civilDateKeyFromInstant(value);
+    }
+    return fallback ? civilDateKeyFromInstant(fallback) : '1970-01-01';
+}
+
 export function parseIsoDateKey(iso: string | null | undefined): Date | null {
     if (!iso || typeof iso !== 'string') return null;
     const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);

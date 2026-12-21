@@ -70,6 +70,11 @@ export {
 } from './src/frentes/notifications/financeNotificationsReadParams.ts';
 
 export {
+    civilDateKeyFromInstant,
+    civilDateKeyFromField
+} from './src/frentes/notifications/notificationCivilTime.ts';
+
+export {
     buildFluxReadParamsFromQuery,
     parseFluxReadScope,
     type BuildFinanceFluxReadParams

@@ -112,8 +112,9 @@ test('split accepted não gera actionRequired', () => {
         now: new Date('2026-12-15T12:00:00.000Z')
     });
     assert.equal(built.sections.actionRequired.length, 0);
-    assert.ok(
-        built.sections.derivedAlerts.some((d) => d.kind === 'split_accepted')
+    assert.equal(
+        built.sections.derivedAlerts.filter((d) => String(d.kind).startsWith('split_')).length,
+        0
     );
 });
 
@@ -178,7 +179,7 @@ test('virada de ano: horizonDays atravessa janeiro (civil Recife)', () => {
         upcomingLimit: 4
     });
     assert.ok(
-        built.sections.upcomingCommitments.some((c) => c.id.startsWith('commitment:gain:g1'))
+        built.sections.upcomingCommitments.some((c) => c.id.includes('g1') && c.createdAt.startsWith('2027-01'))
     );
 });
 

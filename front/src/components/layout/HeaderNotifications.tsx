@@ -9,8 +9,10 @@ type NotificationRow = {
     title?: string;
     body?: string;
     message?: string;
+    detail?: string;
     kind?: string;
     read?: boolean;
+    readAt?: string | null;
 };
 
 export function HeaderNotifications() {
@@ -18,7 +20,17 @@ export function HeaderNotifications() {
     const [open, setOpen] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
 
-    const apiItems = (data?.userNotifications ?? []) as NotificationRow[];
+    const apiItems = ((data?.userNotifications ?? []) as NotificationRow[]).map((n) => {
+        const readAt = n.readAt;
+        const read = readAt != null && readAt !== '' && readAt !== 'null';
+        return {
+            id: n.id,
+            title: n.title,
+            body: n.body ?? n.message ?? n.detail ?? '',
+            kind: n.kind,
+            read: n.read === true || read
+        };
+    });
     const computed = useHeaderComputedNotifications(data);
     const items = [
         ...computed.map((c) => ({ id: c.id, title: c.title, body: c.body, read: false, kind: c.kind })),
