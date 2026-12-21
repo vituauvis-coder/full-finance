@@ -99,17 +99,27 @@ import {
     repairRecurrenceGroupSchedule
 } from './expense-recurrence-repair.js';
 import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
-import { parseIfMatchRevision, staleRevisionJson } from './lib/movement-revision.js';
+import {
+    parseIfMatchRevision,
+    resolveConditionalDeleteMiss,
+    staleRevisionJson
+} from './lib/movement-revision.js';
 import {
     assertAgentOwnExpenseRow,
     requireIfMatchWhenRestrictedClient
 } from './lib/movement-write-auth.js';
-import { applyWriteChannelToSession, isAgentWriteSession } from './lib/client-write-channel.js';
+import { isAgentWriteSession } from './lib/client-write-channel.js';
 import {
+    assertMvpStandaloneExpenseDelete,
     assertMvpStandaloneExpenseWrite,
+    assertMvpStandaloneGainDelete,
     assertMvpStandaloneGainWrite
 } from './lib/movement-write-mvp.js';
-import { withWriteIdempotency } from './lib/write-idempotency.js';
+import {
+    attachTestSessionMiddleware,
+    isTestSessionInjectionEnabled
+} from '../platform/tests/back/test-session.js';
+import { persistMovementWithIdempotency, withWriteIdempotency } from './lib/write-idempotency.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -280,15 +290,8 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 
 app.use(createSessionMiddleware({ secret: SESSION_SECRET, crossSiteSession }));
-if (process.env.MM_TEST_SESSION === '1') {
-    app.use((req, _res, next) => {
-        const uid = req.header('x-test-user');
-        if (uid) {
-            req.session.userId = String(uid).trim();
-            applyWriteChannelToSession(req);
-        }
-        next();
-    });
+if (isTestSessionInjectionEnabled()) {
+    attachTestSessionMiddleware(app);
 }
 app.use(agentBearerMiddleware);
 app.use(agentScopeGuard);
@@ -1812,76 +1815,80 @@ app.post('/api/expenses', requireAuth, withWriteIdempotency('POST /api/expenses'
         if (createData.tripId) await assertTripAccess(uid, createData.tripId);
         const refOnlyMain = await referenceOnlyForUserMovement(uid, createData.date);
         const expenseId = crypto.randomUUID();
-        const { rows: expRows } = await query(
-            `INSERT INTO expenses (
-                id, user_id, account_id, category, subcategory, amount, description,
-                date, created_at, is_paid, is_cofrinho, installment_count,
-                cash_out_confirmed_periods, recurring_monthly, recurrence_group_id,
-                is_fixed, reference_only, trip_id, trip_expense_id, paid_from_cofrinho,
-                source, external_ref, receipt_url
-             ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,
-                $8, now(), $9,$10,$11,
-                $12,$13,$14,
-                $15,$16,$17,$18,$19,
-                $20,$21,$22
-             )
-             RETURNING
-                id,
-                user_id AS "userId",
-                account_id AS "accountId",
-                category,
-                subcategory,
-                amount,
-                description,
-                date,
-                created_at AS "createdAt",
-                is_paid AS "isPaid",
-                is_cofrinho AS "isCofrinho",
-                installment_count AS "installmentCount",
-                cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
-                recurring_monthly AS "recurringMonthly",
-                recurrence_group_id AS "recurrenceGroupId",
-                split_request_id AS "splitRequestId",
-                reference_only AS "referenceOnly",
-                is_fixed AS "isFixed",
-                trip_id AS "tripId",
-                trip_expense_id AS "tripExpenseId",
-                paid_from_cofrinho AS "paidFromCofrinho",
-                source,
-                external_ref AS "externalRef",
-                receipt_url AS "receiptUrl"`,
-            [
-                expenseId,
-                createData.userId,
-                createData.accountId,
-                createData.category,
-                createData.subcategory,
-                createData.amount,
-                createData.description,
-                createData.date,
-                createData.isPaid,
-                createData.isCofrinho,
-                createData.installmentCount,
-                createData.cashOutConfirmedPeriods ?? null,
-                createData.recurringMonthly ?? false,
-                null,
-                createData.isFixed ?? false,
-                refOnlyMain,
-                createData.tripId ?? null,
-                createData.tripExpenseId ?? null,
-                createData.paidFromCofrinho === true,
-                trace.source,
-                trace.externalRef,
-                trace.receiptUrl
-            ]
-        );
-        const row = expRows[0];
-        if (!createData.paidFromCofrinho) {
-            await addLedgerEntryForMovement(uid, row, 'expense');
-        }
+        const responseBody = await persistMovementWithIdempotency(req, 200, async () => {
+            const { rows: expRows } = await query(
+                `INSERT INTO expenses (
+                    id, user_id, account_id, category, subcategory, amount, description,
+                    date, created_at, is_paid, is_cofrinho, installment_count,
+                    cash_out_confirmed_periods, recurring_monthly, recurrence_group_id,
+                    is_fixed, reference_only, trip_id, trip_expense_id, paid_from_cofrinho,
+                    source, external_ref, receipt_url
+                 ) VALUES (
+                    $1,$2,$3,$4,$5,$6,$7,
+                    $8, now(), $9,$10,$11,
+                    $12,$13,$14,
+                    $15,$16,$17,$18,$19,
+                    $20,$21,$22
+                 )
+                 RETURNING
+                    id,
+                    revision,
+                    user_id AS "userId",
+                    account_id AS "accountId",
+                    category,
+                    subcategory,
+                    amount,
+                    description,
+                    date,
+                    created_at AS "createdAt",
+                    is_paid AS "isPaid",
+                    is_cofrinho AS "isCofrinho",
+                    installment_count AS "installmentCount",
+                    cash_out_confirmed_periods AS "cashOutConfirmedPeriods",
+                    recurring_monthly AS "recurringMonthly",
+                    recurrence_group_id AS "recurrenceGroupId",
+                    split_request_id AS "splitRequestId",
+                    reference_only AS "referenceOnly",
+                    is_fixed AS "isFixed",
+                    trip_id AS "tripId",
+                    trip_expense_id AS "tripExpenseId",
+                    paid_from_cofrinho AS "paidFromCofrinho",
+                    source,
+                    external_ref AS "externalRef",
+                    receipt_url AS "receiptUrl"`,
+                [
+                    expenseId,
+                    createData.userId,
+                    createData.accountId,
+                    createData.category,
+                    createData.subcategory,
+                    createData.amount,
+                    createData.description,
+                    createData.date,
+                    createData.isPaid,
+                    createData.isCofrinho,
+                    createData.installmentCount,
+                    createData.cashOutConfirmedPeriods ?? null,
+                    createData.recurringMonthly ?? false,
+                    null,
+                    createData.isFixed ?? false,
+                    refOnlyMain,
+                    createData.tripId ?? null,
+                    createData.tripExpenseId ?? null,
+                    createData.paidFromCofrinho === true,
+                    trace.source,
+                    trace.externalRef,
+                    trace.receiptUrl
+                ]
+            );
+            const row = expRows[0];
+            if (!createData.paidFromCofrinho) {
+                await addLedgerEntryForMovement(uid, row, 'expense');
+            }
+            return normalizeMovement(row);
+        });
         await safeUpsertBalanceSnapshot(uid);
-        res.json(normalizeMovement(row));
+        res.json(responseBody);
     } catch (e) {
         console.error('POST /api/expenses', e);
         if (isExternalRefUniqueViolation(e)) {
@@ -2121,7 +2128,6 @@ const putExpenseHandler = async (req, res) => {
             addSet('paid_from_cofrinho', data.paidFromCofrinho === true);
         }
 
-        sets.push('revision = revision + 1');
         const revMatchParam = i++;
         params.push(ifMatch);
 
@@ -2898,12 +2904,24 @@ app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
         const ifMatch = parseIfMatchRevision(req);
         const id = String(req.params.id ?? '').trim();
         const { rows: existingRows } = await query(
-            `SELECT id, user_id AS "userId", revision FROM expenses WHERE id = $1 AND user_id = $2`,
+            `SELECT
+                id,
+                user_id AS "userId",
+                revision,
+                recurrence_group_id AS "recurrenceGroupId",
+                is_cofrinho AS "isCofrinho",
+                installment_count AS "installmentCount",
+                split_request_id AS "splitRequestId",
+                trip_id AS "tripId",
+                recurring_monthly AS "recurringMonthly"
+             FROM expenses
+             WHERE id = $1 AND user_id = $2`,
             [id, uid]
         );
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
         assertAgentOwnExpenseRow(req, existing.userId, uid);
+        assertMvpStandaloneExpenseDelete(req, existing);
 
         const { rows: countRows } = await query(
             `SELECT COUNT(*)::int AS n FROM expense_split_requests WHERE source_expense_id = $1`,
@@ -2923,16 +2941,18 @@ app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
             [id, uid, ifMatch]
         );
         if (!rowCount) {
-            if (ifMatch != null && Number(existing.revision) !== ifMatch) {
-                return res.status(412).json(staleRevisionJson(Number(existing.revision)));
-            }
-            return res.status(404).json({ error: 'Não encontrado' });
+            const miss = await resolveConditionalDeleteMiss(query, 'expenses', id, uid, ifMatch);
+            return res.status(miss.status).json(miss.body);
         }
         await safeUpsertBalanceSnapshot(uid);
         res.json({ ok: true });
     } catch (e) {
         console.error('DELETE /api/expenses/:id', e);
-        res.status(500).json({ error: e.message || 'Erro ao excluir saída' });
+        const code = e.statusCode || 500;
+        res.status(code).json({
+            error: e.message || 'Erro ao excluir saída',
+            ...(e.code ? { code: e.code } : {})
+        });
     }
 });
 
@@ -3267,55 +3287,58 @@ app.post('/api/gains', requireAuth, withWriteIdempotency('POST /api/gains'), asy
 
         const refGainMain = await referenceOnlyForUserMovement(uid, base.date);
         const id = crypto.randomUUID();
-        const { rows: gainRows } = await query(
-            `INSERT INTO gains (
-                id, user_id, account_id, category, subcategory, amount, description,
-                date, is_paid, recurrence_group_id, related_expense_id, reference_only,
-                source, external_ref, receipt_url
-             ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,
-                $8,$9,$10,$11,$12,
-                $13,$14,$15
-             )
-             RETURNING
-                id,
-                revision,
-                user_id AS "userId",
-                account_id AS "accountId",
-                category,
-                subcategory,
-                amount,
-                description,
-                date,
-                is_paid AS "isPaid",
-                recurrence_group_id AS "recurrenceGroupId",
-                related_expense_id AS "relatedExpenseId",
-                reference_only AS "referenceOnly",
-                source,
-                external_ref AS "externalRef",
-                receipt_url AS "receiptUrl"`,
-            [
-                id,
-                base.userId,
-                base.accountId,
-                base.category,
-                base.subcategory,
-                base.amount,
-                base.description,
-                base.date,
-                base.isPaid,
-                base.recurrenceGroupId ?? null,
-                base.relatedExpenseId ?? null,
-                refGainMain,
-                trace.source,
-                trace.externalRef,
-                trace.receiptUrl
-            ]
-        );
-        const row = gainRows[0];
-        await addLedgerEntryForMovement(uid, row, 'gain');
+        const responseBody = await persistMovementWithIdempotency(req, 200, async () => {
+            const { rows: gainRows } = await query(
+                `INSERT INTO gains (
+                    id, user_id, account_id, category, subcategory, amount, description,
+                    date, is_paid, recurrence_group_id, related_expense_id, reference_only,
+                    source, external_ref, receipt_url
+                 ) VALUES (
+                    $1,$2,$3,$4,$5,$6,$7,
+                    $8,$9,$10,$11,$12,
+                    $13,$14,$15
+                 )
+                 RETURNING
+                    id,
+                    revision,
+                    user_id AS "userId",
+                    account_id AS "accountId",
+                    category,
+                    subcategory,
+                    amount,
+                    description,
+                    date,
+                    is_paid AS "isPaid",
+                    recurrence_group_id AS "recurrenceGroupId",
+                    related_expense_id AS "relatedExpenseId",
+                    reference_only AS "referenceOnly",
+                    source,
+                    external_ref AS "externalRef",
+                    receipt_url AS "receiptUrl"`,
+                [
+                    id,
+                    base.userId,
+                    base.accountId,
+                    base.category,
+                    base.subcategory,
+                    base.amount,
+                    base.description,
+                    base.date,
+                    base.isPaid,
+                    base.recurrenceGroupId ?? null,
+                    base.relatedExpenseId ?? null,
+                    refGainMain,
+                    trace.source,
+                    trace.externalRef,
+                    trace.receiptUrl
+                ]
+            );
+            const row = gainRows[0];
+            await addLedgerEntryForMovement(uid, row, 'gain');
+            return normalizeMovement(row);
+        });
         await safeUpsertBalanceSnapshot(uid);
-        res.json(normalizeMovement(row));
+        res.json(responseBody);
     } catch (e) {
         console.error('POST /api/gains', e);
         if (isExternalRefUniqueViolation(e)) {
@@ -3367,8 +3390,7 @@ const putGainHandler = async (req, res) => {
                 is_paid = $9,
                 recurrence_group_id = $10,
                 related_expense_id = $11,
-                reference_only = $12,
-                revision = revision + 1
+                reference_only = $12
              WHERE id = $1 AND user_id = $2
                AND ($13::bigint IS NULL OR revision = $13)
              RETURNING
@@ -3434,7 +3456,6 @@ const putGainHandler = async (req, res) => {
             addSiblingSet('amount', data.amount);
             addSiblingSet('description', data.description);
             addSiblingSet('is_paid', data.isPaid);
-            siblingSets.push('revision = revision + 1');
 
             const uidIdx = si++;
             const gidIdx = si++;
@@ -3662,13 +3683,20 @@ app.delete('/api/gains/:id', requireAuth, async (req, res) => {
         if (!gainId) return res.status(400).json({ error: 'ID inválido' });
 
         const { rows: existingRows } = await query(
-            `SELECT id, revision, category, description, related_expense_id AS "relatedExpenseId"
+            `SELECT
+                id,
+                revision,
+                category,
+                description,
+                recurrence_group_id AS "recurrenceGroupId",
+                related_expense_id AS "relatedExpenseId"
              FROM gains
              WHERE id = $1 AND user_id = $2`,
             [gainId, uid]
         );
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
+        assertMvpStandaloneGainDelete(req, existing);
 
         // Bloqueia remoção de extornos gerados por split (FK em expense_split_requests.created_gain_id).
         const { rows: refRows } = await query(
@@ -3691,16 +3719,18 @@ app.delete('/api/gains/:id', requireAuth, async (req, res) => {
             [gainId, uid, ifMatch]
         );
         if (!rowCount) {
-            if (ifMatch != null && Number(existing.revision) !== ifMatch) {
-                return res.status(412).json(staleRevisionJson(Number(existing.revision)));
-            }
-            return res.status(404).json({ error: 'Não encontrado' });
+            const miss = await resolveConditionalDeleteMiss(query, 'gains', gainId, uid, ifMatch);
+            return res.status(miss.status).json(miss.body);
         }
         await safeUpsertBalanceSnapshot(uid);
         res.json({ ok: true });
     } catch (e) {
         console.error('DELETE /api/gains/:id', e);
-        res.status(500).json({ error: e.message || 'Erro ao excluir entrada' });
+        const code = e.statusCode || 500;
+        res.status(code).json({
+            error: e.message || 'Erro ao excluir entrada',
+            ...(e.code ? { code: e.code } : {})
+        });
     }
 });
 

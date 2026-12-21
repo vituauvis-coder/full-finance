@@ -38,3 +38,13 @@ export function assertMvpStandaloneExpenseWrite(req, body, existing = null) {
         throw httpError(400, 'Viagem não suportada neste cliente', 'MVP_STANDALONE_ONLY');
     }
 }
+
+export function assertMvpStandaloneGainDelete(req, existing) {
+    if (!existing) return;
+    assertMvpStandaloneGainWrite(req, {}, existing);
+}
+
+export function assertMvpStandaloneExpenseDelete(req, existing) {
+    if (!existing) return;
+    assertMvpStandaloneExpenseWrite(req, {}, existing);
+}

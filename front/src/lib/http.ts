@@ -7,13 +7,41 @@ function resolveApiBase(): string {
     try {
         const target = new URL(envUrl, window.location.href);
         if (target.origin === window.location.origin) return '';
-        return envUrl.replace(/\/$/, '');
     } catch {
         return '';
     }
+    return envUrl.replace(/\/$/, '');
 }
 
 const API = resolveApiBase();
+
+export class FinanceApiError extends Error {
+    readonly status: number;
+    readonly code?: string;
+    readonly serverRevision?: number;
+
+    constructor(message: string, status: number, code?: string, serverRevision?: number) {
+        super(message);
+        this.name = 'FinanceApiError';
+        this.status = status;
+        this.code = code;
+        this.serverRevision = serverRevision;
+    }
+
+    get isStaleRevision() {
+        return this.status === 412 || this.code === 'STALE_REVISION';
+    }
+}
+
+function staleRevisionMessage(body: { error?: string; serverRevision?: number }) {
+    const base =
+        (typeof body.error === 'string' && body.error) ||
+        'Este lançamento mudou em outro dispositivo ou aba. Recarregue a lista e tente de novo.';
+    if (body.serverRevision != null) {
+        return `${base} (revisão atual: ${body.serverRevision})`;
+    }
+    return base;
+}
 
 export async function apiFetch(path: string, init?: RequestInit) {
     const res = await fetch(`${API}${path}`, {
@@ -26,9 +54,9 @@ export async function apiFetch(path: string, init?: RequestInit) {
     });
     if (!res.ok) {
         const text = await res.text();
-        let body: { error?: string } = {};
+        let body: { error?: string; code?: string; serverRevision?: number } = {};
         try {
-            body = JSON.parse(text) as { error?: string };
+            body = JSON.parse(text) as typeof body;
         } catch {
             const routeMissing = text.match(/Cannot (?:GET|POST|PUT|PATCH|DELETE) ([^\s<]+)/);
             if (routeMissing) {
@@ -37,10 +65,13 @@ export async function apiFetch(path: string, init?: RequestInit) {
                 );
             }
         }
-        throw new Error(
-            (typeof body.error === 'string' && body.error) ||
-                (res.status === 404 ? 'Não encontrado' : res.statusText)
-        );
+        const code = typeof body.code === 'string' ? body.code : undefined;
+        const message =
+            res.status === 412 || code === 'STALE_REVISION'
+                ? staleRevisionMessage(body)
+                : (typeof body.error === 'string' && body.error) ||
+                  (res.status === 404 ? 'Não encontrado' : res.statusText);
+        throw new FinanceApiError(message, res.status, code, body.serverRevision);
     }
     return res.json();
 }

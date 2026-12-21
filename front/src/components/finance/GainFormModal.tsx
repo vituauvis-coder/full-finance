@@ -25,6 +25,7 @@ import {
     updateGain,
     type GainFormPayload
 } from '../../frentes/dinheiro/api/movements';
+import { FinanceApiError } from '../../lib/http';
 import { defaultCivilYear, defaultMovementFormDate, defaultPeriod } from '../../lib/period';
 import { isProjectedGainRow } from '@motor/dinheiro/gain-list-period.js';
 import {
@@ -182,7 +183,16 @@ export function GainFormModal({
             await onSaved();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Erro ao salvar');
+            if (err instanceof FinanceApiError && err.isStaleRevision) {
+                setError(err.message);
+                try {
+                    await onSaved();
+                } catch {
+                    /* lista já recarregada pelo pai, se suportado */
+                }
+            } else {
+                setError(err instanceof Error ? err.message : 'Erro ao salvar');
+            }
         } finally {
             setSaving(false);
         }

@@ -100,7 +100,10 @@ export async function withTransaction(fn) {
     return withClient(async (client) => {
         await client.query('BEGIN');
         try {
-            const result = await fn(client);
+            const result = await dbContext.run(
+                { client, readOnly: false, chain: Promise.resolve() },
+                () => fn(client)
+            );
             await client.query('COMMIT');
             return result;
         } catch (e) {

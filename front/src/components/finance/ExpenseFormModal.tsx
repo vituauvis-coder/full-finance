@@ -42,6 +42,7 @@ import {
     updateExpense,
     type ExpenseFormPayload
 } from '../../frentes/dinheiro/api/movements';
+import { FinanceApiError } from '../../lib/http';
 import {
     MovementRecurrenceEditScope,
     type RecurrenceEditScope
@@ -648,7 +649,16 @@ export function ExpenseFormModal({
             await onSaved();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Erro ao salvar');
+            if (err instanceof FinanceApiError && err.isStaleRevision) {
+                setError(err.message);
+                try {
+                    await onSaved();
+                } catch {
+                    /* recarregar lista se o pai suportar */
+                }
+            } else {
+                setError(err instanceof Error ? err.message : 'Erro ao salvar');
+            }
         } finally {
             setSaving(false);
         }

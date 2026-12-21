@@ -255,3 +255,21 @@ CREATE TABLE write_idempotency (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT write_idempotency_user_route_key UNIQUE (user_id, route, idempotency_key)
 );
+
+CREATE OR REPLACE FUNCTION bump_finance_movement_revision()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.revision := OLD.revision + 1;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER gains_revision_bump
+    BEFORE UPDATE ON gains
+    FOR EACH ROW
+    EXECUTE FUNCTION bump_finance_movement_revision();
+
+CREATE TRIGGER expenses_revision_bump
+    BEFORE UPDATE ON expenses
+    FOR EACH ROW
+    EXECUTE FUNCTION bump_finance_movement_revision();

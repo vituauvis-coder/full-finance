@@ -16,6 +16,7 @@ let parseIfMatchRevision;
 let staleRevisionJson;
 let assertAgentOwnExpenseRow;
 let withWriteIdempotency;
+let persistMovementWithIdempotency;
 
 async function loadEmbeddedPostgres() {
     try {
@@ -48,7 +49,9 @@ test.before(async () => {
         '../../../back/lib/movement-revision.js'
     ));
     ({ assertAgentOwnExpenseRow } = await import('../../../back/lib/movement-write-auth.js'));
-    ({ withWriteIdempotency } = await import('../../../back/lib/write-idempotency.js'));
+    ({ withWriteIdempotency, persistMovementWithIdempotency } = await import(
+        '../../../back/lib/write-idempotency.js'
+    ));
     ({ query } = await import('../../../back/db.js'));
 
     const schema = fs.readFileSync(path.join(__dirname, 'finance-read-only.schema.sql'), 'utf8');
@@ -134,11 +137,11 @@ test('idempotency replay e conflito de payload', async () => {
         req.session.userId = USER;
         next();
     });
-    app.post(
-        '/api/gains',
-        withWriteIdempotency('POST /api/gains'),
-        (_req, res) => res.status(201).json({ id: 'fixed-id' })
-    );
+    app.post('/api/gains', withWriteIdempotency('POST /api/gains'), async (req, res) => {
+        const payload = { id: 'fixed-id' };
+        const body = await persistMovementWithIdempotency(req, 201, async () => payload);
+        res.status(201).json(body);
+    });
     const server = await new Promise((resolve) => {
         const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
 
 const POLL_MS = 40;
 const POLL_MAX = 150;
@@ -23,9 +23,6 @@ async function purgeExpiredIdempotency() {
     await query(`DELETE FROM write_idempotency WHERE created_at < now() - interval '24 hours'`);
 }
 
-/**
- * Reserva atômica da chave. Retorna replay imediato ou lock de trabalho (`worker`).
- */
 export async function acquireIdempotencySlot(uid, routeLabel, key, requestHash) {
     await purgeExpiredIdempotency();
 
@@ -85,10 +82,18 @@ export async function acquireIdempotencySlot(uid, routeLabel, key, requestHash) 
     throw err;
 }
 
+/** Só testes Node — força falha após INSERT para validar rollback transacional. */
+let _testFailCompleteOnce = false;
+export function __testSetFailCompleteOnce(enabled) {
+    _testFailCompleteOnce = Boolean(enabled);
+}
+
 export async function completeIdempotencySlot(uid, routeLabel, key, statusCode, responseBody) {
-    if (statusCode < 200 || statusCode >= 300) {
-        await releaseIdempotencySlot(uid, routeLabel, key);
-        return;
+    if (_testFailCompleteOnce) {
+        _testFailCompleteOnce = false;
+        const err = new Error('test complete failure');
+        err.code = 'TEST_COMPLETE_FAIL';
+        throw err;
     }
     await query(
         `UPDATE write_idempotency
@@ -104,6 +109,26 @@ export async function releaseIdempotencySlot(uid, routeLabel, key) {
          WHERE user_id = $1 AND route = $2 AND idempotency_key = $3 AND state = 'pending'`,
         [uid, routeLabel, key]
     );
+}
+
+/** Persiste corpo JSON + slot idempotente na mesma transação que o INSERT do movimento. */
+export async function persistMovementWithIdempotency(req, statusCode, produceBody) {
+    const meta = req._idempotency;
+    const uid = req.session?.userId;
+    try {
+        return await withTransaction(async () => {
+            const body = await produceBody();
+            if (meta && uid) {
+                await completeIdempotencySlot(uid, meta.routeLabel, meta.key, statusCode, body);
+            }
+            return body;
+        });
+    } catch (e) {
+        if (meta && uid) {
+            await releaseIdempotencySlot(uid, meta.routeLabel, meta.key);
+        }
+        throw e;
+    }
 }
 
 export function withWriteIdempotency(routeLabel) {
@@ -126,31 +151,6 @@ export function withWriteIdempotency(routeLabel) {
                 ...(e.code ? { code: e.code } : {})
             });
         }
-
-        const originalJson = res.json.bind(res);
-        const originalStatus = res.status.bind(res);
-        let statusCode = 200;
-        res.status = (code) => {
-            statusCode = code;
-            return originalStatus(code);
-        };
-        res.json = (body) => {
-            const meta = req._idempotency;
-            void (async () => {
-                try {
-                    if (!meta) return;
-                    if (statusCode >= 200 && statusCode < 300) {
-                        await completeIdempotencySlot(uid, meta.routeLabel, meta.key, statusCode, body);
-                    } else {
-                        await releaseIdempotencySlot(uid, meta.routeLabel, meta.key);
-                    }
-                } catch (e) {
-                    console.error('write_idempotency finalize', e);
-                }
-            })();
-            return originalJson(body);
-        };
-
         next();
     };
 }
