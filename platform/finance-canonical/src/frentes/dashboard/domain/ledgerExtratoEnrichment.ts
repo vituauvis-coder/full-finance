@@ -437,6 +437,7 @@ export function enrichLedgerExtratoItemsForYear(params: {
     userProfile: UserProfile | null | undefined;
     splitBundle?: SplitBundle;
     year: number;
+    pendingCashOuts?: PendingCashOutItem[];
 }): EnrichedLedgerItem[] {
     const byMonth = new Map<number, LedgerItem[]>();
     for (const it of params.items) {
@@ -444,6 +445,19 @@ export function enrichLedgerExtratoItemsForYear(params: {
         const list = byMonth.get(mi) ?? [];
         list.push(it);
         byMonth.set(mi, list);
+    }
+    let pendingCashOuts = params.pendingCashOuts;
+    if (pendingCashOuts == null) {
+        try {
+            pendingCashOuts = listPendingCashOutForProfile(
+                params.accounts,
+                params.expenses,
+                params.userProfile
+            );
+        } catch (err) {
+            console.error('listPendingCashOutForProfile year', err);
+            pendingCashOuts = [];
+        }
     }
     const out: EnrichedLedgerItem[] = [];
     for (let mi = 0; mi < 12; mi++) {
@@ -454,7 +468,8 @@ export function enrichLedgerExtratoItemsForYear(params: {
                 ...params,
                 items: chunk,
                 monthIndex: mi,
-                filterDay: null
+                filterDay: null,
+                pendingCashOuts
             })
         );
     }
@@ -478,6 +493,8 @@ export function enrichLedgerExtratoItems(params: {
     year: number;
     monthIndex: number;
     filterDay?: number | null;
+    /** Evita recomputar `listPendingCashOutForProfile` na mesma request. */
+    pendingCashOuts?: PendingCashOutItem[];
 }): EnrichedLedgerItem[] {
     try {
         return enrichLedgerExtratoItemsCore(params);
@@ -497,15 +514,18 @@ function enrichLedgerExtratoItemsCore(params: {
     year: number;
     monthIndex: number;
     filterDay?: number | null;
+    pendingCashOuts?: PendingCashOutItem[];
 }): EnrichedLedgerItem[] {
     const { expenses, gains, accounts, userProfile, splitBundle, year, monthIndex, filterDay } = params;
     const accountById = new Map(accounts.map((a) => [String(a.id), a]));
     const expenseById = new Map(expenses.map((e) => [String(e.id), e]));
-    let pending: PendingCashOutItem[] = [];
-    try {
-        pending = listPendingCashOutForProfile(accounts, expenses, userProfile);
-    } catch (err) {
-        console.error('listPendingCashOutForProfile', err);
+    let pending: PendingCashOutItem[] = params.pendingCashOuts ?? [];
+    if (params.pendingCashOuts == null) {
+        try {
+            pending = listPendingCashOutForProfile(accounts, expenses, userProfile);
+        } catch (err) {
+            console.error('listPendingCashOutForProfile', err);
+        }
     }
 
     const pendingInMonth = pending.filter((p) => periodKeyInMonth(p.periodKey, year, monthIndex));

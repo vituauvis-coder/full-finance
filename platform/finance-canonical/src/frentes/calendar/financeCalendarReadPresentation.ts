@@ -29,6 +29,12 @@ import {
 } from './financeCalendarReadParams';
 import { calendarWalletGains } from './calendarWalletGains';
 import { buildFinanceStatementLedgerPresentation } from '../statement/financeStatementLedgerPresentation';
+import {
+    calendarReadPerfEnabled,
+    createFinanceCalendarReadScratch,
+    markPerf,
+    type FinanceCalendarReadScratch
+} from './financeCalendarReadScratch';
 
 export const FINANCE_CALENDAR_READ_PRESENTATION_VERSION = 1 as const;
 
@@ -45,6 +51,8 @@ export type BuildFinanceCalendarReadParams = {
     ledgerDay?: number;
     /** Testes — default `new Date()`. */
     now?: Date;
+    /** Reutilização intra-request (calendário + ledger). */
+    scratch?: FinanceCalendarReadScratch;
 };
 
 function moneyString(n: number): string {
@@ -149,6 +157,8 @@ export function buildFinanceCalendarReadPresentation(
     params: BuildFinanceCalendarReadParams
 ) {
     const now = params.now ?? new Date();
+    const scratch = params.scratch ?? createFinanceCalendarReadScratch();
+    const tAll0 = performance.now();
     const periodParsed = parseCalendarPeriod(params.period);
     const civilYear = parseCalendarCivilYear(params.civilYear, now.getFullYear());
     const view = parseCalendarView(params.view);
@@ -191,6 +201,7 @@ export function buildFinanceCalendarReadPresentation(
     } | null = null;
 
     if (view === 'month') {
+        const tHeat0 = performance.now();
         const dayMap = buildMonthDayMapTyped(expenses, walletGains, accounts, year, monthIndex);
         const daysInMonth = daysInCivilMonth(year, monthIndex);
         let cumulativeNet = 0;
@@ -214,7 +225,7 @@ export function buildFinanceCalendarReadPresentation(
                 cumulativeNetFlow: day <= throughDay ? cumulativeNet : undefined
             };
             if (semantics === 'cashSaldo') {
-                const snap = getCashBalanceDaySnapshot(data, year, monthIndex, day);
+                const snap = getCashBalanceDaySnapshot(data, year, monthIndex, day, scratch.cashBalanceMonths, now);
                 extras.balanceEnd = snap.balanceEnd;
                 extras.totalInSettled = snap.totalIn;
                 extras.totalOutSettled = snap.totalOut;
@@ -227,6 +238,7 @@ export function buildFinanceCalendarReadPresentation(
             label: formatHeatmapMonthLabel(year, monthIndex),
             days
         };
+        markPerf(scratch, 'calendarHeatmapMs', performance.now() - tHeat0);
     }
 
     if (view === 'year') {
@@ -299,11 +311,17 @@ export function buildFinanceCalendarReadPresentation(
             filterDay,
             fullCivilYear,
             throughDay,
-            now
+            now,
+            scratch
         });
     }
 
     const presentationVersion = includeLedger ? 2 : FINANCE_CALENDAR_READ_PRESENTATION_VERSION;
+    markPerf(scratch, 'calendarPresentationMs', performance.now() - tAll0);
+    const perfMeta =
+        calendarReadPerfEnabled() && scratch.perf && Object.keys(scratch.perf).length > 0
+            ? { perf: { ...scratch.perf } }
+            : {};
 
     return {
         meta: {
@@ -318,6 +336,7 @@ export function buildFinanceCalendarReadPresentation(
             view,
             semantics,
             semanticsDoc: semanticsDoc(semantics),
+            ...perfMeta,
             ...(includeLedger
                 ? {
                       ledger: {

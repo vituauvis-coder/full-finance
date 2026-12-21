@@ -24,7 +24,7 @@ Ver tabela em revisões anteriores (`FINANCE_LEDGER_BENCH_LOG=1 npm run test:fin
 |-------|-----|--------|
 | **Rollback develop (pré-status-fix)** | `b16038b` | 5.5 ledger sem `applyOfficial…` |
 | **Rollback develop (ledger + gates)** | `54654ea` | Primeiro deploy 5.5 |
-| **Deploy develop atual** | _(ver último push)_ | Inclui `87ef730` + `liquidated` via `isSettledCashMovement` |
+| **Deploy develop atual** | `4c6f292` (+ docs `3444911`) | `87ef730` (status) + `liquidated` = `isSettledCashMovement` |
 
 ### Rollback develop
 

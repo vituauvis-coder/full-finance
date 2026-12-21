@@ -61,9 +61,9 @@ CLI Railway não disponível neste ambiente. No dashboard do serviço **develop*
 1. Uma medição autenticada com `curl -w '%{time_total}'` ou Postman (fora do limite de 10 s da ferramenta) na mesma URL de nov/2026.
 2. Registrar nos logs: `finance-data-bundle.totalMs`, status HTTP, tamanho aproximado do JSON (`Content-Length`).
 3. Contar `presentation.ledger.meta.lineCount` em nov vs dez (homologação).
-4. Só então avaliar otimização **mecânica** (ex.: cache diário em `buildCashBalanceMonthDaySections`, evitar recomputar `listPendingCashOutForProfile` por request) — **fora deste passo**.
+4. Otimização mecânica aplicada — ver [PHASE5_5_PERF_OPTIMIZATION.md](./PHASE5_5_PERF_OPTIMIZATION.md) (causa O(dias²) em `dayBalances`, correção `computeWalletSaldoThroughCivilDaysInMonth`).
 
 ## Status
 
 - **Dez/2026** e **Jan/2027:** homologação API **aprovada** ([PHASE5_5_HOMOLOG_REAUTH_DEC2026.md](./PHASE5_5_HOMOLOG_REAUTH_DEC2026.md)).
-- **Nov/2026:** homologação API **pendente** até medição/logs.
+- **Nov/2026:** homologação API **pendente** até medição autenticada pós-otimização (motor local ~200 ms @800 mov. synth.; perfil real a confirmar).

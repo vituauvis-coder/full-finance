@@ -3,7 +3,7 @@ import { cashBalanceAccountForDisplay } from '@motor/dinheiro/wallet-institution
 import { isCashBalanceAccountType } from '../../../lib/accounts';
 import type { FinanceData, Movement } from '../../../lib/types/finance';
 import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
-import { buildDayDetailItemsTyped } from './cashHeatmap';
+import { buildDayDetailItemsTyped, type DayDetailItem } from './cashHeatmap';
 import { resolveCashBalanceMonthAsOfDay } from './cashBalanceMonthHistory';
 import { isSettledCashMovement } from './confirmedCashSaldo';
 import { acceptedOutgoingSplits } from './splitRequestsForBalance';
@@ -146,6 +146,124 @@ function resolveWalletSaldoThroughDay(
     );
 }
 
+function applyWalletSaldoDayItems(
+    amounts: Map<string, number>,
+    labels: Map<string, string>,
+    items: DayDetailItem[],
+    data: FinanceData,
+    gainsForLookup: Movement[],
+    year: number,
+    monthIndex: number,
+    day: number,
+    planning: boolean,
+    focus: ReturnType<typeof walletPrimaryCashFocusAccount>,
+    now: Date
+): void {
+    for (const item of items) {
+        const settled = isSettledCashMovement(item, data, year, monthIndex, day, now);
+        if (!settled && !itemCountsInWalletSaldo(item, planning)) continue;
+        if (!settled && planning && item.kind === 'invoice') continue;
+        const movementAccId =
+            item.kind === 'invoice'
+                ? focus
+                    ? String(focus.id)
+                    : null
+                : movementAccountIdFromItem(item, data, gainsForLookup);
+        if (!movementAccId) continue;
+        const { id, label } = displayInstitutionId(data, movementAccId);
+        const amt = Math.abs(Number(item.amount) || 0);
+        const delta = flowForDayItem(item.kind, item.rateioDirection) === 'in' ? amt : -amt;
+        amounts.set(id, (amounts.get(id) ?? 0) + delta);
+        labels.set(id, label);
+    }
+}
+
+function walletSaldoTotalFromAmounts(amounts: Map<string, number>): number {
+    let total = 0;
+    for (const amount of amounts.values()) {
+        total += Number(amount) || 0;
+    }
+    return total;
+}
+
+/**
+ * Saldo em conta ao fim de cada dia civil do mês (um passe; evita O(dias²) em cache de extrato).
+ * Com `byDay`, reutiliza mapa `buildMonthDayDetailItemsMap` (cashSaldo).
+ */
+export function computeWalletSaldoThroughCivilDaysInMonth(
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    opts?: { gainsInPeriod?: Movement[]; now?: Date; byDay?: Map<number, DayDetailItem[]> }
+): Map<number, number> {
+    const accounts = data.userAccounts ?? [];
+    const out = new Map<number, number>();
+    if (!accounts.length) return out;
+
+    const now = opts?.now ?? new Date();
+    const planning = isFutureCivilMonth(year, monthIndex, now);
+    const gainsForLookup = opts?.gainsInPeriod ?? data.userGains ?? [];
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const focus = walletPrimaryCashFocusAccount(data);
+
+    if (planning) {
+        const carry = walletMonthFlowCarryBeforeCivilMonth(data, year, monthIndex, undefined, now);
+        for (let day = 1; day <= daysInMonth; day++) {
+            const slices = projectedIncomeSlices(
+                data,
+                year,
+                monthIndex,
+                gainsForLookup,
+                carry,
+                focus,
+                day
+            );
+            out.set(day, slices.reduce((acc, s) => acc + (Number(s.amount) || 0), 0));
+        }
+        return out;
+    }
+
+    const amounts = new Map<string, number>();
+    const labels = new Map<string, string>();
+    const carry = walletMonthFlowCarryBeforeCivilMonth(data, year, monthIndex, undefined, now);
+    if (carry !== 0 && focus) {
+        const { id, label } = displayInstitutionId(data, String(focus.id));
+        amounts.set(id, (amounts.get(id) ?? 0) + carry);
+        labels.set(id, label);
+    }
+
+    const splitRequests = acceptedOutgoingSplits(data.expenseSplitRequests);
+    const dayOpts = {
+        cashSaldo: true as const,
+        splitRequests,
+        userProfile: data.userProfile ?? null
+    };
+    const expenses = data.userExpenses ?? [];
+    const gains = gainsForLookup;
+    const byDay = opts?.byDay;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const items =
+            byDay?.get(day) ??
+            buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day, dayOpts);
+        applyWalletSaldoDayItems(
+            amounts,
+            labels,
+            items,
+            data,
+            gainsForLookup,
+            year,
+            monthIndex,
+            day,
+            planning,
+            focus,
+            now
+        );
+        out.set(day, walletSaldoTotalFromAmounts(amounts));
+    }
+    return out;
+}
+
 /** Saldo em conta ao fim do dia: soma das instituições com saldo (mesma regra das pílulas e do extrato). */
 export function computeWalletSaldoThroughCivilDay(
     data: FinanceData,
@@ -206,24 +324,19 @@ export function computeWalletSaldoByAccount(
 
     for (let day = 1; day <= lastDay; day++) {
         const items = buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day, dayOpts);
-        for (const item of items) {
-            const settled = isSettledCashMovement(item, data, year, monthIndex, day, now);
-            if (!settled && !itemCountsInWalletSaldo(item, planning)) continue;
-            if (!settled && planning && item.kind === 'invoice') continue;
-            // Fatura paga sai inteira da conta principal. As outras não têm saldo próprio.
-            const movementAccId =
-                item.kind === 'invoice'
-                    ? focus
-                        ? String(focus.id)
-                        : null
-                    : movementAccountIdFromItem(item, data, gains);
-            if (!movementAccId) continue;
-            const { id, label } = displayInstitutionId(data, movementAccId);
-            const amt = Math.abs(Number(item.amount) || 0);
-            const delta = flowForDayItem(item.kind, item.rateioDirection) === 'in' ? amt : -amt;
-            amounts.set(id, (amounts.get(id) ?? 0) + delta);
-            labels.set(id, label);
-        }
+        applyWalletSaldoDayItems(
+            amounts,
+            labels,
+            items,
+            data,
+            gainsForLookup,
+            year,
+            monthIndex,
+            day,
+            planning,
+            focus,
+            now
+        );
     }
 
     return mapSlices(amounts, labels);

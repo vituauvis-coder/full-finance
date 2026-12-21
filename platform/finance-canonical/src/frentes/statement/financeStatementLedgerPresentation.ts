@@ -17,12 +17,16 @@ import {
 } from '../dashboard/domain/ledgerExtratoEnrichment';
 import { enrichLedgerItems } from '../dashboard/domain/ledgerItemVisual';
 import { walletMonthFlowCarryBeforeCivilMonth } from '../dashboard/domain/walletMonthFlowSaldo';
-import { computeWalletSaldoThroughCivilDay } from '../dashboard/domain/walletSaldoByAccount';
 import { ledgerInvoiceCardIdFromItemId } from '../dashboard/domain/ledgerInvoiceCashOut';
 import { canonicalMoneyAmount, roundMoneyHalfUp } from '../presentation/canonicalMoney';
-import { calendarWalletGains } from '../calendar/calendarWalletGains';
 import type { BuildDayDetailOptions } from '../dashboard/domain/cashHeatmap';
-import { buildCashBalanceMonthDaySections } from '../dashboard/domain/cashBalanceMonthHistory';
+import { getCashBalanceMonthSnapshotCached } from '../dashboard/domain/cashBalanceMonthHistory';
+import {
+    createFinanceCalendarReadScratch,
+    markPerf,
+    type FinanceCalendarReadScratch
+} from '../calendar/financeCalendarReadScratch';
+import { listPendingCashOutForProfile } from '../dashboard/domain/ledgerExtratoEnrichment';
 import { isSettledCashMovement } from '../dashboard/domain/confirmedCashSaldo';
 
 export const FINANCE_STATEMENT_LEDGER_PRESENTATION_VERSION = 1 as const;
@@ -40,6 +44,7 @@ export type BuildFinanceStatementLedgerParams = {
     /** Corte civil do mês (paridade calendar/read-only). */
     throughDay?: number;
     now?: Date;
+    scratch?: FinanceCalendarReadScratch;
 };
 
 function money(n: number): string {
@@ -170,6 +175,8 @@ export function buildFinanceStatementLedgerPresentation(
     };
 
     const { civilYear, monthIndex, scope, filterDay, throughDay } = params;
+    const scratch = params.scratch ?? createFinanceCalendarReadScratch();
+    const tLedger0 = performance.now();
     let raw: LedgerItem[];
     if (scope === 'year') {
         const filterMi = params.fullCivilYear ? undefined : monthIndex;
@@ -194,7 +201,21 @@ export function buildFinanceStatementLedgerPresentation(
         );
     }
 
+    let pendingCashOuts = scratch.pendingCashOuts;
+    if (!pendingCashOuts) {
+        try {
+            pendingCashOuts = listPendingCashOutForProfile(accounts, expenses, data.userProfile);
+        } catch {
+            pendingCashOuts = [];
+        }
+        scratch.pendingCashOuts = pendingCashOuts;
+    }
+
+    const tItemsEnd = performance.now();
+    markPerf(scratch, 'ledgerBuildItemsMs', tItemsEnd - tLedger0);
+
     const withBuckets = enrichLedgerItems(raw, expenses, gains, accounts);
+    const tEnrich0 = performance.now();
     const enriched: EnrichedLedgerItem[] =
         scope === 'year' && params.fullCivilYear
             ? enrichLedgerExtratoItemsForYear({
@@ -204,7 +225,8 @@ export function buildFinanceStatementLedgerPresentation(
                   accounts,
                   userProfile: data.userProfile,
                   splitBundle,
-                  year: civilYear
+                  year: civilYear,
+                  pendingCashOuts
               })
             : enrichLedgerExtratoItems({
                   items: withBuckets,
@@ -215,20 +237,17 @@ export function buildFinanceStatementLedgerPresentation(
                   splitBundle,
                   year: civilYear,
                   monthIndex,
-                  filterDay: scope === 'day' ? filterDay ?? null : filterDay ?? null
+                  filterDay: scope === 'day' ? filterDay ?? null : filterDay ?? null,
+                  pendingCashOuts
               });
+    markPerf(scratch, 'ledgerEnrichMs', performance.now() - tEnrich0);
 
     const carryAmount = walletMonthFlowCarryBeforeCivilMonth(data, civilYear, monthIndex, undefined, now);
     const carryItem = buildMonthCarryLedgerItem(carryAmount, civilYear, monthIndex);
 
+    const tSer0 = performance.now();
     const lines = enriched.map((it) => serializeLine(it, data, civilYear, monthIndex, now));
-
-    const walletGains = calendarWalletGains(data, {
-        view: scope === 'year' && params.fullCivilYear ? 'year' : 'month',
-        monthIndex,
-        civilYear,
-        now
-    });
+    markPerf(scratch, 'ledgerSerializeMs', performance.now() - tSer0);
 
     const monthsForBalances =
         scope === 'year' && params.fullCivilYear
@@ -242,11 +261,7 @@ export function buildFinanceStatementLedgerPresentation(
         balanceEnd: string;
     }> = [];
 
-    const settledByMonthDay = new Map<
-        number,
-        Map<number, { balanceEnd: number; totalIn: number; totalOut: number }>
-    >();
-
+    const tBal0 = performance.now();
     const lineDaysByMonth = new Map<number, Set<number>>();
     for (const line of lines) {
         if (line.day <= 0) continue;
@@ -266,28 +281,16 @@ export function buildFinanceStatementLedgerPresentation(
             const withLines = lineDaysByMonth.get(mi);
             daysInScope = withLines ? daysInScope.filter((d) => withLines.has(d)) : [];
         }
-        let dayMap = settledByMonthDay.get(mi);
-        if (!dayMap) {
-            const sections = buildCashBalanceMonthDaySections(data, civilYear, mi);
-            dayMap = new Map(
-                sections.map((s) => [
-                    s.day,
-                    { balanceEnd: s.balanceEnd, totalIn: s.totalIn, totalOut: s.totalOut }
-                ])
-            );
-            settledByMonthDay.set(mi, dayMap);
-        }
         for (const day of daysInScope) {
             if (throughDay != null && mi === monthIndex && day > throughDay) continue;
-            const fromSection = dayMap.get(day);
-            const snap = fromSection ?? {
-                balanceEnd: computeWalletSaldoThroughCivilDay(data, civilYear, mi, day, {
-                    gainsInPeriod: walletGains,
-                    now
-                }),
-                totalIn: 0,
-                totalOut: 0
-            };
+            const snap = getCashBalanceMonthSnapshotCached(
+                data,
+                civilYear,
+                mi,
+                day,
+                scratch.cashBalanceMonths,
+                now
+            );
             const balanceEnd = snap.balanceEnd;
             dayBalances.push({
                 civilDate: civilDateKey(civilYear, mi, day),
@@ -300,6 +303,8 @@ export function buildFinanceStatementLedgerPresentation(
             });
         }
     }
+    markPerf(scratch, 'ledgerDayBalancesMs', performance.now() - tBal0);
+    markPerf(scratch, 'ledgerTotalMs', performance.now() - tLedger0);
 
     const dayGroupsMap = new Map<string, string[]>();
     for (const line of lines) {

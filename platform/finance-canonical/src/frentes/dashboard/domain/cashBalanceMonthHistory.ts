@@ -1,11 +1,17 @@
+import { buildMonthDayDetailItemsMap } from '@motor/dinheiro/cash-heatmap.js';
 import { MONTH_NAMES } from '../../../lib/period';
 import type { FinanceData } from '../../../lib/types/finance';
 import type { DayDetailItem } from '../types/cashHeatmap';
-import { buildDayDetailItemsTyped } from './cashHeatmap';
+import { isPayrollLoanEstornoGain } from '../../dinheiro/domain/gainEstorno';
+import { gainCountsAsIncome } from '../../dinheiro/domain/gainIncome';
 import { cashBalanceHistoryDayLabel } from './cashBalanceOutflowEvents';
 import { isSettledCashMovement } from './confirmedCashSaldo';
 import { computeWalletMonthIncomeAndOut, walletMonthFlowCarryBeforeCivilMonth } from './walletMonthFlowSaldo';
-import { computeWalletSaldoThroughCivilDay } from './walletSaldoByAccount';
+import {
+    computeWalletSaldoThroughCivilDay,
+    computeWalletSaldoThroughCivilDaysInMonth
+} from './walletSaldoByAccount';
+import type { Movement } from '../../../lib/types/finance';
 
 export type CashBalanceHistoryRow = {
     id: string;
@@ -113,39 +119,129 @@ export function computeCashBalanceMonthOverview(
     };
 }
 
-export function buildCashBalanceMonthDaySections(
+export type CashBalanceDaySnapshot = {
+    balanceEnd: number;
+    totalIn: number;
+    totalOut: number;
+};
+
+export type CashBalanceMonthSnapshotCache = Map<number, CashBalanceDaySnapshot>;
+
+function gainsForCashSaldoDayDetail(gains: Movement[]): Movement[] {
+    return (gains ?? []).filter((g) => gainCountsAsIncome(g) || isPayrollLoanEstornoGain(g));
+}
+
+function buildCashSaldoMonthByDay(
     data: FinanceData,
     year: number,
     monthIndex: number
-): CashBalanceMonthDaySection[] {
+): Map<number, DayDetailItem[]> {
     const expenses = data.userExpenses ?? [];
     const gains = data.userGains ?? [];
     const accounts = data.userAccounts ?? [];
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-    const sections: CashBalanceMonthDaySection[] = [];
+    const gainRows = gainsForCashSaldoDayDetail(gains);
+    return buildMonthDayDetailItemsMap(
+        expenses,
+        gainRows,
+        accounts,
+        year,
+        monthIndex,
+        {
+            cashSaldo: true,
+            allExpenses: expenses,
+            userProfile: data.userProfile ?? null
+        },
+        Array.from({ length: daysInMonth }, (_, i) => i + 1)
+    );
+}
 
-    for (let day = daysInMonth; day >= 1; day--) {
-        const items = buildDayDetailItemsTyped(expenses, gains, accounts, year, monthIndex, day);
+/**
+ * Um mapa por dia civil — `buildMonthDayDetailItemsMap` (filtro de mês único) + saldos.
+ * Mesmas regras que `buildCashBalanceMonthDaySections` / `getCashBalanceDaySnapshot`.
+ */
+export function buildCashBalanceMonthSnapshotCache(
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    now = new Date(),
+    byDayPrebuilt?: Map<number, DayDetailItem[]>
+): CashBalanceMonthSnapshotCache {
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const byDay = byDayPrebuilt ?? buildCashSaldoMonthByDay(data, year, monthIndex);
+    const saldoByDay = computeWalletSaldoThroughCivilDaysInMonth(data, year, monthIndex, {
+        now,
+        byDay
+    });
+
+    const out: CashBalanceMonthSnapshotCache = new Map();
+    for (let day = 1; day <= daysInMonth; day++) {
+        const items = byDay.get(day) ?? [];
         const rows = dayRowsFromItems(items, data, year, monthIndex, day);
-        if (rows.length === 0) continue;
-
         let totalIn = 0;
         let totalOut = 0;
         for (const r of rows) {
             if (r.flow === 'in') totalIn += r.amount;
             else totalOut += r.amount;
         }
+        out.set(day, {
+            balanceEnd:
+                saldoByDay.get(day) ??
+                computeWalletSaldoThroughCivilDay(data, year, monthIndex, day, { now }),
+            totalIn,
+            totalOut
+        });
+    }
+    return out;
+}
 
+export function getCashBalanceMonthSnapshotCached(
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    day: number,
+    monthStore?: Map<string, CashBalanceMonthSnapshotCache>,
+    now = new Date()
+): CashBalanceDaySnapshot {
+    const key = `${year}:${monthIndex}`;
+    let cache = monthStore?.get(key);
+    if (!cache) {
+        cache = buildCashBalanceMonthSnapshotCache(data, year, monthIndex, now);
+        monthStore?.set(key, cache);
+    }
+    return (
+        cache.get(day) ?? {
+            balanceEnd: computeWalletSaldoThroughCivilDay(data, year, monthIndex, day, { now }),
+            totalIn: 0,
+            totalOut: 0
+        }
+    );
+}
+
+export function buildCashBalanceMonthDaySections(
+    data: FinanceData,
+    year: number,
+    monthIndex: number,
+    now = new Date()
+): CashBalanceMonthDaySection[] {
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const byDay = buildCashSaldoMonthByDay(data, year, monthIndex);
+    const cache = buildCashBalanceMonthSnapshotCache(data, year, monthIndex, now, byDay);
+    const sections: CashBalanceMonthDaySection[] = [];
+    for (let day = daysInMonth; day >= 1; day--) {
+        const items = byDay.get(day) ?? [];
+        const rows = dayRowsFromItems(items, data, year, monthIndex, day);
+        if (rows.length === 0) continue;
+        const snap = cache.get(day)!;
         sections.push({
             day,
             dayLabel: cashBalanceHistoryDayLabel(year, monthIndex, day),
-            balanceEnd: computeWalletSaldoThroughCivilDay(data, year, monthIndex, day),
-            totalIn,
-            totalOut,
+            balanceEnd: snap.balanceEnd,
+            totalIn: snap.totalIn,
+            totalOut: snap.totalOut,
             rows
         });
     }
-
     return sections;
 }
 
@@ -154,20 +250,9 @@ export function getCashBalanceDaySnapshot(
     data: FinanceData,
     year: number,
     monthIndex: number,
-    day: number
-): { balanceEnd: number; totalIn: number; totalOut: number } {
-    const sections = buildCashBalanceMonthDaySections(data, year, monthIndex);
-    const section = sections.find((s) => s.day === day);
-    if (section) {
-        return {
-            balanceEnd: section.balanceEnd,
-            totalIn: section.totalIn,
-            totalOut: section.totalOut
-        };
-    }
-    return {
-        balanceEnd: computeWalletSaldoThroughCivilDay(data, year, monthIndex, day),
-        totalIn: 0,
-        totalOut: 0
-    };
+    day: number,
+    monthStore?: Map<string, CashBalanceMonthSnapshotCache>,
+    now = new Date()
+): CashBalanceDaySnapshot {
+    return getCashBalanceMonthSnapshotCached(data, year, monthIndex, day, monthStore, now);
 }
