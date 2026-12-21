@@ -26,15 +26,28 @@ Campos por lançamento no diagnóstico (`flux-daily-month-reconcile.mjs`):
 
 ## Diagnóstico orientado a IDs (titular, local)
 
+**Export autenticado (não commitar):** mínimo `{ userAccounts, userExpenses, expenseSplitRequests }` compatível com `FinanceData`.
+
 ```bash
+cd full-finance/.worktrees/finance-core-read-only
 node --import ./platform/scripts/register-front-ts-hook.mjs \
   platform/scripts/flux-daily-month-reconcile.mjs \
-  --json /caminho/local/finance-export.json \
+  --json /caminho/local/finance-export-dez2026.json \
   --period month-12 --year 2026
 ```
 
-- **Não versionar** o JSON exportado.
-- Saída: `delta`, `chartOnlyInMonthly[]` com `id` e datas.
+- **Não versionar** o JSON.
+- Saída: `delta`, `monthlyTotal`, `dailyTotal`, `chartOnlyInMonthly[]` com `id`, `movementDate`, `dueDate`, `chartDisplayDate`, `amount`, `rule`.
+
+### Registro homologação reconcile (preencher localmente)
+
+| Campo | Valor (sessão titular) |
+|-------|-------------------------|
+| `delta` | ex. 13.89 |
+| IDs em `chartOnlyInMonthly` | anotar sem colar no git |
+| Conclusão | semântica / bug motor |
+
+**Status execução agente:** script validado em fixture sintético; **export real não disponível** no ambiente do agente — titular executa com sessão develop/local.
 
 ### Interpretação do R$ 13,89
 
