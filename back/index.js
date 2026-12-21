@@ -99,6 +99,9 @@ import {
     repairRecurrenceGroupSchedule
 } from './expense-recurrence-repair.js';
 import { normalizeMovement, normalizeUserDoc, userSafe } from './finance-data-normalize.js';
+import { parseIfMatchRevision, staleRevisionJson } from './lib/movement-revision.js';
+import { assertAgentOwnExpenseRow, isAgentWriteSession } from './lib/movement-write-auth.js';
+import { withWriteIdempotency } from './middleware/write-idempotency.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -1131,7 +1134,7 @@ function debtUpdatePayloadFromBody(body, uid) {
 }
 
 // --- Despesas e ganhos (payload só com campos do Prisma; evita 500 por campos extras ou tipos inválidos) ---
-app.post('/api/expenses', requireAuth, async (req, res) => {
+app.post('/api/expenses', requireAuth, withWriteIdempotency('POST /api/expenses'), async (req, res) => {
     try {
         const uid = req.session.userId;
         let splitRequestBind = null;
@@ -2002,9 +2005,15 @@ async function applySeriesAccountFromMonth(uid, existing, data, body, scope) {
 const putExpenseHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
+        const ifMatch = parseIfMatchRevision(req);
+        const expenseAccessSql = isAgentWriteSession(req)
+            ? 'user_id = $2'
+            : expenseAccessibleToUserSql(2, '');
         const { rows: existingRows } = await query(
             `SELECT
                 id,
+                user_id AS "userId",
+                revision,
                 is_paid AS "isPaid",
                 split_request_id AS "splitRequestId",
                 recurrence_group_id AS "recurrenceGroupId",
@@ -2016,11 +2025,12 @@ const putExpenseHandler = async (req, res) => {
                 installment_count AS "installmentCount",
                 date
              FROM expenses
-             WHERE id = $1 AND ${expenseAccessibleToUserSql(2, '')}`,
+             WHERE id = $1 AND ${expenseAccessSql}`,
             [req.params.id, uid]
         );
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
+        assertAgentOwnExpenseRow(req, existing.userId, uid);
         const data = expensePayloadFromBody(req.body, uid);
         const bodyWantsRecurring =
             req.body?.recurringMonthly === true || req.body?.recurringMonthly === 'true';
@@ -2088,16 +2098,25 @@ const putExpenseHandler = async (req, res) => {
             addSet('paid_from_cofrinho', data.paidFromCofrinho === true);
         }
 
+        sets.push('revision = revision + 1');
+        const revMatchParam = i++;
+        params.push(ifMatch);
+
         const idParam = i;
         const uidParam = i + 1;
+        const expenseWriteSql = isAgentWriteSession(req)
+            ? `user_id = $${uidParam}`
+            : expenseAccessibleToUserSql(uidParam, '');
         params.push(req.params.id, uid);
         const { rows: updatedRows } = await query(
             `UPDATE expenses
              SET ${sets.join(', ')}
-             WHERE id = $${idParam} AND ${expenseAccessibleToUserSql(uidParam, '')}
+             WHERE id = $${idParam} AND ${expenseWriteSql}
+               AND ($${revMatchParam}::bigint IS NULL OR revision = $${revMatchParam})
              RETURNING
                 id,
                 user_id AS "userId",
+                revision,
                 account_id AS "accountId",
                 category,
                 subcategory,
@@ -2120,6 +2139,18 @@ const putExpenseHandler = async (req, res) => {
             params
         );
         let updated = updatedRows[0] || null;
+        if (!updated) {
+            if (ifMatch != null) {
+                const { rows: revRows } = await query(
+                    `SELECT revision FROM expenses WHERE id = $1 AND ${expenseAccessSql}`,
+                    [req.params.id, uid]
+                );
+                if (revRows[0] && Number(revRows[0].revision) !== ifMatch) {
+                    return res.status(412).json(staleRevisionJson(Number(revRows[0].revision)));
+                }
+            }
+            return res.status(404).json({ error: 'Não encontrado' });
+        }
         if (updated && !updated.paidFromCofrinho) {
             await addLedgerEntryForMovement(uid, updated, 'expense');
         }
@@ -2840,13 +2871,15 @@ const MSG_DELETE_EXPENSE_HAS_SPLITS =
 app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
     try {
         const uid = req.session.userId;
+        const ifMatch = parseIfMatchRevision(req);
         const id = String(req.params.id ?? '').trim();
         const { rows: existingRows } = await query(
-            `SELECT id FROM expenses WHERE id = $1 AND user_id = $2`,
+            `SELECT id, user_id AS "userId", revision FROM expenses WHERE id = $1 AND user_id = $2`,
             [id, uid]
         );
         const existing = existingRows[0] || null;
         if (!existing) return res.status(404).json({ error: 'Não encontrado' });
+        assertAgentOwnExpenseRow(req, existing.userId, uid);
 
         const { rows: countRows } = await query(
             `SELECT COUNT(*)::int AS n FROM expense_split_requests WHERE source_expense_id = $1`,
@@ -2860,9 +2893,17 @@ app.delete('/api/expenses/:id', requireAuth, async (req, res) => {
             });
         }
 
-        await query(`DELETE FROM expenses WHERE id = $1 AND user_id = $2`, [id, uid]);
-        // Para exclusão, o ledger precisaria de um recálculo total ou ajuste incremental.
-        // Por simplicidade e para evitar centenas de registros, vamos apenas atualizar o snapshot.
+        const { rowCount } = await query(
+            `DELETE FROM expenses WHERE id = $1 AND user_id = $2
+               AND ($3::bigint IS NULL OR revision = $3)`,
+            [id, uid, ifMatch]
+        );
+        if (!rowCount) {
+            if (ifMatch != null && Number(existing.revision) !== ifMatch) {
+                return res.status(412).json(staleRevisionJson(Number(existing.revision)));
+            }
+            return res.status(404).json({ error: 'Não encontrado' });
+        }
         await safeUpsertBalanceSnapshot(uid);
         res.json({ ok: true });
     } catch (e) {
@@ -3134,7 +3175,7 @@ app.delete('/api/debt-updates/:id', requireAuth, async (req, res) => {
     res.json({ ok: true });
 });
 
-app.post('/api/gains', requireAuth, async (req, res) => {
+app.post('/api/gains', requireAuth, withWriteIdempotency('POST /api/gains'), async (req, res) => {
     try {
         const uid = req.session.userId;
         const base = gainPayloadFromBody(req.body, uid);
@@ -3262,8 +3303,10 @@ app.post('/api/gains', requireAuth, async (req, res) => {
 const putGainHandler = async (req, res) => {
     try {
         const uid = req.session.userId;
+        const ifMatch = parseIfMatchRevision(req);
         const { rows: existingRows } = await query(
             `SELECT
+                revision,
                 recurrence_group_id AS "recurrenceGroupId",
                 related_expense_id AS "relatedExpenseId",
                 description,
@@ -3296,11 +3339,14 @@ const putGainHandler = async (req, res) => {
                 is_paid = $9,
                 recurrence_group_id = $10,
                 related_expense_id = $11,
-                reference_only = $12
+                reference_only = $12,
+                revision = revision + 1
              WHERE id = $1 AND user_id = $2
+               AND ($13::bigint IS NULL OR revision = $13)
              RETURNING
                 id,
                 user_id AS "userId",
+                revision,
                 account_id AS "accountId",
                 category,
                 subcategory,
@@ -3323,10 +3369,23 @@ const putGainHandler = async (req, res) => {
                 data.isPaid,
                 data.recurrenceGroupId,
                 data.relatedExpenseId ?? null,
-                refGainPut
+                refGainPut,
+                ifMatch
             ]
         );
         const updated = updatedRows[0];
+        if (!updated) {
+            if (ifMatch != null) {
+                const { rows: revRows } = await query(
+                    `SELECT revision FROM gains WHERE id = $1 AND user_id = $2`,
+                    [req.params.id, uid]
+                );
+                if (revRows[0] && Number(revRows[0].revision) !== ifMatch) {
+                    return res.status(412).json(staleRevisionJson(Number(revRows[0].revision)));
+                }
+            }
+            return res.status(404).json({ error: 'Não encontrado' });
+        }
         if (updated) await addLedgerEntryForMovement(uid, updated, 'gain');
 
         const recurrenceScope = parseRecurrenceEditScope(req.body);
@@ -3568,11 +3627,12 @@ app.patch('/api/gains/:id', requireAuth, putGainHandler);
 app.delete('/api/gains/:id', requireAuth, async (req, res) => {
     try {
         const uid = req.session.userId;
+        const ifMatch = parseIfMatchRevision(req);
         const gainId = String(req.params.id ?? '').trim();
         if (!gainId) return res.status(400).json({ error: 'ID inválido' });
 
         const { rows: existingRows } = await query(
-            `SELECT id, category, description, related_expense_id AS "relatedExpenseId"
+            `SELECT id, revision, category, description, related_expense_id AS "relatedExpenseId"
              FROM gains
              WHERE id = $1 AND user_id = $2`,
             [gainId, uid]
@@ -3595,9 +3655,17 @@ app.delete('/api/gains/:id', requireAuth, async (req, res) => {
             });
         }
 
-        await query(`DELETE FROM gains WHERE id = $1 AND user_id = $2`, [gainId, uid]);
-        // Para exclusão, o ledger precisaria de um recálculo total ou ajuste incremental negativo.
-        // Por simplicidade e para evitar centenas de registros, vamos apenas atualizar o snapshot.
+        const { rowCount } = await query(
+            `DELETE FROM gains WHERE id = $1 AND user_id = $2
+               AND ($3::bigint IS NULL OR revision = $3)`,
+            [gainId, uid, ifMatch]
+        );
+        if (!rowCount) {
+            if (ifMatch != null && Number(existing.revision) !== ifMatch) {
+                return res.status(412).json(staleRevisionJson(Number(existing.revision)));
+            }
+            return res.status(404).json({ error: 'Não encontrado' });
+        }
         await safeUpsertBalanceSnapshot(uid);
         res.json({ ok: true });
     } catch (e) {

@@ -16,7 +16,16 @@
 | UX | **Sem merge silencioso.** Modal: recarregar dados ou descartar alterações locais e reabrir formulário |
 | Apple | Mesmo contrato; Swift não pode “confiar” só na UI — tratar 412 como fluxo obrigatório |
 
-**Não implementar nesta rodada** — gate pós homolog Fase 6 em develop.
+**Implementação local iniciada 21 dez 2026** — **não** publicar no Railway até gate pós homolog Fase 6 + testes write.
+
+## H-03 (titular, V0.2)
+
+| Canal | Escrita | Leitura household |
+|-------|---------|-------------------|
+| **Web (cookie)** | Regras atuais (parceiro edita saída em conta compartilhada; delete próprio) | Inalterado |
+| **Apple / agente (`authVia=agent`)** | **Somente** `user_id = sessão` em PUT/DELETE despesa e gains | Visível conforme RO existente |
+
+Garantia server-side: escopo do token agente + `assertAgentOwnExpenseRow` / `user_id` em gains — **sem** header de user arbitrário.
 
 ---
 

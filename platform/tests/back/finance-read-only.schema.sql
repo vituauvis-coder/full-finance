@@ -67,6 +67,7 @@ CREATE TABLE trips (
 CREATE TABLE expenses (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users (id),
+    revision BIGINT NOT NULL DEFAULT 1,
     account_id UUID NOT NULL REFERENCES accounts (id),
     category TEXT NOT NULL,
     subcategory TEXT,
@@ -94,6 +95,7 @@ CREATE TABLE expenses (
 CREATE TABLE gains (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL REFERENCES users (id),
+    revision BIGINT NOT NULL DEFAULT 1,
     account_id UUID NOT NULL REFERENCES accounts (id),
     category TEXT NOT NULL,
     subcategory TEXT,
@@ -236,4 +238,16 @@ CREATE TABLE balance_snapshots (
     total_balance DOUBLE PRECISION NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (user_id, date)
+);
+
+CREATE TABLE write_idempotency (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    route TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    status_code INT NOT NULL,
+    response_body JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT write_idempotency_user_route_key UNIQUE (user_id, route, idempotency_key)
 );
