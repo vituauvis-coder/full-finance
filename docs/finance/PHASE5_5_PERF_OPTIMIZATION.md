@@ -86,7 +86,17 @@ Correlacionar `time_total` com `calendar-read-only-timing` e tamanho do payload.
 | Cardinalidade alta (5k+ mov.) | `presentationMs` / serialização | Perfil real + medição Railway antes de novo patch |
 | Ano civil + ledger | 12× cache mensal | Aceitável após fix O(dias²); monitorar |
 
-**Deploy develop:** `1deb4e3` — rollback `4c6f292`.
+**Deploy develop:** rollback `4c6f292` após re-homolog reprovada — ver [PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md](./PHASE5_5_PERF_REGRESSION_DIAGNOSIS.md). Correção local no branch de investigação.
+
+### Benchmark pós-correção (motor, mesmo script)
+
+| n | `1deb4e3` defeituoso (ms) | Corrigido (ms) | `4c6f292` ref. (ms) |
+|---|--------------------------|----------------|---------------------|
+| 800 | 198 | **1280** | ~6259 |
+| 2500 | 1407 | **8896** | ~50287 |
+| 5000 | 5819 | **35244** | ~209497 |
+
+A correção mantém ganho ~5× vs pré-perf em n=800, com equivalência ao motor oficial.
 
 ## Status homologação
 
