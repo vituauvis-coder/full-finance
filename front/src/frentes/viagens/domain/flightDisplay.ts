@@ -86,11 +86,18 @@ export function simulationAirMs(sim: {
     departsAt?: string | null;
     arrivesAt?: string | null;
     isRoundTrip?: boolean;
+    tripKind?: string;
+    hops?: { departsAt?: string | null; arrivesAt?: string | null }[];
     returnDepartsAt?: string | null;
     returnArrivesAt?: string | null;
 }): number {
+    if (sim.tripKind === 'multicity' && Array.isArray(sim.hops) && sim.hops.length) {
+        return sim.hops.reduce((ms, hop) => ms + flightDurationMs(hop.departsAt, hop.arrivesAt), 0);
+    }
     let ms = flightDurationMs(sim.departsAt, sim.arrivesAt);
-    if (sim.isRoundTrip) ms += flightDurationMs(sim.returnDepartsAt, sim.returnArrivesAt);
+    if (sim.isRoundTrip || sim.tripKind === 'roundtrip') {
+        ms += flightDurationMs(sim.returnDepartsAt, sim.returnArrivesAt);
+    }
     return ms;
 }
 

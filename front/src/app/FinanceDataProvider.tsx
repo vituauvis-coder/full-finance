@@ -7,6 +7,8 @@ import { apiFetch } from '../lib/http';
 import { normalizeFinanceAccounts } from '../lib/normalizeAccounts';
 import { PROFILE_UPDATED_EVENT } from '../lib/profileEvents';
 import type { FinanceData, LifeProjectRow, LifeTaskRow } from '../lib/types/finance';
+import { applyCofrinhoAporteSourceDescriptions } from '../frentes/dinheiro/domain/cofrinhoInflowEvents';
+import type { CofrinhoApplication } from '../frentes/dinheiro/domain/cofrinhoAggregations';
 import { applyScreenAccentsFromProfile } from './screenAccents';
 import { invalidateFluxBalanceSeriesCache } from '../frentes/dashboard/domain/fluxBalanceSeriesCacheCore';
 import { invalidateNotificationsReadCache } from '../frentes/notifications/notificationsReadCacheCore';
@@ -81,9 +83,9 @@ function normalizeFinancePayload(raw: FinanceData): FinanceData {
         ...EMPTY,
         ...raw,
         userAccounts: normalizeFinanceAccounts(raw.userAccounts),
-        userExpenses: dedupeExpensesByTripExpenseId(
-            raw.userExpenses ?? [],
-            preferredTripExpenseFinanceIds
+        userExpenses: applyCofrinhoAporteSourceDescriptions(
+            dedupeExpensesByTripExpenseId(raw.userExpenses ?? [], preferredTripExpenseFinanceIds),
+            (raw.cofrinhoApplications ?? []) as CofrinhoApplication[]
         ),
         userGains: raw.userGains ?? [],
         expenseSplitRequests: raw.expenseSplitRequests ?? { incoming: [], outgoing: [] },

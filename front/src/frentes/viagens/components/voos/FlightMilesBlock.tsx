@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { rateForPair, unitLabel } from '@motor/milhas/catalog.js';
-import { flightPayWith, simulationFinalCost } from '@motor/viagens/flight-simulation.js';
+import { flightPayWith, simulationFinalCost, simulationRouteSummary } from '@motor/viagens/flight-simulation.js';
 import { flightLedger } from '@motor/viagens/flight-ledger.js';
 import { DEFAULT_TAX_FX, effectiveTaxFxRate } from '@motor/viagens/tax-fx.js';
 import { createEmission, patchEmission } from '../../api/miles';
@@ -227,7 +227,7 @@ export function FlightMilesBlock({
             if (now - persistAt.current < 400) return;
             persistAt.current = now;
             const title =
-                [simulation.origin, simulation.destination].filter(Boolean).join(' → ') ||
+                simulationRouteSummary(simulation) ||
                 simulation.label ||
                 'Emissão do voo';
             const payload = {

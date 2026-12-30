@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     airportLabel,
     resolveAirportLabelFromQuery,
@@ -23,8 +24,10 @@ function rowCopy(h: AirportHit) {
 
 export function AirportSuggestField({ label, value, onChange, className }: Props) {
     const id = useId();
+    const inputRef = useRef<HTMLInputElement>(null);
     const [open, setOpen] = useState(false);
     const [hits, setHits] = useState<AirportHit[]>([]);
+    const [box, setBox] = useState<DOMRect | null>(null);
 
     useEffect(() => {
         const q = value.trim();
@@ -60,10 +63,65 @@ export function AirportSuggestField({ label, value, onChange, className }: Props
         return () => clearTimeout(t);
     }, [value]);
 
+    useEffect(() => {
+        if (!open) {
+            setBox(null);
+            return;
+        }
+        const update = () => setBox(inputRef.current?.getBoundingClientRect() ?? null);
+        update();
+        window.addEventListener('scroll', update, true);
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('scroll', update, true);
+            window.removeEventListener('resize', update);
+        };
+    }, [open, hits.length, value]);
+
+    const suggest =
+        open && hits.length > 0 && box
+            ? createPortal(
+                  <ul
+                      className="voos-suggest voos-suggest--portal"
+                      role="listbox"
+                      style={{
+                          top: box.bottom + 4,
+                          left: box.left,
+                          width: Math.max(box.width, 264)
+                      }}
+                  >
+                      {hits.map((h) => {
+                          const { title, sub } = rowCopy(h);
+                          return (
+                              <li key={`${h.iata ?? ''}-${h.label}`}>
+                                  <button
+                                      type="button"
+                                      className={h.iata ? undefined : 'is-plain'}
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() => {
+                                          onChange(h.label);
+                                          setOpen(false);
+                                      }}
+                                  >
+                                      {h.iata ? <b>{h.iata}</b> : null}
+                                      <span>
+                                          <strong>{title}</strong>
+                                          {sub ? <small>{sub}</small> : null}
+                                      </span>
+                                  </button>
+                              </li>
+                          );
+                      })}
+                  </ul>,
+                  document.body
+              )
+            : null;
+
     return (
         <label className={['voos-field', className].filter(Boolean).join(' ')}>
             <span>{label}</span>
             <input
+                ref={inputRef}
                 id={id}
                 className="viagens-field"
                 value={value}
@@ -88,32 +146,7 @@ export function AirportSuggestField({ label, value, onChange, className }: Props
                     }
                 }}
             />
-            {open && hits.length > 0 ? (
-                <ul className="voos-suggest" role="listbox">
-                    {hits.map((h) => {
-                        const { title, sub } = rowCopy(h);
-                        return (
-                            <li key={`${h.iata ?? ''}-${h.label}`}>
-                                <button
-                                    type="button"
-                                    className={h.iata ? undefined : 'is-plain'}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => {
-                                        onChange(h.label);
-                                        setOpen(false);
-                                    }}
-                                >
-                                    {h.iata ? <b>{h.iata}</b> : null}
-                                    <span>
-                                        <strong>{title}</strong>
-                                        {sub ? <small>{sub}</small> : null}
-                                    </span>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            ) : null}
+            {suggest}
         </label>
     );
 }

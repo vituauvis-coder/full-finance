@@ -11,6 +11,8 @@ export type FlowRow = {
     rendaDue: number;
     outraDue: number;
     cofrinhoDue: number;
+    origemCofrinhoConfirmada?: number;
+    origemPendente?: number;
 };
 
 export function OrcamentoFlowPanel({ rows, monthlyNeed }: { rows: FlowRow[]; monthlyNeed: number }) {

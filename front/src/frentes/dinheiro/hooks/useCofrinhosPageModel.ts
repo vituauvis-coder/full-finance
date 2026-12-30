@@ -31,6 +31,7 @@ export type CofrinhosPageModel = {
 
 const EMPTY_SUMMARY: CofrinhoSummary = {
     totalContributed: 0,
+    totalGrossContributed: 0,
     totalAccumulated: 0,
     averageMonthlyContribution: 0,
     totalYield: 0

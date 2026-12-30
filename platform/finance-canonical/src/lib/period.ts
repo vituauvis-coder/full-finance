@@ -2,7 +2,7 @@ import { movementCivilDate } from '@motor/dinheiro/movement-date.js';
 
 export const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-/** Entradas/Saídas — mês civil selecionado no stepper (‹ ano ›). */
+/** Entradas/Saídas — ano civil selecionado no stepper (‹ ano ›). */
 export const CIVIL_YEAR_PERIOD = 'civil-year';
 
 /** Cofrinhos — histórico completo, sem recorte por ano. */
@@ -59,7 +59,16 @@ const CIVIL_YEAR_MIN = 1970;
 const CIVIL_YEAR_MAX = 2100;
 
 /**
- * Setas ‹ › do stepper civil: avança/recua um mês (dez → jan do ano seguinte).
+ * Setas ‹ › do stepper civil: avança/recua o ano e mantém o mês ou o recorte atual.
+ */
+export function stepCivilYear(civilYear: number, delta: -1 | 1): number {
+    const next = civilYear + delta;
+    if (next < CIVIL_YEAR_MIN || next > CIVIL_YEAR_MAX) return civilYear;
+    return next;
+}
+
+/**
+ * Avança/recua um mês (dez → jan do ano seguinte).
  */
 export function stepCivilMonth(
     period: string,

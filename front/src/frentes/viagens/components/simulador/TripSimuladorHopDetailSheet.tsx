@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import {
     baggageLabel,
     connectionLegRows,
+    flightHops,
     flightStatusLabel,
+    flightTripKind,
+    flightTripKindLabel,
     simulationLabelLine
 } from '@motor/viagens/flight-simulation.js';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
@@ -113,7 +116,7 @@ export function TripSimuladorHopDetailSheet({ open, hop, hopIndex, segments, onC
                             <p className="viagens-sim-hop-view__sim-title">{simulationLabelLine(sim)}</p>
                             {sim.label?.trim() ? <p className="viagens-muted">{sim.label}</p> : null}
                             <div className="viagens-sim-hop-view__chips">
-                                <span>{sim.isRoundTrip ? 'Ida e volta' : 'Só ida'}</span>
+                                <span>{flightTripKindLabel(sim)}</span>
                                 {baggageLabel(sim.baggage) ? <span>{baggageLabel(sim.baggage)}</span> : null}
                                 {sim.travelers ? (
                                     <span>
@@ -121,15 +124,40 @@ export function TripSimuladorHopDetailSheet({ open, hop, hopIndex, segments, onC
                                     </span>
                                 ) : null}
                             </div>
-                            <WhenBlock label="Ida (simulação)" departs={sim.departsAt} arrives={sim.arrivesAt} />
-                            {sim.isRoundTrip ? (
-                                <WhenBlock label="Volta" departs={sim.returnDepartsAt} arrives={sim.returnArrivesAt} />
-                            ) : null}
+                            {flightTripKind(sim) === 'multicity'
+                                ? (flightHops(sim) as Array<{ id: string; departsAt?: string | null; arrivesAt?: string | null }>).map(
+                                      (hop, index) => (
+                                          <WhenBlock
+                                              key={hop.id}
+                                              label={`Trecho ${index + 1}`}
+                                              departs={hop.departsAt}
+                                              arrives={hop.arrivesAt}
+                                          />
+                                      )
+                                  )
+                                : (
+                                      <>
+                                          <WhenBlock label="Ida (simulação)" departs={sim.departsAt} arrives={sim.arrivesAt} />
+                                          {flightTripKind(sim) === 'roundtrip' ? (
+                                              <WhenBlock
+                                                  label="Volta"
+                                                  departs={sim.returnDepartsAt}
+                                                  arrives={sim.returnArrivesAt}
+                                              />
+                                          ) : null}
+                                      </>
+                                  )}
                             {legs.length > 0 ? (
                                 <ul className="viagens-sim-hop-view__legs">
                                     {legs.map((row) => (
                                         <li key={row.id}>
-                                            <span>{row.leg === 'inbound' ? 'Volta' : 'Ida'}</span>
+                                            <span>
+                                                {row.leg === 'inbound'
+                                                    ? 'Volta'
+                                                    : row.leg === 'hop'
+                                                      ? 'Trecho'
+                                                      : 'Ida'}
+                                            </span>
                                             {row.label}
                                         </li>
                                     ))}

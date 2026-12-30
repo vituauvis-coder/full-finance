@@ -2,9 +2,12 @@ import {
     baggageLabel,
     connectionsCount,
     connectionLegRows,
+    flightHops,
     flightInsightLabel,
     flightPayWith,
     flightStatusLabel,
+    flightTripKind,
+    flightTripKindLabel,
     simulationLabelLine
 } from '@motor/viagens/flight-simulation.js';
 import { flightLedger } from '@motor/viagens/flight-ledger.js';
@@ -151,12 +154,20 @@ export function FlightSimCard({
     onChange
 }: Props) {
     const chosen = simulation.status === 'escolhida';
-    const legs = connectionLegRows(simulation) as { id: string; leg: string; label: string }[];
+    const legs = connectionLegRows(simulation) as { id: string; leg: string; label: string; hopIndex?: number }[];
+    const tripKind = flightTripKind(simulation) as string;
+    const hops = flightHops(simulation) as Array<{
+        id: string;
+        origin: string;
+        destination: string;
+        departsAt?: string | null;
+        arrivesAt?: string | null;
+    }>;
     const L = flightLedger(simulation, programs) as ReturnType<typeof flightLedger>;
     const milesPath = flightPayWith(simulation) === 'points';
     const conn = connectionsCount(simulation) as number;
     const connLabel =
-        conn > 0 ? `${conn} conexão${conn === 1 ? '' : 'ões'}` : 'Direto';
+        conn > 0 ? `${conn} escala${conn === 1 ? '' : 's'}` : 'Direto';
     const tax =
         L.taxesBrl > 0
             ? L.taxesCurrency !== 'BRL' && L.taxes > 0
@@ -253,9 +264,7 @@ export function FlightSimCard({
                 <strong className="voos-sim-card__title">{simulationLabelLine(simulation)}</strong>
                 <div className="voos-sim-card__chips">
                     <span className="voos-pill voos-pill--turquesa">{connLabel}</span>
-                    <span className="voos-pill voos-pill--turquesa">
-                        {simulation.isRoundTrip ? 'Ida e volta' : 'Só ida'}
-                    </span>
+                    <span className="voos-pill voos-pill--turquesa">{flightTripKindLabel(simulation)}</span>
                     <span
                         className="voos-pill voos-pill--turquesa voos-pill--pax"
                         title={`${L.travelers} ${L.travelers === 1 ? 'pessoa' : 'pessoas'}`}
@@ -266,29 +275,56 @@ export function FlightSimCard({
                     {bags ? <span className="voos-pill voos-pill--turquesa">{bags}</span> : null}
                 </div>
                 <div className="voos-when-stack">
-                    <WhenLeg
-                        kicker="Ida"
-                        tone="out"
-                        departs={simulation.departsAt}
-                        arrives={simulation.arrivesAt}
-                    />
-                    {simulation.isRoundTrip ? (
-                        <WhenLeg
-                            kicker="Volta"
-                            tone="in"
-                            departs={simulation.returnDepartsAt}
-                            arrives={simulation.returnArrivesAt}
-                        />
-                    ) : null}
+                    {tripKind === 'multicity'
+                        ? hops.map((hop, index) => (
+                              <WhenLeg
+                                  key={hop.id}
+                                  kicker={`Trecho ${index + 1}`}
+                                  tone={index % 2 === 0 ? 'out' : 'in'}
+                                  departs={hop.departsAt}
+                                  arrives={hop.arrivesAt}
+                              />
+                          ))
+                        : (
+                              <>
+                                  <WhenLeg
+                                      kicker="Ida"
+                                      tone="out"
+                                      departs={simulation.departsAt}
+                                      arrives={simulation.arrivesAt}
+                                  />
+                                  {tripKind === 'roundtrip' ? (
+                                      <WhenLeg
+                                          kicker="Volta"
+                                          tone="in"
+                                          departs={simulation.returnDepartsAt}
+                                          arrives={simulation.returnArrivesAt}
+                                      />
+                                  ) : null}
+                              </>
+                          )}
                 </div>
                 {legs.length > 0 ? (
                     <ul className="voos-leg-rows">
                         {legs.map((row) => (
                             <li key={row.id}>
-                                <span className={`voos-leg-tag voos-leg-tag--${row.leg}`}>
-                                    {row.leg === 'inbound' ? 'Volta' : 'Ida'}
+                                <span className={`voos-leg-tag voos-leg-tag--${row.leg === 'inbound' ? 'inbound' : 'outbound'}`}>
+                                    {row.leg === 'inbound'
+                                        ? 'Volta'
+                                        : row.leg === 'hop'
+                                          ? `Trecho ${(row.hopIndex ?? 0) + 1}`
+                                          : 'Ida'}
                                 </span>
                                 {row.label}
+                            </li>
+                        ))}
+                    </ul>
+                ) : tripKind === 'multicity' ? (
+                    <ul className="voos-leg-rows">
+                        {hops.map((hop, index) => (
+                            <li key={hop.id}>
+                                <span className="voos-leg-tag voos-leg-tag--outbound">Trecho {index + 1}</span>
+                                {(hop.origin || '—') + ' → ' + (hop.destination || '—')}
                             </li>
                         ))}
                     </ul>

@@ -3,7 +3,12 @@ import { query } from './db.js';
 import { accountsVisibleToUserSql, assertAccountAccessible } from './household.js';
 import { isCreditCardType, isPixBankAccountType } from '../motor/dinheiro/account-type.js';
 import { normalizePaymentMethod, paidFromCofrinho } from '../motor/viagens/trip-expense-payment.js';
-import { buildFinanceExpenseDraft } from '../motor/viagens/trip-finance-fields.js';
+import {
+    buildFinanceExpenseDraft,
+    buildTripExpenseFromFinance,
+    FINANCE_TRIP_CATEGORY
+} from '../motor/viagens/trip-finance-fields.js';
+import { getTrip, updateTrip } from './trips-repository.js';
 import { referenceOnlyForUserMovement } from './reference-only.js';
 import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { ensureExpenseTripLinkColumns } from './migrations/expense-trip-link.js';
@@ -321,4 +326,93 @@ export async function syncTripExpensesToFinance(userId, tripId, payload) {
     }
 
     return { expenses: nextExpenses, changed, warnings };
+}
+
+function financeIdOfTripExpense(tripExpense) {
+    return String(tripExpense?.financeExpenseId ?? tripExpense?.finance_expense_id ?? '').trim();
+}
+
+/**
+ * Traz para payload.expenses as saídas de Viagens ligadas à ficha que ainda
+ * não têm linha no orçamento (lançadas em Saídas, sem trip_expense_id).
+ */
+export async function importOrphanTripFinanceExpenses(tripId, payload) {
+    await ensureExpenseTripLinkColumns();
+    const base = payload && typeof payload === 'object' ? { ...payload } : {};
+    const expenses = Array.isArray(base.expenses) ? [...base.expenses] : [];
+    const financeIds = new Set(expenses.map(financeIdOfTripExpense).filter(Boolean));
+    const tripExpenseIds = new Set(expenses.map((e) => String(e?.id ?? '').trim()).filter(Boolean));
+
+    const { rows } = await query(
+        `SELECT e.id,
+                e.amount,
+                e.description,
+                e.date,
+                e.account_id AS "accountId",
+                e.installment_count AS "installmentCount",
+                e.paid_from_cofrinho AS "paidFromCofrinho",
+                e.trip_expense_id AS "tripExpenseId",
+                e.category,
+                COALESCE(e.reference_only, false) AS "referenceOnly",
+                a.type AS "accountType"
+         FROM expenses e
+         LEFT JOIN accounts a ON a.id = e.account_id
+         WHERE e.trip_id = $1
+           AND (e.trip_expense_id IS NULL OR TRIM(e.trip_expense_id) = '')
+           AND COALESCE(e.reference_only, false) = false
+           AND LOWER(TRIM(e.category)) = LOWER($2)
+         ORDER BY e.created_at ASC`,
+        [tripId, FINANCE_TRIP_CATEGORY]
+    );
+
+    let changed = false;
+    for (const row of rows) {
+        const financeId = String(row.id ?? '').trim();
+        if (!financeId) continue;
+
+        if (financeIds.has(financeId)) {
+            const match = expenses.find((e) => financeIdOfTripExpense(e) === financeId);
+            const tripExpenseId = String(match?.id ?? '').trim();
+            if (tripExpenseId) {
+                await query(
+                    `UPDATE expenses
+                     SET trip_expense_id = $1
+                     WHERE id = $2
+                       AND (trip_expense_id IS NULL OR TRIM(trip_expense_id) = '')`,
+                    [tripExpenseId, financeId]
+                );
+            }
+            continue;
+        }
+
+        const tripExpenseId = crypto.randomUUID();
+        const line = buildTripExpenseFromFinance({ ...row, id: financeId }, tripExpenseId);
+        if (!line || tripExpenseIds.has(tripExpenseId)) continue;
+
+        expenses.push(line);
+        financeIds.add(financeId);
+        tripExpenseIds.add(tripExpenseId);
+        await query(
+            `UPDATE expenses
+             SET trip_expense_id = $1
+             WHERE id = $2
+               AND (trip_expense_id IS NULL OR TRIM(trip_expense_id) = '')`,
+            [tripExpenseId, financeId]
+        );
+        changed = true;
+    }
+
+    return { payload: { ...base, expenses }, changed };
+}
+
+/** Importa órfãos da ficha e grava o payload quando houver linha nova. */
+export async function persistImportedTripFinanceExpenses(tripId) {
+    const id = String(tripId ?? '').trim();
+    if (!id) return null;
+    const trip = await getTrip(id);
+    if (!trip) return null;
+    const payload = trip.payload && typeof trip.payload === 'object' ? { ...trip.payload } : {};
+    const imported = await importOrphanTripFinanceExpenses(id, payload);
+    if (!imported.changed) return trip;
+    return (await updateTrip(id, { payload: imported.payload })) ?? { ...trip, payload: imported.payload };
 }

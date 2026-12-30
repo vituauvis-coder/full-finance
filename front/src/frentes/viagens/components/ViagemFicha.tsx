@@ -24,6 +24,7 @@ import { TripIdViagemModal } from './TripIdViagemModal';
 import { TripFichaTopRow } from './TripFichaTopRow';
 import { TripFeedSection } from './feed/TripFeedSection';
 import { TripOrcamentoPanel } from './orcamento/TripOrcamentoPanel';
+import { useTripFinanceAccounts } from '../hooks/useTripFinanceAccounts';
 import { orcamentoCategoryLabel } from './orcamento/orcamento-model';
 import '../styles/orcamento-workspace.css';
 import { formatBRL } from '../utils/map-utils';
@@ -147,6 +148,7 @@ export function ViagemFicha({
     const [tripIdModalOpen, setTripIdModalOpen] = useState(false);
     const fichaModulo = onModuloChange ? (modulo ?? null) : internalModulo;
     const setFichaModulo = onModuloChange ?? setInternalModulo;
+    const { creditAccounts, bankAccounts, loading: creditAccountsLoading } = useTripFinanceAccounts();
 
     const patch = useCallback(
         (fn: (d: TripDraft) => TripDraft) => {
@@ -535,6 +537,7 @@ export function ViagemFicha({
                         onOpenSimulador={onOpenSimulador}
                         financeMovements={financeMovements}
                         tripCofrinhoMeta={tripCofrinhoMeta}
+                        cardAccounts={creditAccounts}
                     />
                     <div className="viagens-ficha-home__split" aria-hidden />
                     <TripFeedSection trip={trip} draft={draft} />
@@ -594,6 +597,9 @@ export function ViagemFicha({
                     expenseAuthors={expenseAuthors}
                     financeMovements={financeMovements}
                     tripCofrinhoMeta={tripCofrinhoMeta}
+                    creditAccounts={creditAccounts}
+                    creditAccountsLoading={creditAccountsLoading}
+                    bankAccounts={bankAccounts}
                     onFinanceRefresh={onFinanceRefresh}
                 />
             ) : fichaModulo ? (

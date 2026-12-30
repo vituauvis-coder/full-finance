@@ -6,7 +6,10 @@ import {
     accountsVisibleToUserSql,
     assertAccountUniquenessInHousehold
 } from './household.js';
-import { missingLinkedPlasticTypes } from '../motor/dinheiro/wallet-linked-plastics.js';
+import {
+    findOrphanPlasticToLink,
+    missingLinkedPlasticTypes
+} from '../motor/dinheiro/wallet-linked-plastics.js';
 
 async function accountsRawForUser(uid) {
     const { rows } = await query(
@@ -30,6 +33,24 @@ export async function ensureLinkedPlastics(uid, accountId) {
     const missing = missingLinkedPlasticTypes(account, accounts);
     const created = [];
     for (const plasticType of missing) {
+        const orphan = findOrphanPlasticToLink(account, accounts, plasticType);
+        if (orphan) {
+            await query(
+                `UPDATE accounts a
+                 SET linked_account_id = $1
+                 WHERE a.id = $2 AND ${accountsVisibleToUserSql(3)}`,
+                [account.id, orphan.id, uid]
+            );
+            created.push({
+                id: orphan.id,
+                name: orphan.name,
+                type: plasticType,
+                linkedExisting: true
+            });
+            accounts.push({ ...orphan, linkedAccountId: account.id });
+            continue;
+        }
+
         const id = crypto.randomUUID();
         const isCredit = plasticType === 'cartao_credito';
         const candidate = {

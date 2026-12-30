@@ -29,7 +29,7 @@ export function SidebarProfile({ email }: Props) {
                 <div className="app-sidebar__profile-card">
                     <div className="app-sidebar__avatar" aria-hidden="true">
                         <span className="app-sidebar__avatar-fallback">{profile.initial}</span>
-                        <img id="sidebar-user-photo" className="app-sidebar__avatar-img" src="" alt="" decoding="async" />
+                        <img id="sidebar-user-photo" className="app-sidebar__avatar-img" alt="" decoding="async" />
                     </div>
                     <div className="app-sidebar__profile-text sidebar-user-meta">
                         <span id="user-name-display" className="app-sidebar__profile-title sidebar-user-name">

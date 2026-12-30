@@ -8,11 +8,22 @@ import {
     expenseListDisplayLabelDate,
     expenseMatchesListPeriod,
     filterExpenseRowsForListPeriod,
+    cardInvoiceMonthHasPaymentEvidence,
+    isCardInvoiceLinePaidInListPeriod,
     resolveCreditBillingDays
 } from '../../../../motor/dinheiro/expense-list-period.js';
 
 test('resolveCreditBillingDays: fechamento padrão 1 se só vencimento', () => {
     assert.deepEqual(resolveCreditBillingDays({ dueDay: 25 }), { closeDay: 1, dueDay: 25 });
+});
+
+test('cartão Riachuelo: compra 22/12 após fechamento dia 3 vence em janeiro', () => {
+    const dates = getInstallmentDueDates('2026-12-22', 10, 3, 13);
+    assert.equal(dates.length, 10);
+    assert.equal(dates[0].getFullYear(), 2027);
+    assert.equal(dates[0].getMonth(), 0);
+    assert.equal(dates[0].getDate(), 13);
+    assert.equal(dates[9].getMonth(), 9);
 });
 
 test('cartão: compra em nov não entra na lista de nov se 1ª fatura é dez', () => {
@@ -70,6 +81,208 @@ test('regressão Saídas: dateFrom/dateTo sincronizados do drawer ainda usam ven
     assert.equal(matched.length, 1);
     assert.equal(matched[0].id, 'e1');
 });
+test('cartão: assinatura cobrada após o fechamento fica no mês da cobrança, não no vencimento', () => {
+    const pj = { id: 'pj', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const pf = { id: 'pf', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const dezPj = {
+        id: 'disney-dez-pj',
+        description: 'DisneyPlus',
+        category: 'Assinaturas',
+        amount: 29.9,
+        installmentCount: 1,
+        date: '2026-12-07T15:00:00.000Z',
+        accountId: 'pj'
+    };
+    const janPf = {
+        id: 'disney-jan-pf',
+        description: 'DisneyPlus',
+        category: 'Assinaturas',
+        amount: 29.9,
+        installmentCount: 1,
+        recurringMonthly: true,
+        date: '2027-01-07T15:00:00.000Z',
+        accountId: 'pf'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(dezPj, pj, dezStart, dezEnd), true);
+    assert.equal(expenseMatchesListPeriod(dezPj, pj, janStart, janEnd), false);
+
+    const janRows = filterExpenseRowsForListPeriod([dezPj, janPf], [pj, pf], janStart, janEnd);
+    assert.equal(janRows.length, 1);
+    assert.equal(janRows[0].id, 'disney-jan-pf');
+    assert.equal(janRows[0].accountId, 'pf');
+});
+
+test('fatura paga: assinatura cobrada após o fechamento usa o vencimento do mês listado', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const amazon = {
+        id: 'amazon',
+        description: 'Amazon Music',
+        category: 'Assinaturas',
+        amount: 13.9,
+        installmentCount: 1,
+        recurringMonthly: true,
+        date: '2026-12-07T15:00:00.000Z',
+        accountId: 'inter',
+        isPaid: false,
+        cashOutConfirmedPeriods: JSON.stringify(['2026-12'])
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+    const now = new Date(2026, 11, 30);
+
+    const cashDue = expenseListDisplayDueDate(amazon, card, dezStart, dezEnd);
+    assert.equal(cashDue?.getFullYear(), 2027);
+    assert.equal(cashDue?.getMonth(), 0);
+    assert.equal(cashDue?.getDate(), 7);
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(amazon, card, dezStart, dezEnd, null, now),
+        true
+    );
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(amazon, card, janStart, janEnd, null, now),
+        false
+    );
+});
+
+test('fatura paga: linha sem confirmação própria acompanha o vencimento já quitado', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const paidLine = {
+        id: 'remedios',
+        description: 'Remédios',
+        category: 'Autocuidado',
+        amount: 46.8,
+        installmentCount: 1,
+        date: '2026-11-28T15:00:00.000Z',
+        accountId: 'inter',
+        cashOutConfirmedPeriods: JSON.stringify(['2026-12-07']),
+        cashOutPaidOn: JSON.stringify({ '2026-12-07': '2026-12-08' })
+    };
+    const youtube = {
+        id: 'youtube',
+        description: 'Youtube Music',
+        category: 'Assinaturas',
+        amount: 16.9,
+        installmentCount: 1,
+        recurringMonthly: true,
+        date: '2026-12-07T15:00:00.000Z',
+        accountId: 'inter',
+        isPaid: false,
+        cashOutConfirmedPeriods: null
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+    const now = new Date(2026, 11, 30);
+    const siblings = [paidLine, youtube];
+
+    assert.equal(cardInvoiceMonthHasPaymentEvidence(card, siblings, dezStart, dezEnd), true);
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(youtube, card, dezStart, dezEnd, null, now, siblings),
+        true
+    );
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(youtube, card, janStart, janEnd, null, now, siblings),
+        false
+    );
+});
+
+test('fatura paga: cobrança depois do vencimento não entra na fatura já quitada', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const paidLine = {
+        id: 'remedios',
+        description: 'Remédios',
+        category: 'Autocuidado',
+        amount: 46.8,
+        installmentCount: 1,
+        date: '2026-11-28T15:00:00.000Z',
+        accountId: 'inter',
+        cashOutConfirmedPeriods: JSON.stringify(['2026-12-07']),
+        cashOutPaidOn: JSON.stringify({ '2026-12-07': '2026-12-08' })
+    };
+    const chatgpt = {
+        id: 'chatgpt',
+        description: 'Chatgpt',
+        category: 'Assinaturas',
+        amount: 105,
+        installmentCount: 1,
+        recurringMonthly: true,
+        date: '2026-12-22T15:00:00.000Z',
+        accountId: 'inter',
+        isPaid: false,
+        cashOutConfirmedPeriods: null
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+    const now = new Date(2026, 11, 30);
+    const siblings = [paidLine, chatgpt];
+
+    assert.equal(expenseMatchesListPeriod(chatgpt, card, dezStart, dezEnd), false);
+    assert.equal(expenseMatchesListPeriod(chatgpt, card, janStart, janEnd), true);
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(chatgpt, card, dezStart, dezEnd, null, now, siblings),
+        false
+    );
+    assert.equal(
+        isCardInvoiceLinePaidInListPeriod(chatgpt, card, janStart, janEnd, null, now, siblings),
+        false
+    );
+});
+
+test('assinatura avulsa cobrada no dia 22 entra só na fatura de janeiro', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const cursor = {
+        id: 'cursor',
+        description: 'Cursor',
+        category: 'Assinaturas',
+        amount: 155,
+        installmentCount: 1,
+        date: '2026-12-22T15:00:00.000Z',
+        accountId: 'inter'
+    };
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+    const janStart = new Date(2027, 0, 1);
+    const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(cursor, card, dezStart, dezEnd), false);
+    assert.equal(expenseMatchesListPeriod(cursor, card, janStart, janEnd), true);
+    assert.equal(
+        filterExpenseRowsForListPeriod([cursor], [card], dezStart, dezEnd).some((row) => row.id === 'cursor'),
+        false
+    );
+});
+
+test('assinatura cobrada depois do vencimento entra na fatura do mês seguinte', () => {
+    const card = { id: 'inter', type: 'cartao_credito', closeDay: 1, dueDay: 7 };
+    const melimais = {
+        id: 'melimais',
+        description: 'Melimais',
+        category: 'Assinaturas',
+        amount: 10,
+        installmentCount: 1,
+        recurringMonthly: true,
+        date: '2026-11-26T15:00:00.000Z',
+        accountId: 'inter'
+    };
+    const novStart = new Date(2026, 10, 1);
+    const novEnd = new Date(2026, 10, 30, 23, 59, 59, 999);
+    const dezStart = new Date(2026, 11, 1);
+    const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
+
+    assert.equal(expenseMatchesListPeriod(melimais, card, novStart, novEnd), false);
+    assert.equal(expenseMatchesListPeriod(melimais, card, dezStart, dezEnd), true);
+});
+
 test('cartão: série mensal (recurrenceGroupId) aparece no mês da cobrança', () => {
     const card = { id: 'c1', type: 'cartao_credito', closeDay: 1, dueDay: 5 };
     const cloud = {
@@ -86,8 +299,8 @@ test('cartão: série mensal (recurrenceGroupId) aparece no mês da cobrança', 
     const janStart = new Date(2027, 0, 1);
     const janEnd = new Date(2027, 0, 31, 23, 59, 59, 999);
 
-    assert.equal(expenseMatchesListPeriod(cloud, card, dezStart, dezEnd), true);
-    assert.equal(expenseMatchesListPeriod(cloud, card, janStart, janEnd), false);
+    assert.equal(expenseMatchesListPeriod(cloud, card, dezStart, dezEnd), false);
+    assert.equal(expenseMatchesListPeriod(cloud, card, janStart, janEnd), true);
 
     const janRows = filterExpenseRowsForListPeriod(
         [
@@ -103,7 +316,7 @@ test('cartão: série mensal (recurrenceGroupId) aparece no mês da cobrança', 
         janEnd
     );
     assert.equal(janRows.length, 1);
-    assert.equal(janRows[0].recurringMonthly, true);
+    assert.equal(janRows[0].id, 'e-cloud');
 });
 
 test('coluna Data: compra avulsa no cartão mostra dia da compra (fatura lista pelo vencimento)', () => {
@@ -296,7 +509,7 @@ test('cartão: série com cobrança no mês não projeta uma segunda linha', () 
     const dezEnd = new Date(2026, 11, 31, 23, 59, 59, 999);
     const rows = filterExpenseRowsForListPeriod([nov, dez], [card], dezStart, dezEnd);
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].id, 'dez');
+    assert.equal(rows[0].id, 'nov');
     assert.equal(rows[0].recurringMonthly, undefined);
 });
 

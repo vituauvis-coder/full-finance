@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
-import { fetchFinanceData } from '../../../dinheiro/api/finance';
 import { createExpense, deleteExpense } from '../../../dinheiro/api/movements';
 import { EXPENSE_COFRINHO_CATEGORY } from '../../../dinheiro/domain/cofrinhoConstants';
-import { isCreditCardType, isPixBankAccountType } from '../../../../lib/accounts';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import type { Trip, TripCofrinhoMeta, TripDestination, TripExpense, TripFinanceMovementLine } from '../../types';
 import { formatBRL } from '../../utils/map-utils';
@@ -10,11 +8,9 @@ import type { TripDraft } from '../ViagemFicha';
 import {
     buildOrcamentoSnapshot,
     resolveTripExpenseCard,
-    depositsByMonthKey,
     ORCAMENTO_CATEGORIES,
     defaultOrcamentoCategoryLabel,
     isBuiltinOrcamentoCategory,
-    monthShortPt,
     orcamentoCategoryColorCss,
     patchDeposits,
     readDeposits,
@@ -29,17 +25,10 @@ import { CategoryLedgerPop } from './CategoryLedgerPop';
 import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import { ExpenseRow, type TripCreditAccountOption } from './ExpenseRow';
 import { PiggyAportePop } from './PiggyAportePop';
-import { installmentShares } from '@motor/viagens/trip-budget-flow.js';
-import type { TripCardCycleAccount } from './orcamento-model';
-import {
-    installmentCount,
-    normalizePaymentMethod
-} from '@motor/viagens/trip-expense-payment.js';
-import { monthAndYear } from '@motor/viagens/calendar-format.js';
-import { monthKeyFromDayKey, monthKeysInclusive } from '@motor/viagens/trip-reserve-pace-engine.js';
-import { OrcamentoOverview, type OrcamentoPerspective } from './OrcamentoOverview';
-import { type FlowRow } from './OrcamentoFlowPanel';
+import { OrcamentoOverview } from './OrcamentoOverview';
+import { OrcamentoPaymentStrip } from './OrcamentoPaymentStrip';
 import { PiggyHistoryPop } from './PiggyHistoryPop';
+import { useTripFinanceAccounts } from '../../hooks/useTripFinanceAccounts';
 import '../../styles/orcamento-workspace.css';
 
 function sortExpenses(list: TripExpense[]): TripExpense[] {
@@ -48,162 +37,11 @@ function sortExpenses(list: TripExpense[]): TripExpense[] {
 
 const ORC_LEDGER_PAGE_SIZE = 8;
 
-function roundMoney(value: number): number {
-    return Math.round(value * 100) / 100;
-}
-
-type CardForExpense = (expense: TripExpense) => TripCardCycleAccount | null;
-
-function monthKeysFromExpenses(
-    expenses: TripExpense[],
-    fallback: string,
-    cardFor: CardForExpense = () => null
-): string[] {
-    const set = new Set<string>();
-    for (const expense of expenses) {
-        for (const share of installmentShares(expense, cardFor(expense))) {
-            const month = share.dueKey.slice(0, 7);
-            if (month.length === 7) set.add(month);
-        }
-    }
-    if (!set.size) set.add(fallback);
-    return [...set].sort();
-}
-
-function preferredFlowMonthKey(flowMonthKeys: string[], currentMonthKey: string): string {
-    if (flowMonthKeys.includes(currentMonthKey)) return currentMonthKey;
-    const upcoming = flowMonthKeys.find((key) => key >= currentMonthKey);
+function preferredPlanMonthKey(monthKeys: string[], currentMonthKey: string): string {
+    if (monthKeys.includes(currentMonthKey)) return currentMonthKey;
+    const upcoming = monthKeys.find((key) => key >= currentMonthKey);
     if (upcoming) return upcoming;
-    return flowMonthKeys.at(-1) ?? currentMonthKey;
-}
-
-function minMonthKey(a: string, b: string): string {
-    return a.localeCompare(b) <= 0 ? a : b;
-}
-
-function maxMonthKey(a: string, b: string): string {
-    return a.localeCompare(b) >= 0 ? a : b;
-}
-
-function orcamentoFlowMonthRange(
-    expenses: TripExpense[],
-    currentMonthKey: string,
-    endsOn: string,
-    cardFor: CardForExpense = () => null
-): string[] {
-    const shareMonths = monthKeysFromExpenses(expenses, currentMonthKey, cardFor);
-    const firstShare = shareMonths[0] ?? currentMonthKey;
-    const lastShare = shareMonths.at(-1) ?? currentMonthKey;
-    const tripEnd = monthKeyFromDayKey(endsOn) ?? lastShare;
-    const from = minMonthKey(currentMonthKey, firstShare);
-    const to = maxMonthKey(tripEnd, lastShare);
-    return monthKeysInclusive(from, to);
-}
-
-function monthFlowDues(expenses: TripExpense[], monthKey: string, cardFor: CardForExpense = () => null) {
-    let rendaDue = 0;
-    let outraDue = 0;
-    let cofrinhoDue = 0;
-    for (const expense of expenses) {
-        for (const share of installmentShares(expense, cardFor(expense))) {
-            if (!share.dueKey.startsWith(monthKey)) continue;
-            if (!share.confirmed) {
-                cofrinhoDue += share.amount;
-            } else if (share.source === 'renda_mensal') {
-                rendaDue += share.amount;
-            } else if (share.source === 'outra') {
-                outraDue += share.amount;
-            } else if (share.source === 'cofrinho') {
-                cofrinhoDue += share.amount;
-            }
-        }
-    }
-    rendaDue = roundMoney(rendaDue);
-    outraDue = roundMoney(outraDue);
-    cofrinhoDue = roundMoney(cofrinhoDue);
-    return {
-        rendaDue,
-        outraDue,
-        externalDue: roundMoney(rendaDue + outraDue),
-        cofrinhoDue
-    };
-}
-
-function buildOrcamentoFlowRows(
-    expenses: TripExpense[],
-    snap: ReturnType<typeof buildOrcamentoSnapshot>,
-    startsOn: string,
-    endsOn: string,
-    depositsByMonth: Record<string, number>,
-    cardFor: CardForExpense = () => null
-): FlowRow[] {
-    const contributionSet = new Set(snap.contributionMonthKeys);
-    const embarkMonth = monthKeyFromDayKey(startsOn);
-    const monthlyNeed = snap.monthlyNeed ?? 0;
-    return orcamentoFlowMonthRange(expenses, snap.pace.currentMonthKey, endsOn, cardFor).map((monthKey) => {
-        const dues = monthFlowDues(expenses, monthKey, cardFor);
-        return {
-            monthKey,
-            label: monthAndYear(monthKey) || monthShortPt(monthKey),
-            embark: embarkMonth === monthKey,
-            aporteRealizado: depositsByMonth[monthKey] ?? 0,
-            aportePrevisto: contributionSet.has(monthKey) ? monthlyNeed : 0,
-            ...dues
-        };
-    });
-}
-
-function tripExpensesForCategory(expenses: TripExpense[], categoryId: string): TripExpense[] {
-    if (isBuiltinOrcamentoCategory(categoryId)) {
-        return expenses.filter(
-            (e) => !e.customCategoryId && !e.custom_category_id && e.category === categoryId
-        );
-    }
-    return expenses.filter((e) => (e.customCategoryId ?? e.custom_category_id) === categoryId);
-}
-
-function monthDueForExpenses(
-    expenses: TripExpense[],
-    monthKey: string,
-    cardFor: CardForExpense = () => null
-): number {
-    let sum = 0;
-    for (const expense of expenses) {
-        for (const share of installmentShares(expense, cardFor(expense))) {
-            if (share.dueKey.startsWith(monthKey)) sum += share.amount;
-        }
-    }
-    return roundMoney(sum);
-}
-
-function paymentBreakdownForMonth(
-    expenses: TripExpense[],
-    monthKey: string,
-    cardFor: CardForExpense = () => null
-) {
-    let pixPaid = 0;
-    let cardSingle = 0;
-    let cardInstallmentTotal = 0;
-    for (const expense of expenses) {
-        const method = normalizePaymentMethod(expense.paymentMethod ?? expense.payment_method);
-        const installments = installmentCount(expense);
-        for (const share of installmentShares(expense, cardFor(expense))) {
-            if (!share.dueKey.startsWith(monthKey)) continue;
-            if (method === 'pix') pixPaid += share.amount;
-            else if (installments >= 2) cardInstallmentTotal += share.amount;
-            else cardSingle += share.amount;
-        }
-    }
-    pixPaid = roundMoney(pixPaid);
-    cardSingle = roundMoney(cardSingle);
-    cardInstallmentTotal = roundMoney(cardInstallmentTotal);
-    return {
-        total: roundMoney(pixPaid + cardSingle + cardInstallmentTotal),
-        pixPaid,
-        cardSingle,
-        cardInstallmentTotal,
-        cardInstallmentMonthly: cardInstallmentTotal
-    };
+    return monthKeys.at(-1) ?? currentMonthKey;
 }
 
 function parseCapInput(raw: string): number {
@@ -222,7 +60,12 @@ type Props = {
     expenseAuthors?: Record<string, { id: string; name: string }>;
     financeMovements?: TripFinanceMovementLine[];
     tripCofrinhoMeta?: TripCofrinhoMeta | null;
+    creditAccounts?: TripCreditAccountOption[];
+    bankAccounts?: { id: string; name: string }[];
     onFinanceRefresh?: () => void | Promise<void>;
+    /** Ambiente isolado: não busca a Carteira pessoal nem grava no Dinheiro. */
+    isolatedFinance?: boolean;
+    creditAccountsLoading?: boolean;
 };
 
 export function TripOrcamentoPanel({
@@ -233,10 +76,16 @@ export function TripOrcamentoPanel({
     expenseAuthors,
     financeMovements = [],
     tripCofrinhoMeta = null,
-    onFinanceRefresh
+    creditAccounts: creditAccountsProp,
+    bankAccounts: bankAccountsProp,
+    onFinanceRefresh,
+    isolatedFinance = false,
+    creditAccountsLoading = false
 }: Props) {
-    const [creditAccounts, setCreditAccounts] = useState<TripCreditAccountOption[]>([]);
-    const [bankAccounts, setBankAccounts] = useState<{ id: string; name: string }[]>([]);
+    const loadedAccounts = useTripFinanceAccounts(!isolatedFinance && creditAccountsProp == null);
+    const creditAccounts = creditAccountsProp ?? loadedAccounts.creditAccounts;
+    const bankAccounts = bankAccountsProp ?? loadedAccounts.bankAccounts;
+    const cardsLoading = creditAccountsLoading || (!isolatedFinance && creditAccountsProp == null && loadedAccounts.loading);
     const snap = useMemo(
         () =>
             buildOrcamentoSnapshot(draft, new Date(), {
@@ -253,43 +102,10 @@ export function TripOrcamentoPanel({
     const [catPage, setCatPage] = useState(1);
     const [expPage, setExpPage] = useState(1);
     const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
-    const [perspective, setPerspective] = useState<OrcamentoPerspective>('total');
     const [monthKey, setMonthKey] = useState<string | null>(null);
     const expenseOrderFrozen = useRef<string[] | null>(null);
+    const expenseEditSnapshot = useRef<TripExpense | null>(null);
     const destinations = draft.payload.destinations ?? [];
-
-    useEffect(() => {
-        let cancelled = false;
-        void fetchFinanceData()
-            .then((data) => {
-                if (cancelled) return;
-                const accounts = data.userAccounts ?? [];
-                setCreditAccounts(
-                    accounts
-                        .filter((a) => isCreditCardType(a.type))
-                        .map((a) => ({
-                            id: a.id,
-                            name: a.name || 'Cartão',
-                            closeDay: a.closeDay ?? a.closingDay ?? null,
-                            dueDay: a.dueDay ?? a.dueDate ?? null
-                        }))
-                );
-                setBankAccounts(
-                    accounts
-                        .filter((a) => isPixBankAccountType(a.type))
-                        .map((a) => ({ id: a.id, name: a.name || 'Conta' }))
-                );
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setCreditAccounts([]);
-                    setBankAccounts([]);
-                }
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
 
     function freezeExpenseOrder() {
         if (expenseOrderFrozen.current === null) {
@@ -303,13 +119,67 @@ export function TripOrcamentoPanel({
             setExpPage(Math.floor(idx / ORC_LEDGER_PAGE_SIZE) + 1);
         }
         freezeExpenseOrder();
+        const current = (draft.payload.expenses ?? []).find((expense) => expense.id === id) ?? null;
+        expenseEditSnapshot.current = current ? { ...current, installmentFunding: { ...(current.installmentFunding ?? {}) } } : null;
         setEditingExpenseId(id);
     }
 
     function closeExpenseEdit() {
         setEditingExpenseId(null);
         expenseOrderFrozen.current = null;
+        expenseEditSnapshot.current = null;
         window.setTimeout(() => void onFlushSave?.(), 80);
+    }
+
+    function cancelExpenseEdit() {
+        const snapshot = expenseEditSnapshot.current;
+        if (snapshot) {
+            onPatch((d) => ({
+                ...d,
+                payload: {
+                    ...d.payload,
+                    expenses: (d.payload.expenses ?? []).map((expense) =>
+                        expense.id === snapshot.id ? snapshot : expense
+                    )
+                }
+            }));
+        }
+        setEditingExpenseId(null);
+        expenseOrderFrozen.current = null;
+        expenseEditSnapshot.current = null;
+        window.setTimeout(() => void onFlushSave?.(), 80);
+    }
+
+    async function saveExpenseOrigin(next: TripExpense) {
+        onPatch((d) => ({
+            ...d,
+            payload: {
+                ...d.payload,
+                expenses: (d.payload.expenses ?? []).map((expense) => {
+                    if (expense.id !== next.id) return expense;
+                    return {
+                        ...next,
+                        accountId: next.accountId ?? expense.accountId ?? expense.account_id ?? null,
+                        account_id: next.account_id ?? next.accountId ?? expense.account_id ?? expense.accountId ?? null,
+                        financeExpenseId:
+                            next.financeExpenseId ?? expense.financeExpenseId ?? expense.finance_expense_id ?? null,
+                        finance_expense_id:
+                            next.finance_expense_id ??
+                            next.financeExpenseId ??
+                            expense.finance_expense_id ??
+                            expense.financeExpenseId ??
+                            null,
+                        paidFromCofrinho: expense.paidFromCofrinho,
+                        paid_from_cofrinho: expense.paid_from_cofrinho
+                    };
+                })
+            }
+        }));
+        expenseEditSnapshot.current = {
+            ...next,
+            installmentFunding: { ...(next.installmentFunding ?? {}) }
+        };
+        await onFlushSave?.();
     }
 
     function setCap(cat: string, value: number) {
@@ -476,6 +346,10 @@ export function TripOrcamentoPanel({
     }, [draft.payload, financeAportes]);
 
     async function addDeposit(amount: number, recordedOn: string) {
+        if (isolatedFinance) {
+            window.alert('Ambiente isolado: aportes não são gravados no Dinheiro pessoal.');
+            return;
+        }
         const accountId = bankAccounts[0]?.id;
         if (!accountId) {
             window.alert('Cadastre uma conta corrente na Carteira para registrar o aporte no extrato.');
@@ -502,6 +376,10 @@ export function TripOrcamentoPanel({
     }
 
     async function removeDeposit(id: string) {
+        if (isolatedFinance) {
+            window.alert('Ambiente isolado: aportes não são gravados no Dinheiro pessoal.');
+            return;
+        }
         if (id.startsWith('finance::')) {
             const expenseId = id.slice('finance::'.length);
             if (!expenseId || !window.confirm('Excluir este aporte? A linha some do Cofrinhos e do extrato (Saídas).')) {
@@ -547,6 +425,7 @@ export function TripOrcamentoPanel({
         freezeExpenseOrder();
         setExpenses([...(draft.payload.expenses ?? []), created]);
         if (expenseOrderFrozen.current) expenseOrderFrozen.current.push(created.id);
+        expenseEditSnapshot.current = { ...created };
         setEditingExpenseId(created.id);
     }
 
@@ -562,6 +441,7 @@ export function TripOrcamentoPanel({
         freezeExpenseOrder();
         setExpenses([...(draft.payload.expenses ?? []), created]);
         if (expenseOrderFrozen.current) expenseOrderFrozen.current.push(created.id);
+        expenseEditSnapshot.current = { ...created };
         setEditingExpenseId(created.id);
     }
 
@@ -575,67 +455,34 @@ export function TripOrcamentoPanel({
         return sortExpenses(list);
     }, [draft.payload.expenses, editingExpenseId]);
 
-    const tripExpenses = draft.payload.expenses ?? [];
-    const cardForExpense = useMemo(() => {
-        const byId = new Map(
+    const financeByExpense = useMemo(() => {
+        return new Map(
             financeMovements
                 .filter((line) => line.tripExpenseId)
                 .map((line) => [String(line.tripExpenseId), line] as const)
         );
+    }, [financeMovements]);
+    const cardForExpense = useMemo(() => {
         return (expense: TripExpense) =>
-            resolveTripExpenseCard(expense, byId.get(String(expense.id)) ?? null, creditAccounts);
-    }, [financeMovements, creditAccounts]);
-    const flowMonthKeys = useMemo(
-        () => monthKeysFromExpenses(tripExpenses, snap.pace.currentMonthKey, cardForExpense),
-        [tripExpenses, snap.pace.currentMonthKey, cardForExpense]
+            resolveTripExpenseCard(expense, financeByExpense.get(String(expense.id)) ?? null, creditAccounts);
+    }, [financeByExpense, creditAccounts]);
+    const planMonthKeys = useMemo(
+        () => snap.monthlyPlan.map((row: { monthKey: string }) => row.monthKey),
+        [snap.monthlyPlan]
     );
 
     const activeMonthKey =
-        monthKey && flowMonthKeys.includes(monthKey)
+        monthKey && planMonthKeys.includes(monthKey)
             ? monthKey
-            : preferredFlowMonthKey(flowMonthKeys, snap.pace.currentMonthKey);
+            : preferredPlanMonthKey(planMonthKeys, snap.pace.currentMonthKey);
 
     useEffect(() => {
-        if (monthKey && flowMonthKeys.includes(monthKey)) return;
-        const fallback = preferredFlowMonthKey(flowMonthKeys, snap.pace.currentMonthKey);
+        if (monthKey && planMonthKeys.includes(monthKey)) return;
+        const fallback = preferredPlanMonthKey(planMonthKeys, snap.pace.currentMonthKey);
         if (fallback) setMonthKey(fallback);
-    }, [flowMonthKeys, monthKey, snap.pace.currentMonthKey]);
+    }, [planMonthKeys, monthKey, snap.pace.currentMonthKey]);
 
-    const monthLabel = monthAndYear(activeMonthKey) || monthShortPt(activeMonthKey);
-    const monthPayment = useMemo(
-        () => paymentBreakdownForMonth(tripExpenses, activeMonthKey, cardForExpense),
-        [tripExpenses, activeMonthKey, cardForExpense]
-    );
-    const flowMonthIndex = flowMonthKeys.indexOf(activeMonthKey);
-
-    const flowRows = useMemo(() => {
-        const depositsByMonth = depositsByMonthKey(snap.deposits);
-        return buildOrcamentoFlowRows(
-            tripExpenses,
-            snap,
-            draft.startsOn,
-            draft.endsOn,
-            depositsByMonth,
-            cardForExpense
-        );
-    }, [tripExpenses, snap, draft.startsOn, draft.endsOn, cardForExpense]);
-
-    const categoryRows = useMemo(
-        () =>
-            snap.categoryRows.map((row) => ({
-                ...row,
-                monthDue: monthDueForExpenses(
-                    tripExpensesForCategory(tripExpenses, row.id),
-                    activeMonthKey,
-                    cardForExpense
-                )
-            })),
-        [snap.categoryRows, tripExpenses, activeMonthKey, cardForExpense]
-    );
-    const monthDueTotal = useMemo(
-        () => roundMoney(categoryRows.reduce((sum, row) => sum + row.monthDue, 0)),
-        [categoryRows]
-    );
+    const categoryRows = snap.categoryRows;
     const catPageCount = Math.max(1, Math.ceil(categoryRows.length / ORC_LEDGER_PAGE_SIZE));
     const catPageClamped = Math.min(Math.max(1, catPage), catPageCount);
     const catPageStart = (catPageClamped - 1) * ORC_LEDGER_PAGE_SIZE;
@@ -663,10 +510,8 @@ export function TripOrcamentoPanel({
         <section className="orc-workspace" aria-label="Orçamento da viagem">
             <OrcamentoOverview
                 snap={snap}
-                perspective={perspective}
-                monthLabel={monthLabel}
-                monthPayment={monthPayment}
-                flowRows={flowRows}
+                monthKey={activeMonthKey}
+                onMonthKey={setMonthKey}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onOpenAporte={() => setAporteOpen(true)}
             />
@@ -677,57 +522,6 @@ export function TripOrcamentoPanel({
                         <h3 id="orc-cat-title" className="orc-table-section__title">
                             Categorias
                         </h3>
-                        <div className="orc-cat-perspective">
-                            <div className="orc-cat-perspective__modes" role="tablist" aria-label="Perspectiva da tabela">
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={perspective === 'total'}
-                                    className={`orc-cat-perspective__btn${perspective === 'total' ? ' is-active' : ''}`}
-                                    onClick={() => setPerspective('total')}
-                                >
-                                    Orçamento total
-                                </button>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={perspective === 'month'}
-                                    className={`orc-cat-perspective__btn${perspective === 'month' ? ' is-active' : ''}`}
-                                    onClick={() => setPerspective('month')}
-                                >
-                                    Fluxo mensal
-                                </button>
-                            </div>
-                            {perspective === 'month' ? (
-                                <div className="orc-cat-perspective__month" aria-label="Mês do fluxo">
-                                    <button
-                                        type="button"
-                                        className="orc-cat-perspective__nav"
-                                        aria-label="Mês anterior"
-                                        disabled={flowMonthIndex <= 0}
-                                        onClick={() => {
-                                            const prev = flowMonthKeys[flowMonthIndex - 1];
-                                            if (prev) setMonthKey(prev);
-                                        }}
-                                    >
-                                        <MaterialIcon name="chevron_left" variant="app" opticalSize={18} />
-                                    </button>
-                                    <span className="orc-cat-perspective__month-label">{monthLabel}</span>
-                                    <button
-                                        type="button"
-                                        className="orc-cat-perspective__nav"
-                                        aria-label="Próximo mês"
-                                        disabled={flowMonthIndex < 0 || flowMonthIndex >= flowMonthKeys.length - 1}
-                                        onClick={() => {
-                                            const next = flowMonthKeys[flowMonthIndex + 1];
-                                            if (next) setMonthKey(next);
-                                        }}
-                                    >
-                                        <MaterialIcon name="chevron_right" variant="app" opticalSize={18} />
-                                    </button>
-                                </div>
-                            ) : null}
-                        </div>
                         <button
                             type="button"
                             className="orc-table-section__add"
@@ -739,7 +533,7 @@ export function TripOrcamentoPanel({
                         </button>
                     </div>
                     <div
-                        className={`orc-ledger-table orc-ledger-table--categories orc-ledger-table--perspective-${perspective}`}
+                        className="orc-ledger-table orc-ledger-table--categories orc-ledger-table--perspective-total"
                         role="table"
                         aria-labelledby="orc-cat-title"
                     >
@@ -747,23 +541,15 @@ export function TripOrcamentoPanel({
                             <span role="columnheader" className="orc-ledger-table__th-name">
                                 Categoria
                             </span>
-                            {perspective === 'total' ? (
-                                <>
-                                    <span role="columnheader" className="orc-ledger-table__th-num">
-                                        Comprometido
-                                    </span>
-                                    <span role="columnheader" className="orc-ledger-table__th-num">
-                                        Pago
-                                    </span>
-                                    <span role="columnheader" className="orc-ledger-table__th-num">
-                                        A pagar
-                                    </span>
-                                </>
-                            ) : (
-                                <span role="columnheader" className="orc-ledger-table__th-num">
-                                    Desembolso
-                                </span>
-                            )}
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Comprometido
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                Pago
+                            </span>
+                            <span role="columnheader" className="orc-ledger-table__th-num">
+                                A pagar
+                            </span>
                             <span role="columnheader" className="orc-ledger-table__th-num">
                                 Teto
                             </span>
@@ -779,7 +565,6 @@ export function TripOrcamentoPanel({
                                 <CategoryBudgetRow
                                     key={row.id}
                                     row={row}
-                                    perspective={perspective}
                                     defaultLabel={defaultOrcamentoCategoryLabel(row.id)}
                                     cap={Number(draft.budgetCaps?.[row.id] ?? row.cap) || 0}
                                     isCustom={!isBuiltinOrcamentoCategory(row.id)}
@@ -793,12 +578,8 @@ export function TripOrcamentoPanel({
                             ))}
                         </ul>
                         <div className="orc-ledger-table__footer" role="row">
-                            <span className="orc-ledger-table__foot-label">
-                                {perspective === 'month' ? `Desembolso em ${monthShortPt(activeMonthKey)}` : 'Soma dos tetos'}
-                            </span>
-                            <span className="orc-ledger-table__foot-value">
-                                {perspective === 'month' ? formatBRL(monthDueTotal) : formatBRL(snap.totalCaps)}
-                            </span>
+                            <span className="orc-ledger-table__foot-label">Soma dos tetos</span>
+                            <span className="orc-ledger-table__foot-value">{formatBRL(snap.totalCaps)}</span>
                         </div>
                         <OrcLedgerPagination
                             id="orc-cat"
@@ -822,6 +603,13 @@ export function TripOrcamentoPanel({
                             <MaterialIcon name="add" variant="app" opticalSize={18} />
                         </button>
                     </div>
+                    <OrcamentoPaymentStrip
+                        total={snap.spentTotal}
+                        pixPaid={snap.expensePay.pixPaid}
+                        cardSingle={snap.expensePay.cardSingle ?? 0}
+                        cardInstallmentTotal={snap.expensePay.cardInstallmentTotal ?? 0}
+                        cardInstallmentMonthly={snap.expensePay.cardInstallmentMonthly}
+                    />
                     <div className="orc-ledger-table orc-ledger-table--expenses" role="table" aria-labelledby="orc-exp-title">
                         <div className="orc-ledger-table__header" role="row">
                             <span role="columnheader" className="orc-ledger-table__th-name">
@@ -829,6 +617,10 @@ export function TripOrcamentoPanel({
                             </span>
                             <span role="columnheader">Categoria</span>
                             <span role="columnheader">Pagamento</span>
+                            <span role="columnheader">Origem</span>
+                            <span role="columnheader">Confirmação</span>
+                            <span role="columnheader">Parcelas</span>
+                            <span role="columnheader">Status</span>
                             <span role="columnheader" className="orc-ledger-table__th-num">
                                 Data
                             </span>
@@ -853,11 +645,16 @@ export function TripOrcamentoPanel({
                                         ex={ex}
                                         destinations={destinations}
                                         creditAccounts={creditAccounts}
+                                        creditAccountsLoading={cardsLoading}
                                         bankAccounts={bankAccounts}
                                         cardAccount={cardForExpense(ex)}
+                                        financeLine={financeByExpense.get(String(ex.id)) ?? null}
                                         isEditing={editingExpenseId === ex.id}
                                         onStartEdit={() => openExpenseEdit(ex.id)}
                                         onEndEdit={closeExpenseEdit}
+                                        onCancel={cancelExpenseEdit}
+                                        onSaveOrigin={saveExpenseOrigin}
+                                        currentMeta={snap.accumulation.meta}
                                         tripPayload={draft.payload}
                                         author={expenseAuthors?.[ex.id] ?? null}
                                         onChange={(next) =>
@@ -917,6 +714,10 @@ export function TripOrcamentoPanel({
             {historyOpen ? (
                 <PiggyHistoryPop
                     deposits={depositHistory}
+                    rendimento={snap.cofrinhoRendimento}
+                    retiradas={financeMovements.filter(
+                        (line) => line.ledgerKind === 'gasto_cofrinho' && line.tripExpenseId
+                    )}
                     onClose={() => setHistoryOpen(false)}
                     onDelete={(id) => {
                         void removeDeposit(id);
@@ -940,6 +741,10 @@ export function TripOrcamentoPanel({
                     destinations={destinations}
                     onClose={() => setLedgerCategoryId(null)}
                     onAddExpense={addExpenseInCategory}
+                    onEditExpense={(expenseId) => {
+                        setLedgerCategoryId(null);
+                        openExpenseEdit(expenseId);
+                    }}
                 />
             ) : null}
         </section>
@@ -1008,7 +813,6 @@ function OrcLedgerPagination({
 
 function CategoryBudgetRow({
     row,
-    perspective,
     defaultLabel,
     cap,
     isCustom,
@@ -1028,10 +832,8 @@ function CategoryBudgetRow({
         pct: number;
         paid: number;
         toPay: number;
-        monthDue: number;
         pay: { pixPaid: number; cardCommitted: number; cardInstallmentMonthly: number };
     };
-    perspective: OrcamentoPerspective;
     defaultLabel: string;
     cap: number;
     isCustom?: boolean;
@@ -1044,6 +846,8 @@ function CategoryBudgetRow({
 }) {
     const pct = row.pct;
     const over = cap > 0 && row.used > cap;
+    const overage = over ? row.used - cap : 0;
+    const barPct = Math.min(100, pct);
     const accent = over ? 'var(--v-coral)' : orcamentoCategoryColorCss(row.color);
 
     return (
@@ -1072,45 +876,40 @@ function CategoryBudgetRow({
                     onCommit={onLabelChange}
                 />
             </span>
-            {perspective === 'total' ? (
-                <>
-                    <span
-                        className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
-                        role="cell"
-                    >
-                        <strong>{formatBRL(row.used)}</strong>
-                    </span>
-                    <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
-                        {formatBRL(row.paid)}
-                    </span>
-                    <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
-                        {formatBRL(row.toPay)}
-                    </span>
-                </>
-            ) : (
-                <span
-                    className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
-                    role="cell"
-                >
-                    <strong>{formatBRL(row.monthDue)}</strong>
-                </span>
-            )}
+            <span
+                className="orc-ledger-table__cell orc-ledger-table__cell--num orc-ledger-table__cell--accent"
+                role="cell"
+            >
+                <strong>{formatBRL(row.used)}</strong>
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                {formatBRL(row.paid)}
+            </span>
+            <span className="orc-ledger-table__cell orc-ledger-table__cell--num" role="cell">
+                {formatBRL(row.toPay)}
+            </span>
             <span className="orc-ledger-table__cell orc-ledger-table__cell--cap" role="cell">
                 <CategoryCapControl cap={cap} label={row.label} onCapChange={onCapChange} onClear={onClear} />
             </span>
             <span className="orc-ledger-table__cell orc-ledger-table__cell--progress" role="cell">
                 {cap > 0 ? (
                     <>
-                        <span className="orc-ledger-table__progress-pct">{pct}%</span>
+                        <span className={`orc-ledger-table__progress-pct${over ? ' is-over' : ''}`}>
+                            {over ? `+${formatBRL(overage)}` : `${pct}%`}
+                        </span>
                         <span
                             className="orc-ledger-table__progress"
                             role="progressbar"
-                            aria-valuenow={pct}
+                            aria-valuenow={barPct}
                             aria-valuemin={0}
                             aria-valuemax={100}
-                            aria-label={`${pct}% do teto`}
+                            aria-label={
+                                over
+                                    ? `Teto ultrapassado em ${formatBRL(overage)}`
+                                    : `${pct}% do teto`
+                            }
                         >
-                            <span style={{ width: `${pct}%` }} />
+                            <span style={{ width: `${barPct}%` }} />
                         </span>
                     </>
                 ) : (

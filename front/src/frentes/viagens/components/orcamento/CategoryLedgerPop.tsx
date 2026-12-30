@@ -24,9 +24,10 @@ type Props = {
     destinations: TripDestination[];
     onClose: () => void;
     onAddExpense: (categoryId: string) => void;
+    onEditExpense?: (expenseId: string) => void;
 };
 
-export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddExpense }: Props) {
+export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddExpense, onEditExpense }: Props) {
     const isBuiltin = ORCAMENTO_CATEGORIES.some((c) => c.id === row.id);
     const items = useMemo(
         () =>
@@ -35,7 +36,8 @@ export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddEx
     );
 
     const destName = (id?: string | null) => destinations.find((d) => d.id === id)?.name ?? '';
-    const falta = row.cap > 0 ? Math.max(0, row.cap - row.used) : null;
+    const over = row.cap > 0 && row.used > row.cap;
+    const available = row.cap > 0 ? Math.max(0, row.cap - row.used) : null;
 
     return (
         <div className="orc-pop-overlay" role="presentation" onClick={onClose}>
@@ -69,11 +71,16 @@ export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddEx
                             <strong>{formatBRL(row.cap)}</strong>
                         </div>
                     ) : null}
-                    {falta != null ? (
-                        <div className="orc-ledger-stat orc-ledger-stat--coral">
-                            <span>Falta</span>
-                            <strong>{formatBRL(falta)}</strong>
+                    {available != null ? (
+                        <div className={`orc-ledger-stat${over ? ' orc-ledger-stat--coral' : ''}`}>
+                            <span>Disponível no orçamento</span>
+                            <strong>{formatBRL(available)}</strong>
                         </div>
+                    ) : null}
+                    {over ? (
+                        <p className="orc-ledger__over">
+                            Teto ultrapassado em {formatBRL(row.used - row.cap)}
+                        </p>
                     ) : null}
                     <PayMethodChips
                         pay={row.pay}
@@ -88,34 +95,56 @@ export function CategoryLedgerPop({ row, tripRef, destinations, onClose, onAddEx
                     <p className="orc-pop__empty">Nenhum gasto nesta categoria ainda. Adicione um lançamento ou preencha a ficha.</p>
                 ) : (
                     <ul className="orc-ledger-list">
-                        {items.map((item) => (
-                            <li key={`${item.kind}-${item.id}`} className={`orc-ledger-row orc-ledger-row--${item.kind}`}>
-                                <div className="orc-ledger-row__main">
-                                    <span className="orc-ledger-row__title">{item.title}</span>
-                                    <span className="orc-ledger-row__meta">
-                                        <span className="orc-ledger-row__source">{item.source}</span>
-                                        <span className="orc-ledger-row__date">{formatOrcamentoLedgerDate(item.spentOn)}</span>
-                                        {destName(item.destinationId) ? (
-                                            <span className="orc-ledger-row__dest">{destName(item.destinationId)}</span>
-                                        ) : null}
-                                    </span>
-                                </div>
-                                <div className="orc-ledger-row__side">
-                                    <strong>{formatBRL(item.amount)}</strong>
-                                    {item.kind === 'expense' && item.paymentMethod ? (
-                                        <span
-                                            className={`orc-ledger-row__pay orc-ledger-row__pay--${item.paymentMethod}`}
-                                        >
-                                            {item.paymentMethod === 'credit_card'
-                                                ? item.installments && item.installments > 1
-                                                    ? `Cartão ${item.installments}x`
-                                                    : 'Cartão'
-                                                : 'Pix'}
+                        {items.map((item) => {
+                            const canEdit = item.kind === 'expense' && typeof onEditExpense === 'function';
+                            const body = (
+                                <>
+                                    <div className="orc-ledger-row__main">
+                                        <span className="orc-ledger-row__title">{item.title}</span>
+                                        <span className="orc-ledger-row__meta">
+                                            <span className="orc-ledger-row__source">{item.source}</span>
+                                            <span className="orc-ledger-row__date">{formatOrcamentoLedgerDate(item.spentOn)}</span>
+                                            {destName(item.destinationId) ? (
+                                                <span className="orc-ledger-row__dest">{destName(item.destinationId)}</span>
+                                            ) : null}
                                         </span>
-                                    ) : null}
-                                </div>
-                            </li>
-                        ))}
+                                    </div>
+                                    <div className="orc-ledger-row__side">
+                                        <strong>{formatBRL(item.amount)}</strong>
+                                        {item.kind === 'expense' && item.paymentMethod ? (
+                                            <span
+                                                className={`orc-ledger-row__pay orc-ledger-row__pay--${item.paymentMethod}`}
+                                            >
+                                                {item.paymentMethod === 'credit_card'
+                                                    ? item.installments && item.installments > 1
+                                                        ? `Cartão ${item.installments}x`
+                                                        : 'Cartão'
+                                                    : 'Pix'}
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </>
+                            );
+                            return (
+                                <li key={`${item.kind}-${item.id}`} className={`orc-ledger-row orc-ledger-row--${item.kind}`}>
+                                    {canEdit ? (
+                                        <button
+                                            type="button"
+                                            className="orc-ledger-row__hit"
+                                            onClick={() => {
+                                                onClose();
+                                                onEditExpense(item.id);
+                                            }}
+                                            aria-label={`Editar ${item.title}`}
+                                        >
+                                            {body}
+                                        </button>
+                                    ) : (
+                                        body
+                                    )}
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
 

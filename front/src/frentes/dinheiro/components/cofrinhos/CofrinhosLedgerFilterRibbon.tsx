@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import type { Account } from '../../../../lib/types/finance';
 import { MONTH_NAMES } from '../../../../lib/period';
@@ -9,6 +10,7 @@ import {
 } from '../../domain/cofrinhoLedgerFilters';
 import { buildMovementListAccountFilterOptions } from '../../../../lib/movementListAccountFilter';
 import { dedupeCofrinhoBucketsByDisplayName } from '../../domain/cofrinhoBucketGroups';
+import { cofrinhoLedgerFilterAccounts } from '../../domain/cofrinhoPaymentAccounts';
 
 type Props = {
     filters: CofrinhosLedgerFilters;
@@ -29,9 +31,18 @@ const YEAR_OPTIONS = (() => {
 })();
 
 export function CofrinhosLedgerFilterRibbon({ filters, onChange, buckets, accounts }: Props) {
-    const accountOptions = buildMovementListAccountFilterOptions(accounts);
+    const accountOptions = buildMovementListAccountFilterOptions(cofrinhoLedgerFilterAccounts(accounts));
+    const selectedAccountId = accountOptions.some((o) => o.value === filters.accountId)
+        ? filters.accountId
+        : '';
     const bucketOptions = dedupeCofrinhoBucketsByDisplayName(buckets);
     const active = ledgerFiltersActive(filters);
+
+    useEffect(() => {
+        if (filters.accountId && !selectedAccountId) {
+            onChange({ ...filters, accountId: '' });
+        }
+    }, [filters, onChange, selectedAccountId]);
 
     function patch(partial: Partial<CofrinhosLedgerFilters>) {
         onChange({ ...filters, ...partial });
@@ -113,7 +124,7 @@ export function CofrinhosLedgerFilterRibbon({ filters, onChange, buckets, accoun
                     <select
                         className="movement-filter-ribbon__control movement-filter-ribbon__control--select"
                         aria-label="Conta"
-                        value={filters.accountId}
+                        value={selectedAccountId}
                         onChange={(e) => patch({ accountId: e.target.value })}
                     >
                         <option value="">Todas as contas</option>

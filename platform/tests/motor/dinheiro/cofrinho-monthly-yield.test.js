@@ -78,3 +78,21 @@ test('buildCofrinhoMonthlyYieldEvents calcula rendimento incremental por mês', 
     assert.equal(events.find((e) => e.yearMonth === '2025-01')?.amount, 5);
     assert.equal(events.find((e) => e.yearMonth === '2025-02')?.amount, 7);
 });
+
+test('buildCofrinhoMonthlyYieldEvents lê referenceMonth em Date uma única vez', () => {
+    const snapshots = [
+        {
+            id: 's1',
+            bucketId: 'b1',
+            referenceMonth: new Date(2026, 10, 1),
+            principalAmount: 11220.88,
+            balanceWithYield: 11841
+        }
+    ];
+    const events = buildCofrinhoMonthlyYieldEvents(snapshots);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].yearMonth, '2026-11');
+    assert.equal(events[0].amount, 620.12);
+    const again = buildCofrinhoMonthlyYieldEvents(snapshots);
+    assert.equal(again.reduce((sum, event) => sum + event.amount, 0), 620.12);
+});

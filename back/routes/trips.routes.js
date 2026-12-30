@@ -8,7 +8,7 @@ import {
 import { snapshot, snapshots, winner } from '../../motor/viagens/trip-scenario-engine.js';
 import { airportLabel, searchAirportsCatalog } from '../../motor/viagens/airports-catalog.js';
 import { fetchTaxFxQuotes } from '../../motor/viagens/fx-quotes.js';
-import { syncTripExpensesToFinance } from '../trip-finance-sync.js';
+import { importOrphanTripFinanceExpenses, syncTripExpensesToFinance } from '../trip-finance-sync.js';
 import { deleteTripChecksFromGoogle, syncTripChecksToGoogle } from '../google-calendar/sync.js';
 import { listTripFinanceMovements } from '../trip-finance-household.js';
 import { ensureViagensCatalogForHousehold } from '../trip-finance-categories.js';
@@ -638,6 +638,11 @@ export function registerTripsRoutes(app, { requireAuth }) {
             let payload =
                 typeof row.payload === 'object' && row.payload != null ? { ...row.payload } : {};
             try {
+                const imported = await importOrphanTripFinanceExpenses(tripId, payload);
+                if (imported.changed) {
+                    payload = imported.payload;
+                    row = (await repo.updateTrip(tripId, { payload })) ?? { ...row, payload };
+                }
                 const sync = await syncTripExpensesToFinance(uid, tripId, payload);
                 if (sync.changed) {
                     payload = { ...payload, expenses: sync.expenses };
@@ -710,6 +715,11 @@ export function registerTripsRoutes(app, { requireAuth }) {
             const tripId = req.params.id;
             let payload =
                 typeof row.payload === 'object' && row.payload != null ? { ...row.payload } : {};
+            const imported = await importOrphanTripFinanceExpenses(tripId, payload);
+            if (imported.changed) {
+                payload = imported.payload;
+                row = (await repo.updateTrip(tripId, { payload })) ?? { ...row, payload };
+            }
             const sync = await syncTripExpensesToFinance(uid, tripId, payload);
             if (sync.changed) {
                 payload = { ...payload, expenses: sync.expenses };

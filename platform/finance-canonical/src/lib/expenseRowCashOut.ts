@@ -10,8 +10,10 @@ import {
 } from '@motor/dinheiro/credit-installments.js';
 import {
     expenseAnchorDueInListPeriod,
+    expenseCardSubscriptionInvoiceDueInListPeriod,
     expenseIndefiniteMonthlyRepeat,
     expenseListDisplayDueDate,
+    isCardInvoiceLinePaidInListPeriod,
     recurringMonthlyOccurrenceInPeriod
 } from '@motor/dinheiro/expense-list-period.js';
 import { removeCashOutPaidOnKeys } from '@motor/dinheiro/cash-out-periods.js';
@@ -59,7 +61,7 @@ export function planExpenseUnpaidCashOutToggle(
 ): ExpenseUnpaidCashOutPlan | null {
     if (!account || isCreditCardType(account.type)) return null;
     if (!accountEligibleForExpensePix(account)) return null;
-    if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now)) return null;
+    if (expenseRowAppearsPaid(m, account, userProfile, listPeriod, now, allExpenses)) return null;
 
     const expenseId = resolveExpenseToggleExpenseId(m);
     const stored = allExpenses?.find((e) => e.id === expenseId) ?? m;
@@ -172,6 +174,13 @@ export function expenseDueInListPeriod(
     now: Date = new Date()
 ): Date | null {
     if (!listPeriod) return null;
+    const subscriptionDue = expenseCardSubscriptionInvoiceDueInListPeriod(
+        expense,
+        account,
+        listPeriod.startDate,
+        listPeriod.endDate
+    );
+    if (subscriptionDue) return subscriptionDue;
     const st = getInstallmentState(expense, account, now, userProfile);
     const nInst = Math.max(1, parseInt(String(expense.installmentCount ?? '1'), 10) || 1);
     const creditCard = !!(account && isCreditCardType(account.type));
@@ -263,7 +272,8 @@ export function expenseRowAppearsPaid(
     account?: Account,
     userProfile?: UserProfile | null,
     listPeriod?: ExpenseListPeriod | null,
-    now: Date = new Date()
+    now: Date = new Date(),
+    allExpenses?: Movement[] | null
 ) {
     if (String(m.id ?? '').startsWith('invoice::')) return m.isPaid === true;
 
@@ -298,6 +308,19 @@ export function expenseRowAppearsPaid(
     }
 
     if (listPeriod && creditCard) {
+        if (
+            isCardInvoiceLinePaidInListPeriod(
+                m,
+                account,
+                listPeriod.startDate,
+                listPeriod.endDate,
+                userProfile,
+                now,
+                allExpenses
+            )
+        ) {
+            return true;
+        }
         const due = expenseDueInListPeriod(m, account, userProfile, listPeriod, now);
         if (!due) return false;
         return !!isInstallmentDuePaidForCashOut(m, account, due, userProfile, now);

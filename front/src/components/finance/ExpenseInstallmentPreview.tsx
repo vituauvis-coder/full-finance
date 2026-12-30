@@ -6,6 +6,7 @@ import {
     getInstallmentDueDates,
     getLoanInstallmentDueDates
 } from '@motor/dinheiro/credit-installments.js';
+import { resolveCreditBillingDays } from '@motor/dinheiro/expense-list-period.js';
 import {
     calendarDayKeyFromDate,
     monthKeyFromDate
@@ -49,8 +50,7 @@ export function resolveInstallmentDueDates(
     }
 
     if (account && isCreditCardType(account.type)) {
-        const closeDay = account.closeDay ?? account.closingDay;
-        const dueDay = account.dueDay ?? account.dueDate;
+        const { closeDay, dueDay } = resolveCreditBillingDays(account);
         if (dueDay == null || dueDay === '') return [];
         return getInstallmentDueDates(purchase, n, closeDay, dueDay) as Date[];
     }
@@ -171,9 +171,8 @@ export function ExpenseInstallmentPreview({
     }
 
     if (isCredit) {
-        const closeDay = account?.closeDay ?? account?.closingDay;
-        const dueDay = account?.dueDay ?? account?.dueDate;
-        if (!closeDay || !dueDay) {
+        const { closeDay, dueDay } = resolveCreditBillingDays(account);
+        if (closeDay == null || dueDay == null || dueDay === '') {
             if (embedded) {
                 return (
                     <div className="expense-inst-preview expense-inst-preview--embedded">

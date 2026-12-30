@@ -11,9 +11,9 @@
     --transport-inset-bg: var(--viagens-canvas-inset-fill, transparent);
     --transport-shell-bg: transparent;
     --voos-quiet-fill: color-mix(in srgb, var(--dash-text-primary) 5%, transparent);
-    --voos-chosen-border: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 62%, var(--dash-border-strong));
-    --voos-chosen-fill: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 11%, transparent);
-    --voos-chosen-ring: 0 0 0 1px color-mix(in srgb, var(--v-turquesa, #2ec4b6) 28%, transparent);
+    --voos-chosen-border: color-mix(in srgb, #3ecf8e 58%, var(--dash-border-strong));
+    --voos-chosen-fill: color-mix(in srgb, #3ecf8e 16%, transparent);
+    --voos-chosen-ring: 0 0 0 1px color-mix(in srgb, #3ecf8e 32%, transparent);
 }
 
 /* —— Canvas contínuo (menos caixas aninhadas) —— */
@@ -35,7 +35,7 @@
 }
 
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .transporte-hero .voos-resumo__col--miles {
-    border-left: 1px solid var(--dash-border);
+    border-left: none;
 }
 
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-resumo__stats div,
@@ -207,26 +207,14 @@
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-choose.is-on {
     border-color: var(--voos-chosen-border);
     background: var(--voos-chosen-fill);
-    color: var(--v-turquesa, #2ec4b6);
+    color: #7ddea8;
     font-weight: 600;
     box-shadow: var(--voos-chosen-ring);
 }
 
-#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen {
-    border: 1.5px solid var(--voos-chosen-border);
-    background: var(--voos-chosen-fill);
-    color: var(--dash-text-primary);
-    box-shadow: var(--voos-chosen-ring);
-    transform: none;
-}
-
-#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen:hover {
-    border-color: var(--voos-chosen-border);
-    background: color-mix(in srgb, var(--v-turquesa, #2ec4b6) 14%, transparent);
-}
-
-#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen .voos-sim-card__cost {
-    color: var(--v-turquesa, #2ec4b6);
+#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen .voos-sim-card__cost,
+#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen .voos-sim-path__brl {
+    color: #7ddea8;
 }
 
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-pill,
@@ -275,6 +263,15 @@
     background: var(--viagens-canvas-hover, var(--voos-quiet-fill));
 }
 
+#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen,
+#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-card--chosen:hover {
+    border: 1.5px solid var(--voos-chosen-border);
+    background: color-mix(in srgb, #3ecf8e 18%, var(--dash-layer-inset, #1a1d21));
+    color: var(--dash-text-primary);
+    box-shadow: var(--voos-chosen-ring);
+    transform: none;
+}
+
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-kpis div,
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-when,
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .voos-sim-path {
@@ -308,6 +305,12 @@
 
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .transporte-module-tabs {
     background: transparent;
+}
+
+#viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .transporte-wallet-btn {
+    border-color: var(--dash-border);
+    background: var(--voos-quiet-fill);
+    color: var(--dash-text-primary);
 }
 
 #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .transporte-module-tab.is-on {
@@ -344,6 +347,6 @@
 @media (max-width: 900px) {
     #viagens-page.viagens-page--ficha .voos-page.voos-page--quiet .transporte-hero .voos-resumo__col--miles {
         border-left: none;
-        border-top: 1px solid var(--dash-border);
+        border-top: none;
     }
 }

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Trip, TripCofrinhoMeta, TripFinanceMovementLine } from '../types';
+import type { TripCardCycleAccount } from './orcamento/orcamento-model';
 import type { TripDraft } from './ViagemFicha';
 import { TripCalendarCard } from './TripCalendarCard';
 import { TripChecklistPanel } from './TripChecklistPanel';
@@ -16,6 +17,7 @@ type Props = {
     onOpenSimulador?: () => void;
     financeMovements?: TripFinanceMovementLine[];
     tripCofrinhoMeta?: TripCofrinhoMeta | null;
+    cardAccounts?: TripCardCycleAccount[];
 };
 
 export function TripFichaTopRow({
@@ -25,7 +27,8 @@ export function TripFichaTopRow({
     scenarioCount = 0,
     onOpenSimulador,
     financeMovements = [],
-    tripCofrinhoMeta = null
+    tripCofrinhoMeta = null,
+    cardAccounts = []
 }: Props) {
     const checks = draft.payload.checks ?? [];
     const documents = draft.payload.documents ?? [];
@@ -58,6 +61,7 @@ export function TripFichaTopRow({
                 destinations={destinations}
                 financeMovements={financeMovements}
                 tripCofrinhoMeta={tripCofrinhoMeta}
+                cardAccounts={cardAccounts}
             />
             <TripChecklistPanel checks={checks} documents={documents} onPatch={onPatch} />
         </div>

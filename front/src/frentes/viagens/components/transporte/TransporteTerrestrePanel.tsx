@@ -1,44 +1,64 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MutableRefObject } from 'react';
+import { groundTransportExpenseId, groundTransportScope } from '@motor/viagens/ground-transport-planner.js';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
-import {
-    groundTransportRoteiroStats,
-    newGroundTransport,
-    normalizeGroundTransports
-} from '../../domain/ground-transport';
-import type { TripDestination, TripGroundTransport, TripPayload } from '../../types';
+import { groundTransportRoteiroStats, newGroundTransport, normalizeGroundTransports } from '../../domain/ground-transport';
+import type { TaxFxQuotes } from '../../api/trips';
+import type {
+    TripDestination,
+    TripExpense,
+    TripFinanceMovementLine,
+    TripGroundTransport,
+    TripGroundTransportScope,
+    TripPayload,
+    TripTravelerIdentity
+} from '../../types';
 import type { TripDraft } from '../ViagemFicha';
+import { TerrestrePlannerRow } from './TerrestrePlannerRow';
 import { TerrestreResumo } from './TerrestreResumo';
-import { TerrestreTicketCard } from './TerrestreTicketCard';
 import { TransporteTerrestreEditorModal } from './TransporteTerrestreEditorModal';
 
 type Props = {
     draft: TripDraft;
     payload: TripPayload;
     destinations: TripDestination[];
+    expenses?: TripExpense[];
+    travelers?: TripTravelerIdentity[];
+    financeMovements?: TripFinanceMovementLine[];
+    quotes?: TaxFxQuotes | null;
     onChange: (mutate: TripGroundTransport[] | ((prev: TripGroundTransport[]) => TripGroundTransport[])) => void;
-    /** Liga o botão do header da página ao fluxo de novo registro. */
     registerAddRef?: MutableRefObject<(() => void) | null>;
     showResumo?: boolean;
 };
 
-function formatDay(iso?: string) {
-    if (!iso) return null;
-    const d = new Date(`${iso}T12:00:00`);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+type EditorState = {
+    item: TripGroundTransport;
+    isNew: boolean;
+};
+
+type BoardFilter = 'todos' | 'intercity' | 'local' | 'legacy';
+
+function sortByDate(a: TripGroundTransport, b: TripGroundTransport) {
+    const da = a.departedOn ?? a.departed_on ?? '9999-99-99';
+    const db = b.departedOn ?? b.departed_on ?? '9999-99-99';
+    return da.localeCompare(db);
 }
 
 export function TransporteTerrestrePanel({
     draft,
     payload,
     destinations,
+    expenses = payload.expenses ?? [],
+    travelers = payload.tripIdentity?.travelers ?? payload.trip_identity?.travelers ?? [],
+    financeMovements = [],
+    quotes = null,
     onChange,
     registerAddRef,
     showResumo = false
 }: Props) {
     const rows = useMemo(() => normalizeGroundTransports(payload), [payload]);
-    const [editingId, setEditingId] = useState<string | null>(null);
+    const [editor, setEditor] = useState<EditorState | null>(null);
+    const [filter, setFilter] = useState<BoardFilter>('todos');
 
     const destOptions = useMemo(
         () => destinations.map((d) => ({ id: d.id, label: d.name })),
@@ -53,86 +73,164 @@ export function TransporteTerrestrePanel({
         return map;
     }, [payload, rows]);
 
-    const editing = rows.find((r) => r.id === editingId) ?? null;
-    const terrestreTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.amount ?? 0) || 0), 0);
+    const occupiedExpenseIds = useMemo(() => {
+        const currentId = editor?.item.id;
+        return rows
+            .filter((row) => row.id !== currentId)
+            .map((row) => groundTransportExpenseId(row))
+            .filter((id): id is string => Boolean(id));
+    }, [editor?.item.id, rows]);
+
     const defaultDestId = destinations.find((d) => d.isPrincipal)?.id ?? destinations[0]?.id ?? null;
+    const passengerHint = Math.max(1, travelers.length || 1);
+
+    const intercity = rows.filter((row) => groundTransportScope(row) === 'intercity').sort(sortByDate);
+    const local = rows.filter((row) => groundTransportScope(row) === 'local').sort(sortByDate);
+    const legacy = rows.filter((row) => groundTransportScope(row) == null);
+    const visible =
+        filter === 'intercity'
+            ? intercity
+            : filter === 'local'
+              ? local
+              : filter === 'legacy'
+                ? legacy
+                : [...intercity, ...local, ...legacy].sort(sortByDate);
 
     function persist(mutate: TripGroundTransport[] | ((prev: TripGroundTransport[]) => TripGroundTransport[])) {
         onChange(mutate);
     }
 
-    const openNew = useCallback(() => {
-        const row = newGroundTransport({ tripDestinationId: defaultDestId });
-        onChange((prev) => [...prev, row]);
-        setEditingId(row.id);
-    }, [defaultDestId, onChange]);
+    const openNew = useCallback(
+        (scope: TripGroundTransportScope = 'intercity') => {
+            const row = newGroundTransport({
+                tripDestinationId: defaultDestId,
+                scope,
+                passengers: passengerHint,
+                kind: scope === 'local' ? 'rideshare' : 'train',
+                amountMode: scope === 'local' ? 'total' : 'individual'
+            });
+            setEditor({ item: row, isNew: true });
+        },
+        [defaultDestId, passengerHint]
+    );
 
     useEffect(() => {
         if (!registerAddRef) return;
-        registerAddRef.current = openNew;
+        registerAddRef.current = () => openNew('intercity');
         return () => {
-            if (registerAddRef.current === openNew) registerAddRef.current = null;
+            if (registerAddRef.current) registerAddRef.current = null;
         };
     }, [registerAddRef, openNew]);
 
-    function patchRow(id: string, next: TripGroundTransport) {
-        persist((prev) => prev.map((r) => (r.id === id ? next : r)));
+    function saveRow(next: TripGroundTransport) {
+        const expenseId = groundTransportExpenseId(next);
+        const taken = rows.some(
+            (row) => row.id !== next.id && groundTransportExpenseId(row) === expenseId
+        );
+        if (expenseId && taken) return;
+        persist((prev) => {
+            if (editor?.isNew) return [...prev, next];
+            return prev.map((row) => (row.id === next.id ? next : row));
+        });
+        setEditor(null);
     }
 
-    function removeRow(id: string) {
-        persist((prev) => prev.filter((r) => r.id !== id));
-        if (editingId === id) setEditingId(null);
+    function removeEditing() {
+        if (!editor) return;
+        if (!editor.isNew) {
+            persist((prev) => prev.filter((row) => row.id !== editor.item.id));
+        }
+        setEditor(null);
     }
+
+    const filters: { id: BoardFilter; label: string; count: number; icon: string }[] = [
+        { id: 'todos', label: 'Todos', count: rows.length, icon: 'apps' },
+        { id: 'intercity', label: 'Trechos', count: intercity.length, icon: 'train' },
+        { id: 'local', label: 'Local', count: local.length, icon: 'subway' },
+        { id: 'legacy', label: 'Preservados', count: legacy.length, icon: 'inventory_2' }
+    ];
 
     return (
         <>
-            {showResumo ? (
-                <TerrestreResumo draft={draft} terrestreTotal={terrestreTotal} count={rows.length} />
-            ) : null}
+            {showResumo ? <TerrestreResumo draft={draft} financeMovements={financeMovements} /> : null}
 
-            <section className="terrestre-registry" aria-label="Transportes terrestres">
-                {rows.length === 0 ? (
-                    <div className="terrestre-empty">
-                        <div className="terrestre-empty__art" aria-hidden>
-                            <MaterialIcon name="confirmation_number" variant="app" opticalSize={48} />
+            <div className="terrestre-workspace">
+                <section className="terrestre-board" aria-label="Deslocamentos">
+                    <header className="terrestre-board__toolbar">
+                        <div className="terrestre-board__filters" role="tablist" aria-label="Filtrar deslocamentos">
+                            {filters
+                                .filter((item) => item.id !== 'legacy' || item.count > 0)
+                                .map((item) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={filter === item.id}
+                                        className={`terrestre-board__filter${filter === item.id ? ' is-on' : ''}`}
+                                        onClick={() => setFilter(item.id)}
+                                    >
+                                        <MaterialIcon name={item.icon} variant="app" opticalSize={16} />
+                                        <span>{item.label}</span>
+                                        <em>{item.count}</em>
+                                    </button>
+                                ))}
                         </div>
-                        <p>Nenhum bilhete ainda.</p>
-                        <button type="button" className="voos-text-btn" onClick={() => openNew()}>
-                            Criar primeiro registro
-                        </button>
-                    </div>
-                ) : (
-                    <ul className="terrestre-ticket-grid">
-                        {rows.map((row) => {
-                            const dest = row.tripDestinationId ?? row.trip_destination_id;
-                            const destName = dest ? destLabel.get(dest) ?? null : null;
-                            const when = formatDay(row.departedOn ?? row.departed_on);
-                            const stats = roteiroStatsById.get(row.id) ?? { uses: 0, totalAmount: 0 };
-                            return (
-                                <li key={row.id}>
-                                    <TerrestreTicketCard
-                                        row={row}
-                                        destName={destName}
-                                        when={when}
-                                        roteiroUses={stats.uses}
-                                        roteiroTotal={stats.totalAmount}
-                                        onOpen={() => setEditingId(row.id)}
-                                    />
-                                </li>
-                            );
-                        })}
-                    </ul>
-                )}
-            </section>
+                        <div className="terrestre-board__adds">
+                            <button type="button" className="terrestre-board__add" onClick={() => openNew('intercity')}>
+                                <MaterialIcon name="add" variant="app" opticalSize={18} />
+                                Trecho
+                            </button>
+                            <button type="button" className="terrestre-board__add" onClick={() => openNew('local')}>
+                                <MaterialIcon name="add" variant="app" opticalSize={18} />
+                                Local
+                            </button>
+                        </div>
+                    </header>
 
-            <TransporteTerrestreEditorModal
-                open={Boolean(editing)}
-                item={editing}
-                destOptions={destOptions}
-                onClose={() => setEditingId(null)}
-                onChange={(next) => patchRow(next.id, next)}
-                onDelete={() => editing && removeRow(editing.id)}
-            />
+                    {visible.length === 0 ? (
+                        <div className="terrestre-plan-empty">
+                            <MaterialIcon name="route" variant="app" opticalSize={22} />
+                            <span>Nada neste filtro</span>
+                        </div>
+                    ) : (
+                        <ol className="terrestre-gallery">
+                            {visible.map((row) => {
+                                const dest = row.tripDestinationId ?? row.trip_destination_id;
+                                const destName = dest ? destLabel.get(dest) ?? null : null;
+                                const stats = roteiroStatsById.get(row.id) ?? { uses: 0, totalAmount: 0 };
+                                return (
+                                    <li key={row.id}>
+                                        <TerrestrePlannerRow
+                                            row={row}
+                                            destName={destName}
+                                            roteiroUses={stats.uses}
+                                            expenses={expenses}
+                                            selected={editor?.item.id === row.id}
+                                            onOpen={() => setEditor({ item: structuredClone(row), isNew: false })}
+                                        />
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    )}
+                </section>
+
+                {editor ? (
+                    <TransporteTerrestreEditorModal
+                        open
+                        item={editor.item}
+                        destOptions={destOptions}
+                        expenses={expenses}
+                        occupiedExpenseIds={occupiedExpenseIds}
+                        travelers={travelers}
+                        quotes={quotes}
+                        onCancel={() => setEditor(null)}
+                        onSave={saveRow}
+                        onDelete={removeEditing}
+                    />
+                ) : null}
+            </div>
+
         </>
     );
 }

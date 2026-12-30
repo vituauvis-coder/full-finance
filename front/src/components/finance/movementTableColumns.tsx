@@ -213,7 +213,9 @@ export function buildMovementTableColumns(opts: GainsOpts | ExpensesOpts): DataT
                                   m,
                                   resolveExpenseMovementAccount(m, opts.accounts),
                                   opts.userProfile,
-                                  opts.listPeriod
+                                  opts.listPeriod,
+                                  undefined,
+                                  opts.allExpenses
                               )
                         : m.isPaid !== false;
                 const gainTitles = paid

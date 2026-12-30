@@ -55,6 +55,51 @@ function depositMonthKey(deposit) {
     return monthKeyFromDayKey(deposit.monthKey ?? deposit.month_key) ?? monthKeyFromDayKey(deposit.recordedOn ?? deposit.recorded_on);
 }
 
+export function availabilityDay(deposits) {
+    const counts = new Map();
+    let latestKey = '';
+    let latestDay = 1;
+    for (const deposit of deposits ?? []) {
+        const key = String(deposit.recordedOn ?? deposit.recorded_on ?? '');
+        const day = Number(key.slice(8, 10));
+        if (day < 1 || day > 31) continue;
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+        if (key >= latestKey) {
+            latestKey = key;
+            latestDay = day;
+        }
+    }
+    if (!counts.size) return 1;
+    let bestDay = latestDay;
+    let bestCount = -1;
+    for (const [day, count] of counts) {
+        if (count > bestCount) {
+            bestDay = day;
+            bestCount = count;
+        }
+    }
+    const tied = [...counts.entries()].filter(([, count]) => count === bestCount);
+    if (tied.length > 1) return latestDay;
+    return bestDay;
+}
+
+function previousMonthKey(monthKey) {
+    const [year, month] = monthKey.split('-').map(Number);
+    if (month === 1) return `${year - 1}-12`;
+    return `${year}-${String(month - 1).padStart(2, '0')}`;
+}
+
+export function contributionMonthKeys({ now, startsOn, deposits }) {
+    const from = monthKeyFromDate(now);
+    const tripMonth = monthKeyFromDayKey(startsOn);
+    if (!tripMonth) return [];
+    const day = availabilityDay(deposits);
+    const embarkDay = Number(String(startsOn).slice(8, 10));
+    const lastMonth = embarkDay >= day ? tripMonth : previousMonthKey(tripMonth);
+    if (!lastMonth || lastMonth < from) return [];
+    return monthKeysInclusive(from, lastMonth);
+}
+
 function historicalAverage(deposits, saved, currentMonthKey) {
     const keys = deposits.map(depositMonthKey).filter(Boolean);
     if (!keys.length || saved <= 0) return { average: null, sampled: 0 };
@@ -98,7 +143,7 @@ function captions({ goal, remaining, tripMonthKey, monthsLeft, monthlyNeed, hist
     const until = monthAndYear(tripMonthKey);
     const monthsWord = monthsLeft === 1 ? '1 mês' : `${monthsLeft} meses`;
     const pace = `Junte ${formatBRL(monthlyNeed)} por mês`;
-    const months = `Até ${until} · ${monthsWord}, incluindo o da viagem`;
+    const months = `Até ${until} · ${monthsWord} de aporte`;
     if (hist.average == null || projectedShortfall == null) {
         return {
             paceCaption: pace,
@@ -124,13 +169,24 @@ function captions({ goal, remaining, tripMonthKey, monthsLeft, monthlyNeed, hist
     return { paceCaption: pace, monthsCaption: months, insight: `No ritmo atual (${avg}) a meta fecha no prazo.` };
 }
 
-export function forecast({ goal, deposits = [], startsOn, now = new Date() }) {
+export function forecast({
+    goal,
+    deposits = [],
+    startsOn,
+    now = new Date(),
+    remaining: remainingOverride,
+    contributionKeys
+} = {}) {
     const saved = deposits.reduce((p, d) => p + Math.max(Number(d.amount ?? 0), 0), 0);
-    const remaining = Math.max(0, goal - saved);
+    const remaining =
+        remainingOverride == null ? Math.max(0, goal - saved) : Math.max(0, Number(remainingOverride) || 0);
     const fraction = goal > 0 ? saved / goal : 0;
     const currentMonthKey = monthKeyFromDate(now);
     const tripMonthKey = monthKeyFromDayKey(startsOn);
-    const monthsLeft = tripMonthKey ? Math.max(0, monthsInclusive(currentMonthKey, tripMonthKey) ?? 0) : 0;
+    const remainingMonthKeys = Array.isArray(contributionKeys)
+        ? contributionKeys
+        : contributionMonthKeys({ now, startsOn, deposits });
+    const monthsLeft = remainingMonthKeys.length;
     let monthlyNeed = null;
     if (goal > 0 && remaining > 0 && monthsLeft > 0) {
         monthlyNeed = remaining / monthsLeft;
@@ -151,8 +207,6 @@ export function forecast({ goal, deposits = [], startsOn, now = new Date() }) {
         historicalAverage: history,
         projectedShortfall
     });
-    const remainingMonthKeys =
-        tripMonthKey && monthsLeft > 0 ? monthKeysInclusive(currentMonthKey, tripMonthKey) : [];
     return {
         goal,
         saved,

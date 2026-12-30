@@ -53,7 +53,7 @@ export function ExpenseFormPaymentPicker({ paymentMethodId, onChange, paymentOpt
                 <optgroup label="PIX">
                     {pixOptions.map((o) => (
                         <option key={o.value} value={o.value}>
-                            {o.label.replace(/^PIX — /, '')}
+                            {o.label}
                         </option>
                     ))}
                 </optgroup>

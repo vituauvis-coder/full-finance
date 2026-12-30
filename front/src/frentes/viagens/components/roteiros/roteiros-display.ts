@@ -18,6 +18,7 @@ import {
     applyManagedFlightInjections,
     FLIGHT_ITEM_PREFIX
 } from '@motor/viagens/flight-itinerary-items.js';
+import { flightHops, flightTripKind } from '@motor/viagens/flight-simulation.js';
 import { flightStampParts, toDatetimeLocal } from '../../domain/flightDisplay';
 import { chosenScenarioFromPayload, chosenScenarioRota, chosenScenarioSnapshot } from '../../domain/chosenScenarioResumo';
 import { countryStayDateWindows } from '../../domain/tripScenarioDisplay';
@@ -1942,76 +1943,56 @@ export function mergeChosenFlightsIntoItinerary(
     };
 
     for (const sim of chosen) {
-        const route = `${sim.origin?.trim() || '?'} → ${sim.destination?.trim() || '?'}`;
-        const arriveDestId = destinationIdForFlightPlace(
-            sim.destination,
-            destinations,
-            sim.tripDestinationId
-        );
-        const departDestId = destinationIdForFlightPlace(sim.origin, destinations, null);
-        const originName = sim.origin?.trim() || null;
-        const destName = sim.destination?.trim() || null;
+        const kind = flightTripKind(sim);
+        const hops = flightHops(sim) as Array<{
+            origin?: string;
+            destination?: string;
+            departsAt?: string | null;
+            arrivesAt?: string | null;
+        }>;
+        hops.forEach((hop, index) => {
+            const originName = hop.origin?.trim() || null;
+            const destName = hop.destination?.trim() || null;
+            const route = `${originName || '?'} → ${destName || '?'}`;
+            const arriveDestId = destinationIdForFlightPlace(
+                hop.destination,
+                destinations,
+                index === 0 ? sim.tripDestinationId : null
+            );
+            const departDestId = destinationIdForFlightPlace(hop.origin, destinations, null);
+            const suffix =
+                kind === 'roundtrip' && index === 1 ? 'volta' : kind === 'multicity' && index > 0 ? `t${index + 1}` : 'ida';
+            const titlePrefix = suffix === 'volta' ? 'Voo volta' : 'Voo';
 
-        const depKey = dayKeyFromFlightStamp(sim.departsAt);
-        if (depKey) {
-            queue(depKey, {
-                id: `${FLIGHT_ITEM_PREFIX}${sim.id}-ida-partida`,
-                title: `Voo · ${route}`,
-                time: timeFromFlightStamp(sim.departsAt),
-                category: 'transport',
-                notes: null,
-                highlight: true,
-                destinationId: departDestId,
-                placeName: originName,
-                travelMode: 'flight'
-            });
-        }
-        const arrKey = dayKeyFromFlightStamp(sim.arrivesAt);
-        if (arrKey) {
-            queue(arrKey, {
-                id: `${FLIGHT_ITEM_PREFIX}${sim.id}-ida-chegada`,
-                title: `Chegada · ${destName || 'destino'}`,
-                time: timeFromFlightStamp(sim.arrivesAt),
-                category: 'transport',
-                notes: null,
-                highlight: false,
-                destinationId: arriveDestId,
-                placeName: destName,
-                travelMode: 'flight'
-            });
-        }
-
-        if (sim.returnDepartsAt || sim.returnArrivesAt) {
-            const retRoute = `${sim.destination?.trim() || '?'} → ${sim.origin?.trim() || '?'}`;
-            const retDepKey = dayKeyFromFlightStamp(sim.returnDepartsAt);
-            if (retDepKey) {
-                queue(retDepKey, {
-                    id: `${FLIGHT_ITEM_PREFIX}${sim.id}-volta-partida`,
-                    title: `Voo volta · ${retRoute}`,
-                    time: timeFromFlightStamp(sim.returnDepartsAt),
+            const depKey = dayKeyFromFlightStamp(hop.departsAt);
+            if (depKey) {
+                queue(depKey, {
+                    id: `${FLIGHT_ITEM_PREFIX}${sim.id}-${suffix}-partida`,
+                    title: `${titlePrefix} · ${route}`,
+                    time: timeFromFlightStamp(hop.departsAt),
                     category: 'transport',
                     notes: null,
                     highlight: true,
-                    destinationId: arriveDestId,
-                    placeName: destName,
-                    travelMode: 'flight'
-                });
-            }
-            const retArrKey = dayKeyFromFlightStamp(sim.returnArrivesAt);
-            if (retArrKey) {
-                queue(retArrKey, {
-                    id: `${FLIGHT_ITEM_PREFIX}${sim.id}-volta-chegada`,
-                    title: `Chegada · ${originName || 'origem'}`,
-                    time: timeFromFlightStamp(sim.returnArrivesAt),
-                    category: 'transport',
-                    notes: null,
-                    highlight: false,
                     destinationId: departDestId,
                     placeName: originName,
                     travelMode: 'flight'
                 });
             }
-        }
+            const arrKey = dayKeyFromFlightStamp(hop.arrivesAt);
+            if (arrKey) {
+                queue(arrKey, {
+                    id: `${FLIGHT_ITEM_PREFIX}${sim.id}-${suffix}-chegada`,
+                    title: `Chegada · ${destName || 'destino'}`,
+                    time: timeFromFlightStamp(hop.arrivesAt),
+                    category: 'transport',
+                    notes: null,
+                    highlight: false,
+                    destinationId: arriveDestId,
+                    placeName: destName,
+                    travelMode: 'flight'
+                });
+            }
+        });
     }
 
     // Tira chegadas/partidas auto de todos os dias e reinsere só nas datas certas

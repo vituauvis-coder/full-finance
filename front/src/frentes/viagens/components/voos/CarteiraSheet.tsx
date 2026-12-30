@@ -309,7 +309,7 @@ export function CarteiraSheet({ tripId, programId, onClose, onChanged }: Props) 
 
     return (
         <div
-            className="voos-overlay"
+            className="voos-overlay voos-overlay--sheet"
             role="presentation"
             onClick={(e) => {
                 if (e.target !== e.currentTarget) return;

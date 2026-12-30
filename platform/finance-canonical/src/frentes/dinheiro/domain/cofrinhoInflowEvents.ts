@@ -53,6 +53,60 @@ export function allocatedExpenseIds(applications: CofrinhoApplication[]): Set<st
     return ids;
 }
 
+function applicationAllocatedExpenseId(app: CofrinhoApplication): string {
+    const raw = app as CofrinhoApplication & { allocated_expense_id?: string };
+    return String(app.allocatedExpenseId ?? raw.allocated_expense_id ?? '').trim();
+}
+
+function applicationSourceExpenseId(app: CofrinhoApplication): string {
+    const raw = app as CofrinhoApplication & { source_expense_id?: string };
+    return String(app.sourceExpenseId ?? raw.source_expense_id ?? '').trim();
+}
+
+export function isGenericCofrinhoAporteDescription(text: string): boolean {
+    const value = String(text ?? '').trim();
+    if (!value) return true;
+    if (/^aporte\s*\(distribui[cç][aã]o\)$/i.test(value)) return true;
+    return /^aporte\s*[—–-]\s+/i.test(value);
+}
+
+/** Descrição do aporte: a nota da saída original, quando o aporte só tem o texto genérico. */
+export function cofrinhoAporteDisplayDescription(
+    app: CofrinhoApplication,
+    expenses: Movement[]
+): string {
+    const byId = new Map((expenses ?? []).map((e) => [String(e.id), e]));
+    const allocated = byId.get(applicationAllocatedExpenseId(app));
+    const source = byId.get(applicationSourceExpenseId(app));
+    const allocatedText = String(allocated?.description ?? '').trim();
+    const sourceText = String(source?.description ?? '').trim();
+    if (allocatedText && !isGenericCofrinhoAporteDescription(allocatedText)) return allocatedText;
+    if (sourceText) return sourceText;
+    if (allocatedText) return allocatedText;
+    return 'Aporte (distribuição)';
+}
+
+export function applyCofrinhoAporteSourceDescriptions(
+    expenses: Movement[],
+    applications: CofrinhoApplication[]
+): Movement[] {
+    const list = expenses ?? [];
+    if (!list.length || !(applications ?? []).length) return list;
+    const sourceByAllocated = new Map<string, CofrinhoApplication>();
+    for (const app of applications) {
+        const allocatedId = applicationAllocatedExpenseId(app);
+        if (allocatedId) sourceByAllocated.set(allocatedId, app);
+    }
+    if (!sourceByAllocated.size) return list;
+    return list.map((expense) => {
+        const app = sourceByAllocated.get(String(expense.id));
+        if (!app) return expense;
+        const description = cofrinhoAporteDisplayDescription(app, list);
+        if (description === String(expense.description ?? '').trim()) return expense;
+        return { ...expense, description };
+    });
+}
+
 /**
  * Saída espelhada da alocação (ou duplicata de aplicação) — entra no razão de Cofrinhos só pela aplicação.
  * Remove da lista de Saídas para o total não contar em dobro.
@@ -166,7 +220,7 @@ export function collectCofrinhoInflowEvents(
             source: 'application',
             sortAt: created || `${ym}-15`,
             accountId: app.accountId,
-            title: 'Aporte (distribuição)',
+            title: cofrinhoAporteDisplayDescription(app, expenses),
             applicationId: app.id,
             deletable: true
         });

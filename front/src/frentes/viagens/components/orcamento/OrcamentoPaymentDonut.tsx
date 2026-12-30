@@ -104,9 +104,9 @@ export function OrcamentoPaymentDonut({
     const focus = active ? arcs.find((a) => a.key === active) : null;
 
     return (
-        <div className="orc-donut orc-donut--categories orc-donut--payment" aria-label="Gastos da viagem por forma de pagamento">
+        <div className="orc-donut orc-donut--categories orc-donut--payment" aria-label="Distribuição das despesas comprometidas por forma de pagamento">
             <header className="orc-donut-cats__head">
-                <span className="orc-donut-cats__kicker">Gastos da viagem</span>
+                <span className="orc-donut-cats__kicker">Despesas comprometidas</span>
             </header>
             <div className={`orc-donut__stage orc-donut__stage--categories${empty ? ' is-empty' : ''}`}>
                 <div className={`orc-donut__figure orc-donut__figure--categories${empty ? ' is-empty' : ''}`}>
@@ -114,7 +114,7 @@ export function OrcamentoPaymentDonut({
                         <title id={listId}>
                             {mode === 'month'
                                 ? `Desembolsos de ${monthLabel} por forma de pagamento`
-                                : 'Total da viagem por forma de pagamento'}
+                                : 'Distribuição das despesas comprometidas, pagas ou não'}
                         </title>
                         <circle cx={cx} cy={cy} r={r} className="orc-donut__track" strokeWidth={stroke} fill="none" />
                         {!empty ? (

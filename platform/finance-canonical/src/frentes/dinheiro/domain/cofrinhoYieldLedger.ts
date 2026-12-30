@@ -1,5 +1,6 @@
 import { buildCofrinhoMonthlyYieldEvents } from '@motor/dinheiro/cofrinho-monthly-yield.js';
-import { formatMovementDate } from '../../../lib/movementList';
+import { accountName, formatMovementDate } from '../../../lib/movementList';
+import type { Account } from '../../../lib/types/finance';
 import type { CofrinhoLedgerRow } from './cofrinhoLedgerRows';
 import type { CofrinhoBucket } from './cofrinhoAggregations';
 import { MONTH_NAMES } from '../../../lib/period';
@@ -31,30 +32,46 @@ function bucketName(buckets: CofrinhoBucket[], id: string): string {
     return buckets.find((b) => b.id === id)?.name?.trim() || 'Caixinha';
 }
 
+function yieldSnapshotsByAccount(balances: CofrinhoMonthlyBalance[]) {
+    const groups = new Map<string, CofrinhoMonthlyBalance[]>();
+    for (const balance of balances ?? []) {
+        const accountId = monthlyBalanceAccountId(balance);
+        const list = groups.get(accountId) ?? [];
+        list.push(balance);
+        groups.set(accountId, list);
+    }
+    return groups;
+}
+
+function yieldSnapshotsForMotor(balances: CofrinhoMonthlyBalance[]) {
+    return balances.map((b) => {
+        const raw = b as CofrinhoMonthlyBalance & { reference_month?: string };
+        return {
+            id: b.id,
+            bucketId: monthlyBalanceBucketId(b),
+            referenceMonth: raw.referenceMonth ?? raw.reference_month,
+            principalAmount: Number(b.principalAmount) || 0,
+            balanceWithYield: Number(b.balanceWithYield) || 0,
+            accountId: monthlyBalanceAccountId(b) || undefined
+        };
+    });
+}
+
 export function buildCofrinhoYieldLedgerRows(
     balances: CofrinhoMonthlyBalance[],
     buckets: CofrinhoBucket[],
-    scope: CofrinhoPeriodScope
+    scope: CofrinhoPeriodScope,
+    accounts: Account[] = []
 ): CofrinhoLedgerRow[] {
-    const events = buildCofrinhoMonthlyYieldEvents(
-        (balances ?? []).map((b) => {
-            const raw = b as CofrinhoMonthlyBalance & { reference_month?: string };
-            return {
-                id: b.id,
-                bucketId: monthlyBalanceBucketId(b),
-                referenceMonth: raw.referenceMonth ?? raw.reference_month,
-                principalAmount: Number(b.principalAmount) || 0,
-                balanceWithYield: Number(b.balanceWithYield) || 0
-            };
-        })
-    );
+    const rows: CofrinhoLedgerRow[] = [];
 
-    return events
-        .filter((ev) => yieldEventMatchesScope(ev.yearMonth, scope))
-        .map((ev): CofrinhoLedgerRow => {
+    for (const [accountId, accountBalances] of yieldSnapshotsByAccount(balances)) {
+        const events = buildCofrinhoMonthlyYieldEvents(yieldSnapshotsForMotor(accountBalances));
+        for (const ev of events) {
+            if (!yieldEventMatchesScope(ev.yearMonth, scope)) continue;
             const recordDate = lastDayOfYearMonth(ev.yearMonth);
-            return {
-                id: ev.id,
+            rows.push({
+                id: `${ev.id}|${accountId || 'none'}`,
                 kind: 'in',
                 yearMonth: ev.yearMonth,
                 sortAt: recordDate,
@@ -62,7 +79,8 @@ export function buildCofrinhoYieldLedgerRows(
                 dateLabel: formatMovementDate({ date: recordDate }),
                 bucketId: ev.bucketId,
                 bucketName: bucketName(buckets, ev.bucketId),
-                accountLabel: '—',
+                accountLabel: accountName(accounts, accountId || undefined),
+                accountId: accountId || undefined,
                 amount: ev.amount,
                 title: 'Rendimento',
                 deletable: Boolean(ev.yieldMonthKey || ev.snapshotId),
@@ -71,17 +89,21 @@ export function buildCofrinhoYieldLedgerRows(
                 yieldSnapshotId: ev.snapshotId,
                 yieldMonthKey: ev.yieldMonthKey,
                 isYield: true
-            };
-        });
+            });
+        }
+    }
+
+    return rows;
 }
 
 export function mergeCofrinhoLedgerWithYield(
     base: CofrinhoLedgerRow[],
     balances: CofrinhoMonthlyBalance[],
     buckets: CofrinhoBucket[],
-    scope: CofrinhoPeriodScope
+    scope: CofrinhoPeriodScope,
+    accounts: Account[] = []
 ): CofrinhoLedgerRow[] {
-    const yieldRows = buildCofrinhoYieldLedgerRows(balances, buckets, scope);
+    const yieldRows = buildCofrinhoYieldLedgerRows(balances, buckets, scope, accounts);
     return [...base, ...yieldRows].sort((a, b) => String(b.sortAt).localeCompare(String(a.sortAt)));
 }
 

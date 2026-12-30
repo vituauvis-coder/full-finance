@@ -320,10 +320,20 @@ export function buildCofrinhoReadPresentation(
         ALL_YEARS_SCOPE,
         tripPayload
     );
-    const ledgerMerged = mergeCofrinhoLedgerWithYield(ledgerBase, monthlyBalances, buckets, ALL_YEARS_SCOPE);
-    const yieldHistory = mergeCofrinhoLedgerWithYield([], monthlyBalances, buckets, ALL_YEARS_SCOPE).filter(
-        (r) => r.isYield
+    const ledgerMerged = mergeCofrinhoLedgerWithYield(
+        ledgerBase,
+        monthlyBalances,
+        buckets,
+        ALL_YEARS_SCOPE,
+        accounts
     );
+    const yieldHistory = mergeCofrinhoLedgerWithYield(
+        [],
+        monthlyBalances,
+        buckets,
+        ALL_YEARS_SCOPE,
+        accounts
+    ).filter((r) => r.isYield);
 
     const tripSummaries = buildCofrinhoTripFinanceSummaries(
         buckets,

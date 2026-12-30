@@ -28,9 +28,9 @@ function moneyCompact(value: number): string {
 
 export function TripResumoOrcamentoViz({ snap }: Props) {
     const spendingCap = snap.totalCaps;
-    const accumulationGoal = snap.effectiveGoal;
+    const accumulationGoal = snap.accumulation.meta;
     const cofrinho = snap.accumulation.saldoDisponivel;
-    const falta = snap.stillToSave;
+    const falta = snap.accumulation.faltaJuntar;
     const gastos = snap.spentTotal;
     const overBudget = spendingCap > 0 && gastos > spendingCap;
 

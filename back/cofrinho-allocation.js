@@ -18,6 +18,7 @@ import { safeUpsertBalanceSnapshot } from './balance-snapshot.js';
 import { ensureCofrinhoViagemLedgerColumns } from './migrations/cofrinho-viagem-ledger.js';
 import { ensureCofrinhoBucketGoalDeadlineColumn } from './migrations/cofrinho-bucket-goal-deadline.js';
 import { bucketKindForWrite } from '../motor/dinheiro/cofrinho-bucket-kind.js';
+import { isPixBankAccountType } from '../motor/dinheiro/account-type.js';
 import { ensureTripCofrinhoBucket } from './cofrinho-trip-bucket.js';
 import { assertTripAccess } from './trips-repository.js';
 
@@ -358,7 +359,8 @@ async function insertAllocatedExpense(client, uid, poolRow, bucket, amount, acco
     const date = todayLocalDateString();
     const refOnly = await referenceOnlyForUserMovement(uid, date);
     const expenseId = crypto.randomUUID();
-    const description = `Aporte — ${bucketName}`;
+    const sourceDescription = String(poolRow?.description ?? '').trim();
+    const description = sourceDescription || `Aporte — ${bucketName}`;
 
     await client.query(
         `INSERT INTO expenses (
@@ -937,11 +939,10 @@ export function registerCofrinhoRoutes(app, requireAuth) {
                         newAmount
                     ]);
                     if (bucket && req.body.bucketId !== undefined) {
-                        await client.query(`UPDATE expenses SET subcategory = $3, description = $4 WHERE ${expenseAccessWhere}`, [
+                        await client.query(`UPDATE expenses SET subcategory = $3 WHERE ${expenseAccessWhere}`, [
                             existing.allocatedExpenseId,
                             uid,
-                            bucket.name,
-                            `Aporte — ${bucket.name}`
+                            bucket.name
                         ]);
                     }
                     if (req.body.accountId !== undefined) {
@@ -1349,6 +1350,97 @@ export function registerCofrinhoRoutes(app, requireAuth) {
 
     app.post('/api/cofrinho-monthly-balances/batch', requireAuth, postCofrinhoMonthlyBalanceBatch);
     app.post('/api/cofrinho-monthly-balances', requireAuth, postCofrinhoMonthlyBalanceBatch);
+
+    app.post('/api/cofrinho-monthly-balances/transfer', requireAuth, async (req, res) => {
+        const uid = req.session.userId;
+        try {
+            await ensureCofrinhoMonthlyBalancesTable();
+            const bucketId = String(req.body.bucketId || req.body.bucket_id || '').trim();
+            const ref = normalizeReferenceMonth(req.body.referenceMonth ?? req.body.reference_month);
+            const fromAccountId = String(req.body.fromAccountId || req.body.from_account_id || '').trim();
+            const toAccountId = String(req.body.toAccountId || req.body.to_account_id || '').trim();
+            if (!bucketId || !ref || !fromAccountId || !toAccountId) {
+                return res.status(400).json({ error: 'Parâmetros inválidos' });
+            }
+            if (fromAccountId === toAccountId) {
+                return res.status(400).json({ error: 'Escolha uma conta diferente' });
+            }
+            if (!(await assertBucketAccessible(bucketId, uid))) {
+                return res.status(404).json({ error: 'Caixinha não encontrada' });
+            }
+
+            const { rows: destAcc } = await query(
+                `SELECT id, type FROM accounts a WHERE a.id = $1 AND ${accountsVisibleToUserSql(2)} LIMIT 1`,
+                [toAccountId, uid]
+            );
+            if (!destAcc[0]) return res.status(400).json({ error: 'Conta destino inválida' });
+            if (!isPixBankAccountType(destAcc[0].type)) {
+                return res.status(400).json({ error: 'A conta destino precisa ser conta corrente ou poupança' });
+            }
+
+            const line = await withTransaction(async (client) => {
+                const { rows: sourceRows } = await client.query(
+                    `SELECT id, principal_amount AS "principalAmount", balance_with_yield AS "balanceWithYield"
+                     FROM cofrinho_monthly_balances
+                     WHERE user_id = $1 AND bucket_id = $2 AND reference_month = $3 AND account_id = $4
+                     FOR UPDATE`,
+                    [uid, bucketId, ref, fromAccountId]
+                );
+                const source = sourceRows[0];
+                if (!source) {
+                    const err = new Error('Rendimento não encontrado nesta conta');
+                    err.status = 404;
+                    throw err;
+                }
+
+                const { rows: destRows } = await client.query(
+                    `SELECT id, principal_amount AS "principalAmount", balance_with_yield AS "balanceWithYield"
+                     FROM cofrinho_monthly_balances
+                     WHERE user_id = $1 AND bucket_id = $2 AND reference_month = $3 AND account_id = $4
+                     FOR UPDATE`,
+                    [uid, bucketId, ref, toAccountId]
+                );
+                const dest = destRows[0];
+                const returning = `id, user_id AS "userId", bucket_id AS "bucketId", account_id AS "accountId",
+                                reference_month AS "referenceMonth", principal_amount AS "principalAmount",
+                                balance_with_yield AS "balanceWithYield", created_at AS "createdAt", updated_at AS "updatedAt"`;
+
+                if (!dest) {
+                    const { rows } = await client.query(
+                        `UPDATE cofrinho_monthly_balances
+                         SET account_id = $2, updated_at = NOW()
+                         WHERE id = $1
+                         RETURNING ${returning}`,
+                        [source.id, toAccountId]
+                    );
+                    return rows[0];
+                }
+
+                const principal =
+                    Math.round(((Number(source.principalAmount) || 0) + (Number(dest.principalAmount) || 0)) * 100) /
+                    100;
+                const balance =
+                    Math.round(
+                        ((Number(source.balanceWithYield) || 0) + (Number(dest.balanceWithYield) || 0)) * 100
+                    ) / 100;
+                const { rows } = await client.query(
+                    `UPDATE cofrinho_monthly_balances
+                     SET principal_amount = $2, balance_with_yield = $3, updated_at = NOW()
+                     WHERE id = $1
+                     RETURNING ${returning}`,
+                    [dest.id, principal, balance]
+                );
+                await client.query(`DELETE FROM cofrinho_monthly_balances WHERE id = $1`, [source.id]);
+                return rows[0];
+            });
+
+            res.json({ line });
+        } catch (err) {
+            if (err?.status === 404) return res.status(404).json({ error: err.message });
+            console.error('[cofrinho-monthly-balances/transfer]', err);
+            res.status(500).json({ error: 'Não foi possível transferir o rendimento' });
+        }
+    });
 
     app.delete('/api/cofrinho-monthly-balances/month', requireAuth, async (req, res) => {
         const uid = req.session.userId;

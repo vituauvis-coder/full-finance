@@ -186,3 +186,15 @@ export async function deleteCofrinhoMonthlyBalanceMonth(
 export async function deleteCofrinhoMonthlyBalance(id: string): Promise<void> {
     await apiFetch(`/api/cofrinho-monthly-balances/${id}`, { method: 'DELETE' });
 }
+
+export async function transferCofrinhoMonthlyBalance(body: {
+    bucketId: string;
+    referenceMonth: string;
+    fromAccountId: string;
+    toAccountId: string;
+}): Promise<{ line: CofrinhoMonthlyBalance }> {
+    return apiFetch<{ line: CofrinhoMonthlyBalance }>('/api/cofrinho-monthly-balances/transfer', {
+        method: 'POST',
+        body: JSON.stringify(body)
+    });
+}

@@ -21,6 +21,7 @@ import {
 } from '../../domain/cofrinhoLedgerFilters';
 import { CofrinhosLedgerFilterRibbon } from './CofrinhosLedgerFilterRibbon';
 import { CofrinhoLedgerInflowEditModal } from './CofrinhoLedgerInflowEditModal';
+import { CofrinhoYieldTransferModal } from './CofrinhoYieldTransferModal';
 import { cofrinhoPaymentAccounts } from '../../domain/cofrinhoPaymentAccounts';
 import { takeCofrinhosLedgerAccountNav } from '../../domain/cofrinhoLedgerNav';
 import { useTablePagination } from '../../../../hooks/useTablePagination';
@@ -55,6 +56,7 @@ export function CofrinhosLedgerStatement({
 }: Props) {
     const [filters, setFilters] = useState(defaultCofrinhosLedgerFilters);
     const [editRow, setEditRow] = useState<CofrinhoLedgerRow | null>(null);
+    const [transferRow, setTransferRow] = useState<CofrinhoLedgerRow | null>(null);
 
     useEffect(() => {
         const accountId = takeCofrinhosLedgerAccountNav();
@@ -82,7 +84,7 @@ export function CofrinhosLedgerStatement({
             scope,
             tripPayloadOutflows
         );
-        const merged = mergeCofrinhoLedgerWithYield(base, monthlyBalances, buckets, scope);
+        const merged = mergeCofrinhoLedgerWithYield(base, monthlyBalances, buckets, scope, accounts);
         return filterCofrinhoLedgerRows(merged, filters);
     }, [accounts, applications, buckets, expenses, filters, monthlyBalances, scope, tripPayloadOutflows]);
 
@@ -260,6 +262,17 @@ export function CofrinhosLedgerStatement({
                                                 <MaterialIcon name="edit" variant="app" opticalSize={15} />
                                             </button>
                                         ) : null}
+                                        {row.isYield && row.accountId ? (
+                                            <button
+                                                type="button"
+                                                className="cofrinhos-ledger__transfer"
+                                                title="Transferir rendimento"
+                                                aria-label="Transferir rendimento"
+                                                onClick={() => setTransferRow(row)}
+                                            >
+                                                <MaterialIcon name="swap_horiz" variant="app" opticalSize={15} />
+                                            </button>
+                                        ) : null}
                                         {row.deletable && row.isYield && row.yieldMonthKey ? (
                                             <button
                                                 type="button"
@@ -315,6 +328,14 @@ export function CofrinhosLedgerStatement({
                 expenses={expenses}
                 paymentAccounts={editPaymentAccounts}
                 onClose={() => setEditRow(null)}
+                onSaved={onRefresh}
+            />
+            <CofrinhoYieldTransferModal
+                open={transferRow != null}
+                row={transferRow}
+                paymentAccounts={paymentAccounts}
+                currency={currency}
+                onClose={() => setTransferRow(null)}
                 onSaved={onRefresh}
             />
         </section>

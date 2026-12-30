@@ -4,7 +4,7 @@ import type { Trip, TripCofrinhoMeta, TripDestination, TripFinanceMovementLine }
 import type { TripDraft } from './ViagemFicha';
 import { chosenScenarioFromPayload } from '../domain/chosenScenarioResumo';
 import { destinationTags, tripResumoDatesLine, tripResumoDayStats } from '../domain/tripResumoStats';
-import { buildOrcamentoSnapshot } from './orcamento/orcamento-model';
+import { buildOrcamentoSnapshot, type TripCardCycleAccount } from './orcamento/orcamento-model';
 import { TripFichaPanel, TripFichaPanelBody, TripFichaPanelHeader } from './ficha/TripFichaPanel';
 import { TripResumoOrcamentoViz } from './TripResumoOrcamentoViz';
 import { TripResumoRotaSection } from './TripResumoRotaSection';
@@ -24,6 +24,7 @@ type Props = {
     destinations: TripDestination[];
     financeMovements?: TripFinanceMovementLine[];
     tripCofrinhoMeta?: TripCofrinhoMeta | null;
+    cardAccounts?: TripCardCycleAccount[];
 };
 
 function planBadge(payload: TripDraft['payload'], destinations: TripDestination[], startsOn: string, endsOn: string): {
@@ -48,11 +49,17 @@ export function TripResumoPanel({
     draft,
     destinations,
     financeMovements = [],
-    tripCofrinhoMeta = null
+    tripCofrinhoMeta = null,
+    cardAccounts = []
 }: Props) {
     const orcSnap = useMemo(
-        () => buildOrcamentoSnapshot(draft, new Date(), { financeMovements, cofrinhoMeta: tripCofrinhoMeta }),
-        [draft, financeMovements, tripCofrinhoMeta]
+        () =>
+            buildOrcamentoSnapshot(draft, new Date(), {
+                financeMovements,
+                cofrinhoMeta: tripCofrinhoMeta,
+                cardAccounts
+            }),
+        [draft, financeMovements, tripCofrinhoMeta, cardAccounts]
     );
     const stats = useMemo(
         () => tripResumoDayStats(draft.startsOn, draft.endsOn, draft.payload, destinations),

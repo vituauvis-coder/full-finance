@@ -10,6 +10,8 @@ test('isManagedFlightItemId detects auto voo/chegada ids', () => {
     assert.equal(isManagedFlightItemId('rote-flight-abc-ida-chegada'), true);
     assert.equal(isManagedFlightItemId('rote-flight-abc-ida-partida'), true);
     assert.equal(isManagedFlightItemId('rote-flight-abc-volta-chegada'), true);
+    assert.equal(isManagedFlightItemId('rote-flight-abc-t2-partida'), true);
+    assert.equal(managedFlightSimId('rote-flight-abc-t3-chegada'), 'abc');
     assert.equal(isManagedFlightItemId('rote-flight-abc-manual'), false);
     assert.equal(isManagedFlightItemId('user-note-1'), false);
 });

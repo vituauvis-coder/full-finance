@@ -4,6 +4,8 @@ import {
     paidFromCofrinho as expensePaidFromCofrinho
 } from './trip-expense-payment.js';
 
+import { isCreditCardType } from '../dinheiro/account-type.js';
+
 export const FINANCE_TRIP_CATEGORY = 'Viagens';
 
 const SUBCATEGORY_BY_TRIP_CAT = {
@@ -74,5 +76,53 @@ export function buildFinanceExpenseDraft(tripExpense, tripId, opts = {}) {
         tripExpenseId: tripExpense.id,
         existingFinanceExpenseId:
             tripExpense?.financeExpenseId ?? tripExpense?.finance_expense_id ?? null
+    };
+}
+
+function financeDateIso(raw) {
+    if (raw == null || raw === '') return new Date().toISOString().slice(0, 10);
+    if (raw instanceof Date && !Number.isNaN(raw.getTime())) return raw.toISOString().slice(0, 10);
+    const s = String(raw).trim();
+    const hit = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (hit) return hit[1];
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return new Date().toISOString().slice(0, 10);
+}
+
+/** Espelha uma saída de Saídas (categoria Viagens) numa linha do orçamento da ficha. */
+export function buildTripExpenseFromFinance(financeExpense, tripExpenseId) {
+    const amount = Number(financeExpense?.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    const id = String(tripExpenseId ?? '').trim();
+    if (!id) return null;
+
+    const paidFromCofrinho =
+        financeExpense?.paidFromCofrinho === true ||
+        financeExpense?.paid_from_cofrinho === true ||
+        financeExpense?.paidFromCofrinho === 'true';
+    const card = isCreditCardType(financeExpense?.accountType ?? financeExpense?.account_type);
+    const installments = card
+        ? Math.max(1, Number(financeExpense?.installmentCount ?? financeExpense?.installment_count) || 1)
+        : 1;
+    const accountId = String(financeExpense?.accountId ?? financeExpense?.account_id ?? '').trim() || null;
+    const financeExpenseId = String(financeExpense?.id ?? '').trim() || null;
+
+    return {
+        id,
+        amount,
+        category: 'extras',
+        customCategoryId: null,
+        description: String(financeExpense?.description ?? '').trim() || 'Gasto da viagem',
+        spentOn: financeDateIso(financeExpense?.date),
+        paymentMethod: card ? 'credit_card' : 'pix',
+        installments,
+        accountId,
+        account_id: accountId,
+        financeExpenseId,
+        finance_expense_id: financeExpenseId,
+        paidFromCofrinho,
+        paid_from_cofrinho: paidFromCofrinho,
+        fundingSource: paidFromCofrinho ? 'cofrinho' : undefined
     };
 }

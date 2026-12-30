@@ -1,16 +1,8 @@
 import type { Movement } from '../../../lib/types/finance';
 import type { CofrinhoApplication } from './cofrinhoAggregations';
+import { cofrinhoAporteDisplayDescription } from './cofrinhoInflowEvents';
 import type { CofrinhoLedgerRow } from './cofrinhoLedgerRows';
 import { referenceMonthToYearMonth } from './cofrinhoPeriod';
-
-function applicationAllocatedExpenseId(app: CofrinhoApplication): string {
-    const raw = app as CofrinhoApplication & {
-        allocatedExpenseId?: string;
-        allocated_expense_id?: string;
-    };
-    const id = raw.allocatedExpenseId ?? raw.allocated_expense_id;
-    return id ? String(id) : '';
-}
 
 export function ledgerEditReferenceYm(row: CofrinhoLedgerRow, applications: CofrinhoApplication[]): string {
     if (row.yearMonth?.match(/^\d{4}-\d{2}$/)) return row.yearMonth;
@@ -32,14 +24,7 @@ export function ledgerEditDescription(
 ): string {
     if (row.applicationId) {
         const app = applications.find((a) => String(a.id) === String(row.applicationId));
-        if (app) {
-            const allocId = applicationAllocatedExpenseId(app);
-            if (allocId) {
-                const exp = expenses.find((e) => String(e.id) === allocId);
-                const text = String(exp?.description ?? '').trim();
-                if (text) return text;
-            }
-        }
+        if (app) return cofrinhoAporteDisplayDescription(app, expenses);
     }
     return row.title;
 }

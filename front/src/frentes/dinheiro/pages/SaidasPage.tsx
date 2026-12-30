@@ -721,7 +721,14 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                         return !!(line as ExpenseInstallmentTableRow).__instParcelPaid;
                     }
                     const acc = resolveExpenseMovementAccount(line, data?.userAccounts);
-                    return expenseRowAppearsPaid(line, acc, userProfile, statusListPeriod);
+                    return expenseRowAppearsPaid(
+                        line,
+                        acc,
+                        userProfile,
+                        statusListPeriod,
+                        undefined,
+                        data?.userExpenses
+                    );
                 };
                 const pending = lines.filter((line) => !linePaid(line));
                 if (!pending.length) return;
@@ -772,7 +779,14 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
             const appearsPaid =
                 instPaid != null
                     ? instPaid
-                    : expenseRowAppearsPaid(m, acc, userProfile, statusListPeriod);
+                    : expenseRowAppearsPaid(
+                          m,
+                          acc,
+                          userProfile,
+                          statusListPeriod,
+                          undefined,
+                          data?.userExpenses
+                      );
 
             const busyRowId = m.id;
 
@@ -863,7 +877,14 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                     const bankExp = resolveStoredExpense(baseExp);
                     const baseAcc = resolveExpenseMovementAccount(bankExp, data?.userAccounts);
                     const toggleId = bankExp.id;
-                    const paid = expenseRowAppearsPaid(bankExp, baseAcc, userProfile, statusListPeriod);
+                    const paid = expenseRowAppearsPaid(
+                        bankExp,
+                        baseAcc,
+                        userProfile,
+                        statusListPeriod,
+                        undefined,
+                        data?.userExpenses
+                    );
                     if (
                         !paid &&
                         expenseRowCanConfirmCashOut(bankExp, baseAcc, userProfile, statusListPeriod)
@@ -1205,7 +1226,16 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 return (m as ExpenseInstallmentTableRow).__instParcelPaid ? 'Pago' : 'Pendente';
             }
             const acc = resolveExpenseMovementAccount(m, data?.userAccounts);
-            if (expenseRowAppearsPaid(m, acc, userProfile, installmentListPeriod ?? listPeriod)) {
+            if (
+                expenseRowAppearsPaid(
+                    m,
+                    acc,
+                    userProfile,
+                    installmentListPeriod ?? listPeriod,
+                    undefined,
+                    data?.userExpenses
+                )
+            ) {
                 return 'Pago';
             }
             if (seriesMonthPaidOnHiddenContract(m, data?.userExpenses)) return 'Pago';
@@ -1522,7 +1552,14 @@ function SaidasPageContent({ data, refresh }: { data: FinanceData; refresh: () =
                 expenseDisplayDate={expenseDisplayDate}
                 accountLabel={(id) => accountName(data.userAccounts, id)}
                 statusLabel={(m) =>
-                    expenseRowAppearsPaid(m, accountById.get(String(m.accountId)), userProfile, listPeriod)
+                    expenseRowAppearsPaid(
+                        m,
+                        accountById.get(String(m.accountId)),
+                        userProfile,
+                        listPeriod,
+                        undefined,
+                        data.userExpenses
+                    )
                         ? 'Pago'
                         : 'Pendente'
                 }

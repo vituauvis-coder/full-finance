@@ -129,6 +129,28 @@ export function useTripAutosave(tripId: string | undefined) {
             setFinanceMovements(data.financeMovements?.lines ?? []);
             setTripCofrinhoMeta(data.financeMovements?.cofrinho ?? null);
             setScenarioWinnerId(data.scenarioWinnerId ?? null);
+            const serverExpenses = data.trip.payload?.expenses ?? [];
+            const prev = latestDraft.current;
+            if (prev) {
+                const local = prev.payload.expenses ?? [];
+                const localIds = new Set(local.map((e) => e.id));
+                const missing = serverExpenses.filter((e) => e.id && !localIds.has(e.id));
+                if (missing.length > 0) {
+                    const next = {
+                        ...prev,
+                        payload: { ...prev.payload, expenses: [...local, ...missing] }
+                    };
+                    latestDraft.current = next;
+                    setDraft(next);
+                }
+            }
+            if (data.trip.payload) {
+                serverPayload.current = {
+                    ...serverPayload.current,
+                    ...data.trip.payload,
+                    expenses: latestDraft.current?.payload.expenses ?? serverExpenses
+                };
+            }
         } catch {
             /* outras abas atualizaram Dinheiro — não recarregar rascunho da ficha */
         }

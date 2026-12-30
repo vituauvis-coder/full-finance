@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     BAGGAGE_OPTIONS,
+    FLIGHT_MULTICITY_MAX_HOPS,
+    addFlightHop,
+    applyFlightTripKind,
     emptyBaggage,
+    flightHops,
+    flightTripKind,
+    googleFlightsSearchURLFromSim,
     normalizeFlightSimulation,
     flightInsightLabel,
     flightStatusLabel,
-    googleFlightsSearchURL,
     nextFlightInsight,
     nextFlightStatus,
+    patchFlightHop,
+    removeFlightHop,
     simulationLabelLine
 } from '@motor/viagens/flight-simulation.js';
+import type { TripFlightHop } from '../../types';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
 import { DeleteIcon } from '../../../../components/icons/DeleteIcon';
 import {
@@ -21,7 +29,13 @@ import {
 } from '../../domain/flightDisplay';
 import { fetchEmissions, fetchMilesDashboard, fetchMilesPrograms, WALLET_CHANGED } from '../../api/miles';
 import type { ConversionRate, MilesProgram } from '../../pages/pontos/pontos-format';
-import type { TripDestination, TripFlightConnection, TripFlightMiles, TripFlightSimulation } from '../../types';
+import type {
+    TripDestination,
+    TripFlightConnection,
+    TripFlightMiles,
+    TripFlightSimulation,
+    TripFlightTripKind
+} from '../../types';
 import { AirportSuggestField } from './AirportSuggestField';
 import { FlightDateTimeField } from './FlightDateTimeField';
 import { FlightMilesBlock } from './FlightMilesBlock';
@@ -108,7 +122,7 @@ function ConnectionList({
                     <button
                         type="button"
                         className="voos-icon-btn voos-icon-btn--coral"
-                        title="Remover conexão"
+                        title="Remover escala"
                         onClick={() => onChange(connections.filter((x) => x.id !== c.id))}
                     >
                         <MaterialIcon name="close" variant="app" opticalSize={16} />
@@ -265,16 +279,25 @@ export function FlightEditorModal({
     if (!open || !simulation) return null;
 
     const sim = normalizeFlightSimulation(simulation) as TripFlightSimulation;
-    const google = googleFlightsSearchURL({
-        origin: sim.origin,
-        destination: sim.destination,
-        departsOn: sim.departsAt,
-        returnOn: sim.isRoundTrip ? sim.returnDepartsAt : null
-    }) as string | null;
+    const google = googleFlightsSearchURLFromSim(sim) as string | null;
     const cities = destinations.filter((d) => !d.isPrincipal);
+    const tripKind = flightTripKind(sim) as TripFlightTripKind;
+    const hops = flightHops(sim) as TripFlightHop[];
 
     function patch(partial: Partial<TripFlightSimulation>) {
-        const next = { ...sim, ...partial };
+        const next = normalizeFlightSimulation({ ...sim, ...partial }) as TripFlightSimulation;
+        latestSim.current = next;
+        onChange(next);
+    }
+
+    function patchHop(hopId: string, hopPatch: Partial<TripFlightHop>) {
+        const next = patchFlightHop(sim, hopId, hopPatch) as TripFlightSimulation;
+        latestSim.current = next;
+        onChange(next);
+    }
+
+    function setTripKind(nextKind: TripFlightTripKind) {
+        const next = applyFlightTripKind(sim, nextKind) as TripFlightSimulation;
         latestSim.current = next;
         onChange(next);
     }
@@ -300,6 +323,7 @@ export function FlightEditorModal({
         );
         patch({
             isRoundTrip: true,
+            tripKind: 'roundtrip',
             returnDepartsAt: afterOutbound,
             returnArrivesAt: ensureAfter(afterOutbound, returnArrivesAt)
         });
@@ -308,8 +332,22 @@ export function FlightEditorModal({
     function setReturnArrive(returnArrivesAt: string | null) {
         patch({
             isRoundTrip: true,
+            tripKind: 'roundtrip',
             returnArrivesAt: ensureAfter(sim.returnDepartsAt ?? null, returnArrivesAt)
         });
+    }
+
+    function setHopDepart(hop: TripFlightHop, departsAt: string | null, min?: string | null) {
+        const afterMin = ensureAfter(min ?? null, departsAt);
+        const arrivesAt = shiftKeepingDuration(hop.departsAt ?? null, afterMin, hop.arrivesAt ?? null);
+        patchHop(hop.id, {
+            departsAt: afterMin,
+            arrivesAt: ensureAfter(afterMin, arrivesAt)
+        });
+    }
+
+    function setHopArrive(hop: TripFlightHop, arrivesAt: string | null) {
+        patchHop(hop.id, { arrivesAt: ensureAfter(hop.departsAt ?? null, arrivesAt) });
     }
 
     function setBag(key: 'kg10' | 'kg23' | 'kg32', qty: number) {
@@ -428,116 +466,230 @@ export function FlightEditorModal({
 
                 <div className="voos-editor__body">
                     <section className="voos-editor__leg" aria-label="Trecho">
-                        <div className="voos-leg__route">
-                            <AirportSuggestField
-                                className="voos-leg__airport"
-                                label="Origem"
-                                value={sim.origin}
-                                onChange={(origin) => patch({ origin })}
-                            />
-                            <button
-                                type="button"
-                                className={`voos-leg__rt${sim.isRoundTrip ? ' is-on' : ''}`}
-                                aria-pressed={sim.isRoundTrip}
-                                title={sim.isRoundTrip ? 'Ida e volta' : 'Só ida — clique para ida e volta'}
-                                onClick={() => patch({ isRoundTrip: !sim.isRoundTrip })}
-                            >
-                                <MaterialIcon name="sync_alt" variant="app" opticalSize={20} />
-                            </button>
-                            <AirportSuggestField
-                                className="voos-leg__airport"
-                                label="Destino"
-                                value={sim.destination}
-                                onChange={(destination) => patch({ destination })}
-                            />
+                        <div className="voos-kind" role="radiogroup" aria-label="Tipo de viagem">
+                            {(
+                                [
+                                    ['oneway', 'Só ida'],
+                                    ['roundtrip', 'Ida e volta'],
+                                    ['multicity', 'Multidestino']
+                                ] as const
+                            ).map(([kind, label]) => (
+                                <button
+                                    key={kind}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={tripKind === kind}
+                                    className={tripKind === kind ? 'is-on' : ''}
+                                    onClick={() => setTripKind(kind)}
+                                >
+                                    {label}
+                                </button>
+                            ))}
                             <PeopleStepper
                                 value={sim.travelers ?? 1}
                                 onChange={(travelers) => patch({ travelers })}
                             />
                         </div>
 
-                        <div className="voos-leg__dates">
-                            <div className="voos-leg__when">
-                                <div className="voos-leg__when-head">
-                                    <span className="voos-leg__tag">Ida</span>
-                                    {outboundHint ? <em>{outboundHint}</em> : null}
+                        {tripKind === 'multicity' ? (
+                            <div className="voos-multi">
+                                {hops.map((hop, index) => {
+                                    const hint = flightDurationLabel(hop.departsAt, hop.arrivesAt);
+                                    const prev = hops[index - 1];
+                                    return (
+                                        <div key={hop.id} className="voos-multi__hop">
+                                            <div className="voos-leg__route voos-leg__route--multi">
+                                                <AirportSuggestField
+                                                    className="voos-leg__airport"
+                                                    label="Origem"
+                                                    value={hop.origin}
+                                                    onChange={(origin) => patchHop(hop.id, { origin })}
+                                                />
+                                                <AirportSuggestField
+                                                    className="voos-leg__airport"
+                                                    label="Destino"
+                                                    value={hop.destination}
+                                                    onChange={(destination) => patchHop(hop.id, { destination })}
+                                                />
+                                                {hops.length > 2 ? (
+                                                    <button
+                                                        type="button"
+                                                        className="voos-icon-btn voos-icon-btn--coral"
+                                                        title="Remover trecho"
+                                                        onClick={() => {
+                                                            const next = removeFlightHop(sim, hop.id) as TripFlightSimulation;
+                                                            latestSim.current = next;
+                                                            onChange(next);
+                                                        }}
+                                                    >
+                                                        <MaterialIcon name="close" variant="app" opticalSize={16} />
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                            <div className="voos-leg__when">
+                                                <div className="voos-leg__when-head">
+                                                    <span className="voos-leg__tag">Trecho {index + 1}</span>
+                                                    {hint ? <em>{hint}</em> : null}
+                                                    <button
+                                                        type="button"
+                                                        className="voos-text-btn"
+                                                        onClick={() =>
+                                                            patchHop(hop.id, { connections: addStop(hop.connections) })
+                                                        }
+                                                    >
+                                                        + Escala
+                                                    </button>
+                                                </div>
+                                                <div className="voos-leg__when-grid">
+                                                    <FlightDateTimeField
+                                                        label="Sai"
+                                                        value={hop.departsAt ?? null}
+                                                        onChange={(departsAt) =>
+                                                            setHopDepart(
+                                                                hop,
+                                                                departsAt,
+                                                                prev?.arrivesAt ?? prev?.departsAt ?? null
+                                                            )
+                                                        }
+                                                        min={prev?.arrivesAt ?? prev?.departsAt ?? null}
+                                                        tripStart={tripStartsOn}
+                                                        tripEnd={tripEndsOn}
+                                                        defaultTime="08:00"
+                                                    />
+                                                    <FlightDateTimeField
+                                                        label="Chega"
+                                                        value={hop.arrivesAt ?? null}
+                                                        onChange={(arrivesAt) => setHopArrive(hop, arrivesAt)}
+                                                        min={hop.departsAt ?? null}
+                                                        tripStart={tripStartsOn}
+                                                        tripEnd={tripEndsOn}
+                                                        defaultTime="16:00"
+                                                    />
+                                                </div>
+                                                <ConnectionList
+                                                    connections={hop.connections}
+                                                    onChange={(connections) => patchHop(hop.id, { connections })}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                                {hops.length < FLIGHT_MULTICITY_MAX_HOPS ? (
                                     <button
                                         type="button"
-                                        className="voos-text-btn"
-                                        onClick={() => patch({ connections: addStop(sim.connections) })}
+                                        className="voos-text-btn voos-multi__add"
+                                        onClick={() => {
+                                            const next = addFlightHop(sim) as TripFlightSimulation;
+                                            latestSim.current = next;
+                                            onChange(next);
+                                        }}
                                     >
-                                        + Escala
+                                        + Trecho
                                     </button>
-                                </div>
-                                <div className="voos-leg__when-grid">
-                                    <FlightDateTimeField
-                                        label="Sai"
-                                        value={sim.departsAt ?? null}
-                                        onChange={setDepart}
-                                        tripStart={tripStartsOn}
-                                        tripEnd={tripEndsOn}
-                                        defaultTime="08:00"
-                                    />
-                                    <FlightDateTimeField
-                                        label="Chega"
-                                        value={sim.arrivesAt ?? null}
-                                        onChange={setArrive}
-                                        min={sim.departsAt ?? null}
-                                        tripStart={tripStartsOn}
-                                        tripEnd={tripEndsOn}
-                                        defaultTime="16:00"
-                                    />
-                                </div>
-                                <ConnectionList
-                                    connections={sim.connections}
-                                    onChange={(connections) => patch({ connections })}
-                                />
+                                ) : null}
                             </div>
-                            <div className={`voos-leg__when${sim.isRoundTrip ? '' : ' is-off'}`}>
-                                <div className="voos-leg__when-head">
-                                    <span className="voos-leg__tag">Volta</span>
-                                    {inboundHint ? <em>{inboundHint}</em> : null}
-                                    <button
-                                        type="button"
-                                        className="voos-text-btn"
-                                        onClick={() =>
-                                            patch({
-                                                isRoundTrip: true,
-                                                returnConnections: addStop(sim.returnConnections)
-                                            })
-                                        }
-                                    >
-                                        + Escala
-                                    </button>
-                                </div>
-                                <div className="voos-leg__when-grid">
-                                    <FlightDateTimeField
-                                        label="Sai"
-                                        value={sim.returnDepartsAt ?? null}
-                                        onChange={setReturnDepart}
-                                        min={sim.arrivesAt ?? sim.departsAt ?? null}
-                                        tripStart={tripStartsOn}
-                                        tripEnd={tripEndsOn}
-                                        defaultTime="08:00"
+                        ) : (
+                            <>
+                                <div className="voos-leg__route">
+                                    <AirportSuggestField
+                                        className="voos-leg__airport"
+                                        label="Origem"
+                                        value={sim.origin}
+                                        onChange={(origin) => patch({ origin })}
                                     />
-                                    <FlightDateTimeField
-                                        label="Chega"
-                                        value={sim.returnArrivesAt ?? null}
-                                        onChange={setReturnArrive}
-                                        min={sim.returnDepartsAt ?? null}
-                                        tripStart={tripStartsOn}
-                                        tripEnd={tripEndsOn}
-                                        defaultTime="16:00"
+                                    <AirportSuggestField
+                                        className="voos-leg__airport"
+                                        label="Destino"
+                                        value={sim.destination}
+                                        onChange={(destination) => patch({ destination })}
                                     />
                                 </div>
-                                <ConnectionList
-                                    connections={sim.returnConnections}
-                                    onChange={(returnConnections) =>
-                                        patch({ isRoundTrip: true, returnConnections })
-                                    }
-                                />
-                            </div>
-                        </div>
+
+                                <div className="voos-leg__dates">
+                                    <div className="voos-leg__when">
+                                        <div className="voos-leg__when-head">
+                                            <span className="voos-leg__tag">Ida</span>
+                                            {outboundHint ? <em>{outboundHint}</em> : null}
+                                            <button
+                                                type="button"
+                                                className="voos-text-btn"
+                                                onClick={() => patch({ connections: addStop(sim.connections) })}
+                                            >
+                                                + Escala
+                                            </button>
+                                        </div>
+                                        <div className="voos-leg__when-grid">
+                                            <FlightDateTimeField
+                                                label="Sai"
+                                                value={sim.departsAt ?? null}
+                                                onChange={setDepart}
+                                                tripStart={tripStartsOn}
+                                                tripEnd={tripEndsOn}
+                                                defaultTime="08:00"
+                                            />
+                                            <FlightDateTimeField
+                                                label="Chega"
+                                                value={sim.arrivesAt ?? null}
+                                                onChange={setArrive}
+                                                min={sim.departsAt ?? null}
+                                                tripStart={tripStartsOn}
+                                                tripEnd={tripEndsOn}
+                                                defaultTime="16:00"
+                                            />
+                                        </div>
+                                        <ConnectionList
+                                            connections={sim.connections}
+                                            onChange={(connections) => patch({ connections })}
+                                        />
+                                    </div>
+                                    <div className={`voos-leg__when${tripKind === 'roundtrip' ? '' : ' is-off'}`}>
+                                        <div className="voos-leg__when-head">
+                                            <span className="voos-leg__tag">Volta</span>
+                                            {inboundHint ? <em>{inboundHint}</em> : null}
+                                            <button
+                                                type="button"
+                                                className="voos-text-btn"
+                                                onClick={() =>
+                                                    patch({
+                                                        isRoundTrip: true,
+                                                        tripKind: 'roundtrip',
+                                                        returnConnections: addStop(sim.returnConnections)
+                                                    })
+                                                }
+                                            >
+                                                + Escala
+                                            </button>
+                                        </div>
+                                        <div className="voos-leg__when-grid">
+                                            <FlightDateTimeField
+                                                label="Sai"
+                                                value={sim.returnDepartsAt ?? null}
+                                                onChange={setReturnDepart}
+                                                min={sim.arrivesAt ?? sim.departsAt ?? null}
+                                                tripStart={tripStartsOn}
+                                                tripEnd={tripEndsOn}
+                                                defaultTime="08:00"
+                                            />
+                                            <FlightDateTimeField
+                                                label="Chega"
+                                                value={sim.returnArrivesAt ?? null}
+                                                onChange={setReturnArrive}
+                                                min={sim.returnDepartsAt ?? null}
+                                                tripStart={tripStartsOn}
+                                                tripEnd={tripEndsOn}
+                                                defaultTime="16:00"
+                                            />
+                                        </div>
+                                        <ConnectionList
+                                            connections={sim.returnConnections}
+                                            onChange={(returnConnections) =>
+                                                patch({ isRoundTrip: true, tripKind: 'roundtrip', returnConnections })
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </>
+                        )}
 
                         <div className="voos-bags" role="group" aria-label="Bagagem">
                             {BAGGAGE_OPTIONS.map((opt) => {

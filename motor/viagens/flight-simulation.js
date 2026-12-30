@@ -1,3 +1,5 @@
+import { resolveAirportLabelFromQuery } from './airports-catalog.js';
+
 /** Normaliza simulações de voo (payload web + JSON do Mac). */
 
 export const FLIGHT_STATUSES = ['candidata', 'escolhida', 'descartada'];
@@ -162,7 +164,23 @@ export function baggageLabel(b) {
     return bits.length ? bits.join(' · ') : null;
 }
 
+export const FLIGHT_TRIP_KINDS = ['oneway', 'roundtrip', 'multicity'];
+export const FLIGHT_MULTICITY_MIN_HOPS = 2;
+export const FLIGHT_MULTICITY_MAX_HOPS = 6;
+
+export function emptyFlightHop(partial = {}) {
+    return {
+        id: partial.id ?? crypto.randomUUID(),
+        origin: str(partial.origin),
+        destination: str(partial.destination),
+        departsAt: partial.departsAt ?? partial.departs_at ?? null,
+        arrivesAt: partial.arrivesAt ?? partial.arrives_at ?? null,
+        connections: connectionsOf(partial, 'connections', 'connections')
+    };
+}
+
 export function emptyFlightSimulation() {
+    const hop = emptyFlightHop();
     return {
         id: crypto.randomUUID(),
         label: '',
@@ -175,6 +193,8 @@ export function emptyFlightSimulation() {
         returnDepartsAt: null,
         returnArrivesAt: null,
         returnConnections: [],
+        tripKind: 'oneway',
+        hops: [hop],
         amount: null,
         extrasAmount: null,
         baggage: emptyBaggage(),
@@ -189,22 +209,164 @@ export function emptyFlightSimulation() {
     };
 }
 
+function tripKindOf(raw = {}) {
+    const kind = raw.tripKind ?? raw.trip_kind;
+    if (FLIGHT_TRIP_KINDS.includes(kind)) return kind;
+    if (raw.isRoundTrip ?? raw.is_round_trip) return 'roundtrip';
+    return 'oneway';
+}
+
+function hopsOf(raw = {}) {
+    const list = raw.hops ?? raw.flight_hops ?? [];
+    if (!Array.isArray(list) || list.length === 0) return [];
+    return list.map((hop) => emptyFlightHop(hop ?? {}));
+}
+
+function cloneHop(hop) {
+    return emptyFlightHop({
+        ...hop,
+        connections: (hop?.connections ?? []).map((c) => ({ ...c }))
+    });
+}
+
+function hopsFromLegacy(raw, tripKind) {
+    const first = emptyFlightHop({
+        origin: raw.origin,
+        destination: raw.destination,
+        departsAt: raw.departsAt ?? raw.departs_at ?? null,
+        arrivesAt: raw.arrivesAt ?? raw.arrives_at ?? null,
+        connections: connectionsOf(raw, 'connections', 'connections')
+    });
+    if (tripKind === 'oneway') return [first];
+    const second = emptyFlightHop({
+        origin: tripKind === 'roundtrip' ? first.destination : '',
+        destination: tripKind === 'roundtrip' ? first.origin : '',
+        departsAt: raw.returnDepartsAt ?? raw.return_departs_at ?? null,
+        arrivesAt: raw.returnArrivesAt ?? raw.return_arrives_at ?? null,
+        connections: connectionsOf(raw, 'returnConnections', 'return_connections')
+    });
+    return [first, second];
+}
+
+function hopsForKind(raw, tripKind) {
+    const stored = hopsOf(raw);
+    if (tripKind === 'multicity') {
+        let hops = stored.length ? stored.map(cloneHop) : hopsFromLegacy(raw, tripKind);
+        while (hops.length < FLIGHT_MULTICITY_MIN_HOPS) {
+            hops.push(emptyFlightHop({ origin: hops[hops.length - 1]?.destination ?? '' }));
+        }
+        return hops.slice(0, FLIGHT_MULTICITY_MAX_HOPS);
+    }
+    const legacy = hopsFromLegacy(raw, tripKind);
+    return legacy.map((hop, i) => emptyFlightHop({ ...hop, id: stored[i]?.id ?? hop.id }));
+}
+
+function legacyFromHops(tripKind, hops) {
+    const first = hops[0] ?? emptyFlightHop();
+    const second = hops[1];
+    const roundtrip = tripKind === 'roundtrip';
+    return {
+        origin: first.origin,
+        destination: first.destination,
+        departsAt: first.departsAt,
+        arrivesAt: first.arrivesAt,
+        connections: first.connections,
+        isRoundTrip: roundtrip,
+        returnDepartsAt: roundtrip ? second?.departsAt ?? null : null,
+        returnArrivesAt: roundtrip ? second?.arrivesAt ?? null : null,
+        returnConnections: roundtrip ? second?.connections ?? [] : []
+    };
+}
+
+export function flightTripKind(sim) {
+    return tripKindOf(sim);
+}
+
+export function flightTripKindLabel(sim) {
+    const kind = flightTripKind(sim);
+    if (kind === 'multicity') return 'Multidestino';
+    if (kind === 'roundtrip') return 'Ida e volta';
+    return 'Só ida';
+}
+
+export function flightHops(sim) {
+    return hopsForKind(sim ?? {}, tripKindOf(sim ?? {}));
+}
+
+export function applyFlightTripKind(sim, tripKind) {
+    const current = normalizeFlightSimulation(sim);
+    const nextKind = FLIGHT_TRIP_KINDS.includes(tripKind) ? tripKind : current.tripKind;
+    if (nextKind === current.tripKind) return current;
+    const hops = current.hops.map(cloneHop);
+    if (nextKind === 'oneway') {
+        return normalizeFlightSimulation({ ...current, tripKind: 'oneway', hops: [hops[0]] });
+    }
+    if (nextKind === 'roundtrip') {
+        const first = hops[0] ?? emptyFlightHop();
+        const second = hops[1];
+        return normalizeFlightSimulation({
+            ...current,
+            tripKind: 'roundtrip',
+            hops: [
+                first,
+                emptyFlightHop({
+                    id: second?.id,
+                    origin: first.destination,
+                    destination: first.origin,
+                    departsAt: second?.departsAt ?? current.returnDepartsAt,
+                    arrivesAt: second?.arrivesAt ?? current.returnArrivesAt,
+                    connections: second?.connections ?? current.returnConnections
+                })
+            ]
+        });
+    }
+    let nextHops = hops;
+    if (current.tripKind === 'oneway') {
+        nextHops = [hops[0], emptyFlightHop({ origin: hops[0]?.destination ?? '' })];
+    } else if (nextHops.length < FLIGHT_MULTICITY_MIN_HOPS) {
+        nextHops = [...nextHops, emptyFlightHop({ origin: hops[0]?.destination ?? '' })];
+    }
+    return normalizeFlightSimulation({ ...current, tripKind: 'multicity', hops: nextHops });
+}
+
+export function patchFlightHop(sim, hopId, patch) {
+    const current = normalizeFlightSimulation(sim);
+    const hops = current.hops.map((hop) => (hop.id === hopId ? emptyFlightHop({ ...hop, ...patch, id: hop.id }) : hop));
+    return normalizeFlightSimulation({ ...current, hops });
+}
+
+export function addFlightHop(sim) {
+    const current = applyFlightTripKind(sim, 'multicity');
+    if (current.hops.length >= FLIGHT_MULTICITY_MAX_HOPS) return current;
+    const last = current.hops[current.hops.length - 1];
+    return normalizeFlightSimulation({
+        ...current,
+        hops: [...current.hops, emptyFlightHop({ origin: last?.destination ?? '' })]
+    });
+}
+
+export function removeFlightHop(sim, hopId) {
+    const current = normalizeFlightSimulation(sim);
+    if (current.tripKind !== 'multicity' || current.hops.length <= FLIGHT_MULTICITY_MIN_HOPS) return current;
+    return normalizeFlightSimulation({
+        ...current,
+        hops: current.hops.filter((hop) => hop.id !== hopId)
+    });
+}
+
 export function normalizeFlightSimulation(raw = {}) {
     const base = emptyFlightSimulation();
     const baggage = normalizeBaggage(raw.baggage, !!(raw.baggageIncluded ?? raw.baggage_included));
+    const tripKind = tripKindOf(raw);
+    const hops = hopsForKind(raw, tripKind);
+    const legacy = legacyFromHops(tripKind, hops);
     return {
         ...base,
         id: raw.id ?? base.id,
         label: str(raw.label),
-        origin: str(raw.origin),
-        destination: str(raw.destination),
-        departsAt: raw.departsAt ?? raw.departs_at ?? null,
-        arrivesAt: raw.arrivesAt ?? raw.arrives_at ?? null,
-        connections: connectionsOf(raw, 'connections', 'connections'),
-        isRoundTrip: !!(raw.isRoundTrip ?? raw.is_round_trip),
-        returnDepartsAt: raw.returnDepartsAt ?? raw.return_departs_at ?? null,
-        returnArrivesAt: raw.returnArrivesAt ?? raw.return_arrives_at ?? null,
-        returnConnections: connectionsOf(raw, 'returnConnections', 'return_connections'),
+        ...legacy,
+        tripKind,
+        hops,
         amount: raw.amount == null || raw.amount === '' ? null : num(raw.amount),
         extrasAmount: (() => {
             const extras = raw.extrasAmount ?? raw.extras_amount;
@@ -237,18 +399,41 @@ export function tripFlightSegments(payload = {}) {
 }
 
 function shortPlace(value) {
-    const t = str(value).trim();
-    if (!t) return '—';
+    const raw = str(value).trim();
+    if (!raw) return '—';
+    const t = resolveAirportLabelFromQuery(raw) || raw;
     const cut = t.split(',')[0].trim();
     return cut.length > 22 ? `${cut.slice(0, 20)}…` : cut;
 }
 
-export function simulationRouteSummary(sim) {
-    const origin = shortPlace(sim.origin);
-    const destination = shortPlace(sim.destination);
-    const hubs = (sim.connections ?? []).map((c) => shortPlace(c.place)).filter((p) => p !== '—');
+function hopRouteSummary(hop) {
+    const origin = shortPlace(hop?.origin);
+    const destination = shortPlace(hop?.destination);
+    const hubs = (hop?.connections ?? []).map((c) => shortPlace(c.place)).filter((p) => p !== '—');
     if (!hubs.length) return `${origin} → ${destination}`;
     return [origin, ...hubs, destination].join(' → ');
+}
+
+export function simulationRouteSummary(sim) {
+    const kind = flightTripKind(sim);
+    const hops = flightHops(sim);
+    if (kind === 'multicity') {
+        const places = [];
+        for (const hop of hops) {
+            const origin = shortPlace(hop.origin);
+            const destination = shortPlace(hop.destination);
+            const hubs = (hop.connections ?? []).map((c) => shortPlace(c.place)).filter((p) => p !== '—');
+            if (!places.length) places.push(origin);
+            else if (places[places.length - 1] !== origin) places.push(origin);
+            places.push(...hubs, destination);
+        }
+        return places.filter((p, i) => p && (i === 0 || p !== places[i - 1])).join(' → ');
+    }
+    return hopRouteSummary({
+        origin: sim.origin,
+        destination: sim.destination,
+        connections: sim.connections
+    });
 }
 
 export function simulationLabelLine(sim) {
@@ -261,21 +446,26 @@ function filledConnections(list) {
 }
 
 export function connectionsCount(sim) {
-    const outbound = filledConnections(sim.connections).length;
-    const inbound = sim?.isRoundTrip ? filledConnections(sim.returnConnections).length : 0;
-    return outbound + inbound;
+    return flightHops(sim).reduce((n, hop) => n + filledConnections(hop.connections).length, 0);
 }
 
 export function connectionsCountLabel(sim) {
-    const outbound = filledConnections(sim.connections).length;
-    if (!sim.isRoundTrip) {
-        if (outbound === 0) return 'Direto';
-        return outbound === 1 ? '1 conexão' : `${outbound} conexões`;
+    const kind = flightTripKind(sim);
+    const hops = flightHops(sim);
+    if (kind === 'multicity') {
+        const total = hops.reduce((n, hop) => n + filledConnections(hop.connections).length, 0);
+        if (total === 0) return 'Direto · multidestino';
+        return total === 1 ? '1 escala · multidestino' : `${total} escalas · multidestino`;
     }
-    const inbound = filledConnections(sim.returnConnections).length;
+    const outbound = filledConnections(hops[0]?.connections ?? sim.connections).length;
+    if (kind !== 'roundtrip') {
+        if (outbound === 0) return 'Direto';
+        return outbound === 1 ? '1 escala' : `${outbound} escalas`;
+    }
+    const inbound = filledConnections(hops[1]?.connections ?? sim.returnConnections).length;
     if (outbound === 0 && inbound === 0) return 'Direto · ida e volta';
-    const ida = outbound === 0 ? 'Ida direta' : outbound === 1 ? '1 conexão ida' : `${outbound} conexões ida`;
-    const volta = inbound === 0 ? 'volta direta' : inbound === 1 ? '1 conexão volta' : `${inbound} conexões volta`;
+    const ida = outbound === 0 ? 'Ida direta' : outbound === 1 ? '1 escala ida' : `${outbound} escalas ida`;
+    const volta = inbound === 0 ? 'volta direta' : inbound === 1 ? '1 escala volta' : `${inbound} escalas volta`;
     return `${ida} · ${volta}`;
 }
 
@@ -283,12 +473,16 @@ export function duplicateFlightSimulation(sim) {
     const copy = normalizeFlightSimulation(sim);
     copy.id = crypto.randomUUID();
     if (copy.status === 'escolhida') copy.status = 'candidata';
-    copy.connections = copy.connections.map((c) => ({ ...c, id: crypto.randomUUID() }));
-    copy.returnConnections = copy.returnConnections.map((c) => ({ ...c, id: crypto.randomUUID() }));
-    if (copy.miles) copy.miles = { ...copy.miles, emissionId: null };
-    const trimmed = copy.label.trim();
-    if (trimmed && !trimmed.endsWith('(cópia)')) copy.label = `${trimmed} (cópia)`;
-    return copy;
+    copy.hops = copy.hops.map((hop) => ({
+        ...hop,
+        id: crypto.randomUUID(),
+        connections: hop.connections.map((c) => ({ ...c, id: crypto.randomUUID() }))
+    }));
+    const synced = normalizeFlightSimulation(copy);
+    if (synced.miles) synced.miles = { ...synced.miles, emissionId: null };
+    const trimmed = synced.label.trim();
+    if (trimmed && !trimmed.endsWith('(cópia)')) synced.label = `${trimmed} (cópia)`;
+    return synced;
 }
 
 export function sortFlightSimulations(list = []) {
@@ -303,13 +497,29 @@ export function sortFlightSimulations(list = []) {
 }
 
 export function connectionLegRows(sim) {
+    const kind = flightTripKind(sim);
+    const hops = flightHops(sim);
+    if (kind === 'multicity') {
+        return hops
+            .map((hop, index) => {
+                const stops = filledConnections(hop.connections).map((c) => shortPlace(c.place));
+                const route = hopRouteSummary(hop);
+                return {
+                    id: hop.id,
+                    leg: 'hop',
+                    hopIndex: index,
+                    label: stops.length ? `${route}` : route
+                };
+            })
+            .filter((row) => row.label && row.label !== '— → —');
+    }
     const rows = [];
-    const outbound = filledConnections(sim?.connections).map((c) => shortPlace(c.place));
+    const outbound = filledConnections(hops[0]?.connections ?? sim?.connections).map((c) => shortPlace(c.place));
     if (outbound.length) {
         rows.push({ id: 'outbound', leg: 'outbound', label: outbound.join(' → ') });
     }
-    if (sim?.isRoundTrip) {
-        const inbound = filledConnections(sim.returnConnections).map((c) => shortPlace(c.place));
+    if (kind === 'roundtrip') {
+        const inbound = filledConnections(hops[1]?.connections ?? sim.returnConnections).map((c) => shortPlace(c.place));
         if (inbound.length) {
             rows.push({ id: 'inbound', leg: 'inbound', label: inbound.join(' → ') });
         }
@@ -317,7 +527,19 @@ export function connectionLegRows(sim) {
     return rows;
 }
 
-export function googleFlightsSearchURL({ origin, destination, departsOn, returnOn }) {
+export function googleFlightsSearchURL({ origin, destination, departsOn, returnOn, hops, tripKind } = {}) {
+    if (tripKind === 'multicity' && Array.isArray(hops) && hops.length) {
+        const parts = ['Multi-city flights'];
+        for (const hop of hops) {
+            const from = str(hop.origin).trim();
+            const to = str(hop.destination).trim();
+            if (!from || !to) continue;
+            const day = str(hop.departsAt).slice(0, 10);
+            parts.push(day ? `${from} to ${to} on ${day}` : `${from} to ${to}`);
+        }
+        if (parts.length < 2) return null;
+        return `https://www.google.com/travel/flights?q=${encodeURIComponent(parts.join(' '))}`;
+    }
     const from = str(origin).trim();
     const to = str(destination).trim();
     if (!from || !to) return null;
@@ -327,4 +549,16 @@ export function googleFlightsSearchURL({ origin, destination, departsOn, returnO
     if (out) parts.push(`on ${out}`);
     if (back) parts.push(`returning ${back}`);
     return `https://www.google.com/travel/flights?q=${encodeURIComponent(parts.join(' '))}`;
+}
+
+export function googleFlightsSearchURLFromSim(sim) {
+    const current = normalizeFlightSimulation(sim ?? {});
+    return googleFlightsSearchURL({
+        origin: current.origin,
+        destination: current.destination,
+        departsOn: current.departsAt,
+        returnOn: current.tripKind === 'roundtrip' ? current.returnDepartsAt : null,
+        hops: current.hops,
+        tripKind: current.tripKind
+    });
 }

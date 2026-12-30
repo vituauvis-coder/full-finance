@@ -7,7 +7,11 @@ import {
     getDueDatesForExpenseListPeriod,
     isInstallmentDuePaidForCashOut
 } from '@motor/dinheiro/credit-installments.js';
-import { expenseListDisplayDueDate, filterExpenseRowsForListPeriod } from '@motor/dinheiro/expense-list-period.js';
+import {
+    expenseListDisplayDueDate,
+    filterExpenseRowsForListPeriod,
+    isCardInvoiceLinePaidInListPeriod
+} from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
 import { parseCashOutConfirmedPeriods } from '../../../lib/financePreferences';
 import type { Account, Movement, UserProfile } from '../../../lib/types/finance';
@@ -67,6 +71,19 @@ export function collectCardInvoiceCashOutPlans(
 
     for (const exp of inPeriod) {
         if (String(exp.accountId ?? '') !== String(cardId)) continue;
+        if (
+            isCardInvoiceLinePaidInListPeriod(
+                exp,
+                card,
+                startDate,
+                endDate,
+                userProfile,
+                now,
+                expenses
+            )
+        ) {
+            continue;
+        }
         let dues = getDueDatesForExpenseListPeriod(exp, card, now, userProfile, listPeriod) as Date[];
         if (!dues.length) {
             const single = expenseListDisplayDueDate(exp, card, startDate, endDate);

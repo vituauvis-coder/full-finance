@@ -12,9 +12,15 @@ function roundMoney(n: number): number {
 }
 
 export type CofrinhoSummary = {
+    /** Aportes líquidos (entradas − saídas), sem rendimento de caixinha. */
     totalContributed: number;
+    /** Soma de todos os aportes, sem descontar retiradas. */
+    totalGrossContributed: number;
+    /** Aportes + rendimento registado nas reconciliações mensais. */
     totalAccumulated: number;
+    /** Média dos aportes brutos por mês com movimento. */
     averageMonthlyContribution: number;
+    /** Soma de rendimento nas reconciliações mensais. */
     totalYield: number;
 };
 
@@ -92,6 +98,16 @@ export function cofrinhoBucketYieldThroughMonth(
     );
 }
 
+function totalGrossAllBuckets(
+    buckets: CofrinhoBucket[],
+    applications: CofrinhoApplication[],
+    expenses: Movement[]
+): number {
+    return roundMoney(
+        collectCofrinhoInflowEvents(buckets, applications, expenses).reduce((s, ev) => s + ev.amount, 0)
+    );
+}
+
 function averageGrossMonthlyContribution(
     buckets: CofrinhoBucket[],
     applications: CofrinhoApplication[],
@@ -105,6 +121,13 @@ function averageGrossMonthlyContribution(
     if (!active.length) return 0;
     const total = active.reduce((s, v) => s + v, 0);
     return roundMoney(total / active.length);
+}
+
+/** A linha do total já aportado só entra quando retiradas reduziram o saldo atual. */
+export function cofrinhoShowsGrossContributedHint(
+    summary: Pick<CofrinhoSummary, 'totalContributed' | 'totalGrossContributed'>
+): boolean {
+    return Math.abs((summary.totalGrossContributed ?? 0) - (summary.totalContributed ?? 0)) > 0.001;
 }
 
 /** KPIs do hero — mesma semântica que `useCofrinhosPageModel` + `cofrinhoHeroSummary`. */
@@ -123,11 +146,13 @@ export function cofrinhoHeroSummary(
         accounts,
         tripPayloadOutflows
     );
+    const totalGrossContributed = totalGrossAllBuckets(buckets, applications, expenses);
     const totalYield = totalYieldRegistered(monthlyBalances);
     const totalAccumulated = roundMoney(Math.max(0, totalContributed + totalYield));
 
     return {
         totalContributed,
+        totalGrossContributed,
         totalAccumulated,
         averageMonthlyContribution: averageGrossMonthlyContribution(buckets, applications, expenses),
         totalYield

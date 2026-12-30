@@ -20,6 +20,7 @@ import {
     sortedBankAccounts
 } from '../../lib/accounts';
 import { EXPENSE_LOAN_PAYMENT_VALUE, isLoanExpense } from '../../lib/loanExpense';
+import { normalizeInstitutionKey } from '@motor/dinheiro/account-uniqueness.js';
 import { useCategories } from '../../hooks/useCategories';
 import {
     CategoriesCatalogScope,
@@ -234,6 +235,16 @@ export function ExpenseFormModal({
 
     const nInst = Math.min(99, Math.max(1, parseInt(installments, 10) || 1));
     const paymentIsCredit = !!(selectedAcc && isCreditCardType(selectedAcc.type));
+    const sameNameCreditCard = useMemo(() => {
+        if (!selectedAcc || paymentIsCredit) return null;
+        const key = normalizeInstitutionKey(selectedAcc.name);
+        if (!key) return null;
+        return (
+            accounts.find(
+                (a) => isCreditCardType(a.type) && normalizeInstitutionKey(a.name) === key
+            ) ?? null
+        );
+    }, [accounts, paymentIsCredit, selectedAcc]);
     const showRecurrenceEditScope = useMemo(
         () => expenseShowsRecurrenceEditScope(editing, allExpenses),
         [editing, allExpenses]
@@ -646,6 +657,9 @@ export function ExpenseFormModal({
         try {
             if (editing) await updateExpense(editing.id, payload, { revision: editing.revision });
             else await createExpense(payload);
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('finance:data-changed'));
+            }
             await onSaved();
             onClose();
         } catch (err) {
@@ -928,6 +942,12 @@ export function ExpenseFormModal({
                         />
                     </FormField>
                 </FormGrid>
+                {sameNameCreditCard ? (
+                    <p className="expense-form-modal__hint">
+                        Compra no cartão: escolha {sameNameCreditCard.name} (crédito) para usar o
+                        fechamento da fatura.
+                    </p>
+                ) : null}
 
                 {loanCategory && paymentMethodId === EXPENSE_LOAN_PAYMENT_VALUE ? (
                     <FormField id="expense-loan-account" label="Conta de débito (empréstimo)">

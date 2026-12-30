@@ -32,7 +32,8 @@ export function buildCofrinhoSaidasExtratoMovements(input: CofrinhoSaidasMetrics
         base,
         input.monthlyBalances,
         input.buckets,
-        scope
+        scope,
+        input.accounts
     );
     const byExpenseId = new Map(input.allExpenses.map((e) => [String(e.id), e]));
     const filteredIds = new Set(input.filtered.map((e) => String(e.id)));
@@ -49,7 +50,11 @@ export function buildCofrinhoSaidasExtratoMovements(input: CofrinhoSaidasMetrics
             if (!exp || exp.isPaid === false) continue;
             if (!filteredIds.has(String(r.expenseId))) continue;
             seenExpenseIds.add(String(r.expenseId));
-            rows.push(exp);
+            rows.push(
+                r.title && r.title !== String(exp.description ?? '').trim()
+                    ? { ...exp, description: r.title }
+                    : exp
+            );
             continue;
         }
 

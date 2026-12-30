@@ -161,9 +161,12 @@ function TransporteSkeletonBody() {
                     <div className="transporte-page-header__inner">
                         <ViagensModuleChromeSkeleton title="Transportes" />
                         <div className="transporte-page-header__aside skeleton-viagens-transporte-aside">
-                            <div className="transporte-module-tabs skeleton-viagens-transporte-tabs">
-                                <Skeleton className="skeleton-viagens-transporte-tab" />
-                                <Skeleton className="skeleton-viagens-transporte-tab" />
+                            <div className="transporte-tabs-row">
+                                <div className="transporte-module-tabs skeleton-viagens-transporte-tabs">
+                                    <Skeleton className="skeleton-viagens-transporte-tab" />
+                                    <Skeleton className="skeleton-viagens-transporte-tab" />
+                                </div>
+                                <Skeleton className="skeleton-viagens-wallet-btn" />
                             </div>
                             <Skeleton className="skeleton-viagens-transporte-cta" />
                         </div>
@@ -176,10 +179,6 @@ function TransporteSkeletonBody() {
                             {Array.from({ length: 3 }, (_, i) => (
                                 <Skeleton key={i} className="skeleton-viagens-voos-stat" />
                             ))}
-                        </div>
-                        <div className="voos-resumo__col voos-resumo__col--miles">
-                            <Skeleton className="skeleton--line" style={{ width: '4.5rem', marginBottom: '0.55rem' }} />
-                            <Skeleton className="skeleton-viagens-wallet-block" />
                         </div>
                     </div>
                 </section>

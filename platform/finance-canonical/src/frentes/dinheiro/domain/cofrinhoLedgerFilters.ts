@@ -43,7 +43,10 @@ export function filterCofrinhoLedgerRows(rows: CofrinhoLedgerRow[], filters: Cof
         out = out.filter((r) => r.bucketId === filters.bucketId);
     }
     if (filters.accountId) {
-        out = out.filter((r) => !r.accountId || r.accountId === filters.accountId);
+        out = out.filter((r) => {
+            if (r.isYield) return r.accountId === filters.accountId;
+            return !r.accountId || r.accountId === filters.accountId;
+        });
     }
     return out;
 }

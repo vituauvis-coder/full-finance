@@ -1,6 +1,7 @@
 import { dayKey, inclusiveDayCount, parseDayKey } from '@motor/viagens/calendar-format.js';
 import { addDayKey } from '../utils/tripCalendar';
 import { sortHopsChronologically as sortHopsChronologicallyMotor } from '@motor/viagens/hops-chronology.js';
+import { flightHops, flightTripKind } from '@motor/viagens/flight-simulation.js';
 import type { TripDestination, TripFlightSegment, TripFlightSimulation, TripTimeScenario } from '../types';
 
 export type TripTimeHop = {
@@ -230,6 +231,23 @@ export function usableSimulations(segments: TripFlightSegment[]): TripFlightSimu
 }
 
 function hopFromSimulation(sim: TripFlightSimulation, linked: boolean): TripTimeHop[] {
+    const hopsOfSim = flightHops(sim) as Array<{
+        origin?: string;
+        destination?: string;
+        departsAt?: string | null;
+        arrivesAt?: string | null;
+    }>;
+    if (flightTripKind(sim) === 'multicity') {
+        return hopsOfSim.map((hop) => ({
+            id: hopId(),
+            kind: 'voo',
+            originCity: hop.origin?.trim() || 'Origem',
+            destinationCity: hop.destination?.trim() || 'Destino',
+            departsAt: hop.departsAt ?? null,
+            arrivesAt: hop.arrivesAt ?? null,
+            linkedFlightSimulationId: linked ? sim.id : null
+        }));
+    }
     const outbound: TripTimeHop = {
         id: hopId(),
         kind: 'voo',
@@ -240,7 +258,7 @@ function hopFromSimulation(sim: TripFlightSimulation, linked: boolean): TripTime
         linkedFlightSimulationId: linked ? sim.id : null
     };
     const hops = [outbound];
-    if (sim.returnDepartsAt || sim.returnArrivesAt) {
+    if (sim.isRoundTrip || sim.tripKind === 'roundtrip' || sim.returnDepartsAt || sim.returnArrivesAt) {
         hops.push({
             id: hopId(),
             kind: 'voo',

@@ -4,7 +4,7 @@ import {
     MONTH_NAMES,
     monthIndexFromPeriod,
     periodFromMonthIndex,
-    stepCivilMonth
+    stepCivilYear
 } from '../../lib/period';
 
 type Props = {
@@ -51,11 +51,10 @@ export function CivilPeriodTimeline({
     const yearLocked = lockCivilYear != null;
     const { classes } = resolveTimelineClasses(className);
 
-    const stepMonth = (delta: -1 | 1) => {
-        const next = stepCivilMonth(period, year, delta);
-        if (next.year === year && next.period === period) return;
-        onYearChange(next.year);
-        onPeriodChange(next.period);
+    const stepYear = (delta: -1 | 1) => {
+        const next = stepCivilYear(year, delta);
+        if (next === year) return;
+        onYearChange(next);
     };
 
     return (
@@ -67,14 +66,14 @@ export function CivilPeriodTimeline({
         >
             <div
                 className={`civil-period-timeline__year-stepper${yearScopeActive ? ' is-year-scope' : ''}`}
-                aria-label="Navegar mês a mês"
+                aria-label="Navegar ano a ano"
             >
                 {!yearLocked ? (
                     <button
                         type="button"
                         className="civil-period-timeline__year-btn"
-                        aria-label="Mês anterior"
-                        onClick={() => stepMonth(-1)}
+                        aria-label="Ano anterior"
+                        onClick={() => stepYear(-1)}
                     >
                         ‹
                     </button>
@@ -101,8 +100,8 @@ export function CivilPeriodTimeline({
                     <button
                         type="button"
                         className="civil-period-timeline__year-btn"
-                        aria-label="Próximo mês"
-                        onClick={() => stepMonth(1)}
+                        aria-label="Próximo ano"
+                        onClick={() => stepYear(1)}
                     >
                         ›
                     </button>

@@ -26,6 +26,8 @@ export type CofrinhoApplication = {
     amount?: number;
     accountId?: string;
     createdAt?: string;
+    sourceExpenseId?: string;
+    allocatedExpenseId?: string;
 };
 
 export type CofrinhoBucketGoal = {

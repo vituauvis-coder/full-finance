@@ -1,6 +1,9 @@
 import {
     accumulationFigures,
+    buildMonthlyPlanRows,
     contributionMonthKeys,
+    expenseLaunchView,
+    fundingFigures,
     paidAmount
 } from '@motor/viagens/trip-budget-flow.js';
 import { forecast } from '@motor/viagens/trip-reserve-pace-engine.js';
@@ -298,6 +301,43 @@ export function sumBudgetCaps(draft: TripDraft): number {
     return total;
 }
 
+function roundMoney(n: number): number {
+    return Math.round(n * 100) / 100;
+}
+
+/** Meta usa o maior valor entre teto e comprometido em cada categoria com teto. */
+export function accumulationBudgetFromCaps(rows: { cap: number; used: number }[]): number {
+    let total = 0;
+    for (const row of rows) {
+        if (!(row.cap > 0)) continue;
+        total += Math.max(row.cap, Math.max(0, Number(row.used) || 0));
+    }
+    return roundMoney(total);
+}
+
+function categoryCapUsedRows(draft: TripDraft): { cap: number; used: number }[] {
+    const tripRef = { payload: draft.payload, budgetCaps: draft.budgetCaps };
+    const rows: { cap: number; used: number }[] = [];
+    for (const def of visibleBuiltinOrcamentoCategories(draft.payload)) {
+        rows.push({
+            cap: capAmount(draft, def.id),
+            used: expensesSpent(tripRef, { category: def.id })
+        });
+    }
+    const custom = draft.payload.budgetCustomCategories ?? draft.payload.budget_custom_categories ?? [];
+    for (const c of custom) {
+        rows.push({
+            cap: capAmount(draft, c.id),
+            used: expensesSpent(tripRef, { customCategoryId: c.id })
+        });
+    }
+    return rows;
+}
+
+export function sumAccumulationBudget(draft: TripDraft): number {
+    return accumulationBudgetFromCaps(categoryCapUsedRows(draft));
+}
+
 export type TripCofrinhoMeta = {
     aportes: number;
     gastosCofrinho: number;
@@ -377,6 +417,7 @@ export function buildOrcamentoSnapshot(
 ) {
     const goal = tripGoal(draft.payload);
     const totalCaps = sumBudgetCaps(draft);
+    const accumulationBudget = sumAccumulationBudget(draft);
     const goalFromCaps = goal <= 0 && totalCaps > 0;
     const financeLines = opts.financeMovements ?? [];
     const financeCofrinho = hasFinanceCofrinhoLines(financeLines)
@@ -416,7 +457,7 @@ export function buildOrcamentoSnapshot(
         .reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
     const saldoDisponivel = meta?.remaining ?? cofrinhoRemaining;
     const accumulation = accumulationFigures({
-        totalCaps,
+        totalCaps: accumulationBudget,
         expenses: tripExpenses,
         saldoDisponivel,
         usadoViagem,
@@ -429,6 +470,17 @@ export function buildOrcamentoSnapshot(
     });
     const monthlyNeed =
         contributionKeys.length > 0 ? accumulation.faltaJuntar / contributionKeys.length : 0;
+    const funding = fundingFigures({
+        expenses: tripExpenses,
+        cardAccountFor,
+        retiradaEfetiva: usadoViagem
+    });
+    const budgetPay = paidToPayForTripExpenses(tripExpenses, financeByTripExpense, cardAccounts);
+    const availableToSpend = Math.round(Math.max(0, totalCaps - spentTotal) * 100) / 100;
+    const accumulationPct =
+        accumulation.meta > 0
+            ? Math.min(100, Math.round((accumulation.acumulado / accumulation.meta) * 100))
+            : 0;
     const effectiveGoal = accumulation.meta;
     const stillToSave = accumulation.faltaJuntar;
     const spentVsGoalPct =
@@ -440,7 +492,20 @@ export function buildOrcamentoSnapshot(
         goal: effectiveGoal,
         deposits: deposits.length ? deposits : depositsForForecast(draft.payload),
         startsOn: draft.startsOn,
-        now
+        now,
+        remaining: accumulation.faltaJuntar,
+        contributionKeys
+    });
+    const monthlyPlan = buildMonthlyPlanRows({
+        expenses: tripExpenses,
+        financeLines,
+        depositsByMonth: depositsByMonthKey(deposits),
+        contributionMonthKeys: contributionKeys,
+        monthlyNeed,
+        currentMonthKey: pace.currentMonthKey,
+        startsOn: draft.startsOn,
+        endsOn: draft.endsOn,
+        cardAccountFor
     });
 
     const categoryRows = visibleBuiltinOrcamentoCategories(draft.payload).map((def) => {
@@ -455,7 +520,7 @@ export function buildOrcamentoSnapshot(
             financeByTripExpense,
             cardAccounts
         );
-        const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+        const pct = cap > 0 ? Math.round((used / cap) * 100) : 0;
         const label = orcamentoCategoryLabel(draft.payload, def.id, def.label);
         const icon = orcamentoCategoryIcon(draft.payload, def.id);
         const color = orcamentoCategoryColor(draft.payload, def.id);
@@ -475,7 +540,7 @@ export function buildOrcamentoSnapshot(
             financeByTripExpense,
             cardAccounts
         );
-        const pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+        const pct = cap > 0 ? Math.round((used / cap) * 100) : 0;
         categoryRows.push({
             id: c.id as OrcamentoCategoryId,
             label: c.label || c.id,
@@ -504,6 +569,12 @@ export function buildOrcamentoSnapshot(
         cofrinhoRemaining,
         stillToSave,
         accumulation,
+        funding,
+        paidTotal: budgetPay.paid,
+        toPayTotal: budgetPay.toPay,
+        availableToSpend,
+        accumulationPct,
+        monthlyPlan,
         spentTotal,
         expensePay,
         spentVsGoalPct,
@@ -527,6 +598,8 @@ export function buildOrcamentoSnapshot(
         cofrinhoAportesTotal
     };
 }
+
+export { expenseLaunchView };
 
 export function patchDeposits(
     draft: TripDraft,

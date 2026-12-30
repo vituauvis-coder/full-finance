@@ -175,9 +175,11 @@ export function DashboardMonthLedger({
                 return (m as ExpenseInstallmentTableRow).__instParcelPaid ? 'Pago' : 'Pendente';
             }
             const acc = resolveExpenseMovementAccount(m, accounts);
-            return expenseRowAppearsPaid(m, acc, userProfile, listPeriod) ? 'Pago' : 'Pendente';
+            return expenseRowAppearsPaid(m, acc, userProfile, listPeriod, undefined, expenses)
+                ? 'Pago'
+                : 'Pendente';
         },
-        [accounts, userProfile, listPeriod]
+        [accounts, userProfile, listPeriod, expenses]
     );
 
     const onOpenLedgerItem = useCallback(

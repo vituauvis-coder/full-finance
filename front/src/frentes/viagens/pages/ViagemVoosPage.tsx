@@ -15,14 +15,23 @@ import { TerrestreHeaderCta } from '../components/transporte/TerrestreHeaderCta'
 import { TerrestreResumo } from '../components/transporte/TerrestreResumo';
 import { TransporteModuleTabs } from '../components/transporte/TransporteModuleTabs';
 import { TransporteTerrestrePanel } from '../components/transporte/TransporteTerrestrePanel';
+import { CarteiraPop } from '../components/voos/CarteiraPop';
 import { VoosListaHeroBar } from '../components/voos/VoosListaHeroBar';
 import { VoosResumo } from '../components/voos/VoosResumo';
+import { MaterialIcon } from '../../../components/icons/MaterialIcon';
 import { VoosSimulationsPanel } from '../components/voos/VoosSimulationsPanel';
 import { useProgramsForLedger } from '../hooks/useProgramsForLedger';
+import { useTaxFxQuotes } from '../hooks/useTaxFxQuotes';
 import { useTripAutosave } from '../hooks/useTripAutosave';
 import { useVoosWallet } from '../hooks/useVoosWallet';
 import type { MilesProgram } from '../pages/pontos/pontos-format';
-import type { Trip, TripFlightSegment, TripFlightSimulation, TripGroundTransport } from '../types';
+import type {
+    Trip,
+    TripFinanceMovementLine,
+    TripFlightSegment,
+    TripFlightSimulation,
+    TripGroundTransport
+} from '../types';
 
 type VoosEditTarget = { segmentId: string; simulationId: string };
 import '../../dashboard/styles/dashboard-tokens.css';
@@ -51,7 +60,9 @@ export function ViagemVoosPage() {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
     const { pathname } = useLocation();
-    const { trip, draft, error, saveError, saving, loading: tripLoading, onDraftChange } = useTripAutosave(tripId);
+    const { trip, draft, error, saveError, saving, loading: tripLoading, onDraftChange, financeMovements } =
+        useTripAutosave(tripId);
+    const { quotes } = useTaxFxQuotes();
     const { showPageSkeleton } = useTripPageSkeleton(tripLoading);
     const draftRef = useRef(draft);
     draftRef.current = draft;
@@ -70,6 +81,7 @@ export function ViagemVoosPage() {
     );
     const programsForLedger = useProgramsForLedger(programs, programs.length > 0);
     const [voosFocusEdit, setVoosFocusEdit] = useState<VoosEditTarget | null>(null);
+    const [carteiraOpen, setCarteiraOpen] = useState(false);
     const terrestreAddRef = useRef<(() => void) | null>(null);
 
     const commitFlightSegments = useCallback(
@@ -185,7 +197,19 @@ export function ViagemVoosPage() {
                                 <div className="transporte-page-header__inner">
                                     {transportChrome}
                                     <div className="transporte-page-header__aside">
-                                        <TransporteModuleTabs tripId={trip.id} />
+                                        <div className="transporte-tabs-row">
+                                            <TransporteModuleTabs tripId={trip.id} />
+                                            <button
+                                                type="button"
+                                                className={`transporte-wallet-btn${carteiraOpen ? ' is-on' : ''}`}
+                                                aria-label="Abrir carteira"
+                                                aria-pressed={carteiraOpen}
+                                                title="Carteira"
+                                                onClick={() => setCarteiraOpen(true)}
+                                            >
+                                                <MaterialIcon name="account_balance_wallet" variant="app" opticalSize={22} />
+                                            </button>
+                                        </div>
                                         {!isTerrestre ? (
                                             <VoosListaHeroBar
                                                 placement="header"
@@ -204,15 +228,10 @@ export function ViagemVoosPage() {
                                 </div>
                             </section>
                             {!isTerrestre ? (
-                                <section className="transporte-hero" aria-label="Resumo de passagens e carteira">
+                                <section className="transporte-hero" aria-label="Resumo de passagens">
                                     <VoosResumo
-                                        tripId={trip.id}
                                         payload={draft.payload}
-                                        programs={programs}
                                         programsForLedger={programsForLedger}
-                                        walletLoading={walletLoading}
-                                        walletError={walletError}
-                                        onWalletReload={reloadWallet}
                                     />
                                 </section>
                             ) : null}
@@ -220,6 +239,8 @@ export function ViagemVoosPage() {
                                 <TransporteTerrestreHome
                                     draft={draft}
                                     draftRef={draftRef}
+                                    financeMovements={financeMovements}
+                                    quotes={quotes}
                                     onDraftChange={onDraftChange}
                                     registerAddRef={terrestreAddRef}
                                 />
@@ -236,6 +257,17 @@ export function ViagemVoosPage() {
                             )}
                         </>
                     )}
+                    <CarteiraPop
+                        open={carteiraOpen}
+                        tripId={trip.id}
+                        payload={draft.payload}
+                        programs={programs}
+                        programsForLedger={programsForLedger}
+                        walletLoading={walletLoading}
+                        walletError={walletError}
+                        onWalletReload={reloadWallet}
+                        onClose={() => setCarteiraOpen(false)}
+                    />
                 </div>
             </div>
         </ViagensPortalSection>
@@ -289,27 +321,33 @@ function VoosList({
 function TransporteTerrestreHome({
     draft,
     draftRef,
+    financeMovements,
+    quotes,
     onDraftChange,
     registerAddRef
 }: {
     draft: TripDraft;
     draftRef: MutableRefObject<TripDraft | null>;
+    financeMovements: TripFinanceMovementLine[];
+    quotes: ReturnType<typeof useTaxFxQuotes>['quotes'];
     onDraftChange: (draft: TripDraft) => void;
     registerAddRef: MutableRefObject<(() => void) | null>;
 }) {
     const payload = draft.payload;
-    const rows = normalizeGroundTransports(payload);
-    const terrestreTotal = rows.reduce((s, r) => s + Math.max(0, Number(r.amount ?? 0) || 0), 0);
 
     return (
         <div className="voos-home terrestre-stack">
-            <section className="transporte-hero transporte-hero--terrestre" aria-label="Orçamento transportes">
-                <TerrestreResumo draft={draft} terrestreTotal={terrestreTotal} count={rows.length} />
+            <section className="transporte-hero transporte-hero--terrestre" aria-label="Resumo financeiro">
+                <TerrestreResumo draft={draft} financeMovements={financeMovements} />
             </section>
             <TransporteTerrestrePanel
                 draft={draft}
                 payload={payload}
                 destinations={payload.destinations ?? []}
+                expenses={payload.expenses ?? []}
+                travelers={payload.tripIdentity?.travelers ?? payload.trip_identity?.travelers ?? []}
+                financeMovements={financeMovements}
+                quotes={quotes}
                 registerAddRef={registerAddRef}
                 onChange={(mutate) => {
                     const current = draftRef.current;
@@ -318,7 +356,7 @@ function TransporteTerrestreHome({
                     const next = typeof mutate === 'function' ? mutate(prev) : mutate;
                     onDraftChange({
                         ...current,
-                        payload: { ...current.payload, ground_transports: next, legs: [] }
+                        payload: { ...current.payload, ground_transports: next }
                     });
                 }}
             />

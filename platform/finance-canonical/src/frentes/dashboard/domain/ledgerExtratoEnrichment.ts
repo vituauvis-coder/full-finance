@@ -309,7 +309,7 @@ export function applyOfficialLedgerPaymentPresentation(
         return;
     }
 
-    const appearsPaid = expenseRowAppearsPaid(exp, acc, userProfile, listPeriod, now);
+    const appearsPaid = expenseRowAppearsPaid(exp, acc, userProfile, listPeriod, now, expenses);
     const settled = expenseSettledInCashAccount(exp, acc, userProfile, listPeriod, now);
     const estornoSettled = payrollLoanExpenseSettledWithEstorno(
         exp,

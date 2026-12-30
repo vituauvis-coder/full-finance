@@ -22,3 +22,22 @@ test('buildTripCofrinhoMeta soma rendimento ao saldo do cofrinho', () => {
     assert.equal(meta.rendimento, 5);
     assert.equal(meta.remaining, 905);
 });
+
+test('buildTripCofrinhoMeta soma rendimento quando referenceMonth vem como Date', () => {
+    const meta = buildTripCofrinhoMeta(
+        [
+            { ledgerKind: 'aporte', amount: 11220.88 },
+            { ledgerKind: 'gasto_cofrinho', amount: 1988.88 }
+        ],
+        [
+            {
+                bucketId: 'b1',
+                referenceMonth: new Date(2026, 10, 1),
+                principalAmount: 11220.88,
+                balanceWithYield: 11841
+            }
+        ]
+    );
+    assert.equal(meta.rendimento, 620.12);
+    assert.equal(meta.remaining, 9852.12);
+});

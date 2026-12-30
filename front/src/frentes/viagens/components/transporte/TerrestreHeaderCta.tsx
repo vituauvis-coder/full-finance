@@ -13,7 +13,7 @@ export function TerrestreHeaderCta({ onAdd }: Props) {
                 onClick={onAdd}
             >
                 <MaterialIcon name="add" variant="app" />
-                Adicionar
+                Adicionar trecho
             </button>
         </div>
     );

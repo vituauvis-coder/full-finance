@@ -46,19 +46,21 @@
     min-height: calc(100dvh - 3.5rem);
 }
 
-/* Orçamento: colunas com mesma altura e scroll próprio (não competir com .page-content) */
+/* Orçamento: cabeçalho fixo; a página inteira rola em .orc-workspace */
 .page-content.page-content--dashboard-modern:has(#viagens-page.viagens-page--ficha .orc-workspace) {
     overflow: hidden;
     display: flex;
     flex-direction: column;
     min-height: 0;
+    height: 100%;
+    max-height: 100%;
     padding-top: 0.5rem;
     padding-bottom: 0.15rem;
 }
 
 .page-content.page-content--dashboard-modern:has(#viagens-page.viagens-page--ficha .orc-workspace) .screen-swap {
     flex: 1 1 auto;
-    min-height: calc(100dvh - 2.75rem);
+    min-height: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -73,9 +75,12 @@
 }
 
 #viagens-page.viagens-page--ficha:has(.orc-workspace) {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
+    padding-bottom: 0;
 }
 
 #viagens-page.viagens-page--ficha:has(.orc-workspace) .viagens-root,
@@ -83,6 +88,10 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
+}
+
+#viagens-page.viagens-page--ficha:has(.orc-workspace) .viagens-ficha {
+    padding-bottom: 0;
 }
 
 #viagens-page.viagens-page--ficha:has(.orc-workspace) .viagens-ficha__header {

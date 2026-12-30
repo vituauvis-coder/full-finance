@@ -1,6 +1,6 @@
 import { AIRPORTS_CATALOG } from './airports-catalog.js';
 import { AIRPORT_COORDS } from './airport-coords.js';
-import { sortFlightSimulations, tripFlightSegments } from './flight-simulation.js';
+import { flightHops, flightTripKind, sortFlightSimulations, tripFlightSegments } from './flight-simulation.js';
 import { isHomeDestination, isHomeName, routeStops } from './trip-places.js';
 import { effectiveStatus } from './trips-engine.js';
 import { offsetArcCoordinates } from './atlas-route-geometry.js';
@@ -36,7 +36,10 @@ const PLACE_ALIASES = {
     tokyo: 'NRT',
     toquio: 'NRT',
     'tóquio': 'NRT',
-    recife: 'REC'
+    recife: 'REC',
+    praga: 'PRG',
+    prague: 'PRG',
+    praha: 'PRG'
 };
 
 function homeAirportPoint() {
@@ -157,6 +160,29 @@ function simReturnPoints(sim, destinations) {
     add(sim.destination);
     for (const c of sim.returnConnections ?? []) add(c.place);
     add(sim.origin);
+    return pts;
+}
+
+function simHopPoints(hop, destinations) {
+    const pts = [];
+    const add = (place) => {
+        const p = resolveFlightPlace(place, destinations);
+        if (!p) return;
+        const last = pts[pts.length - 1];
+        if (last && samePoint(last, p)) return;
+        pts.push(p);
+    };
+    add(hop.origin);
+    for (const c of hop.connections ?? []) add(c.place);
+    add(hop.destination);
+    return pts;
+}
+
+function simMulticityPoints(sim, destinations) {
+    let pts = [];
+    for (const hop of flightHops(sim)) {
+        pts = mergePointLists(pts, simHopPoints(hop, destinations));
+    }
     return pts;
 }
 
@@ -302,6 +328,10 @@ export function tripFlightPaths(trip) {
 
     let ida = [];
     for (const sim of chosen) {
+        if (flightTripKind(sim) === 'multicity') {
+            ida = mergePointLists(ida, simMulticityPoints(sim, destinations));
+            continue;
+        }
         ida = mergePointLists(ida, simOutboundPoints(sim, destinations));
     }
     if (ida.length && !startsNearHome(ida[0])) {
@@ -310,7 +340,7 @@ export function tripFlightPaths(trip) {
 
     let volta = [];
     for (const sim of chosen) {
-        if (!sim.isRoundTrip) continue;
+        if (flightTripKind(sim) !== 'roundtrip') continue;
         volta = mergePointLists(volta, simReturnPoints(sim, destinations));
     }
 

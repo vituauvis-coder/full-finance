@@ -371,6 +371,10 @@
     line-height: 1.22;
     letter-spacing: 0.01em;
     opacity: 0.92;
+    color: var(--dash-text-tertiary, var(--text-muted));
+}
+
+#cofrinhos-page .cofrinhos-summary-metrics--stack .movement-summary-card:has(.cofrinhos-summary__value--yield) .card-metric-hint {
     color: color-mix(in srgb, #4ade80 62%, var(--dash-text-tertiary, var(--text-muted)));
 }
 
@@ -882,8 +886,8 @@
 /* —— Extrato unificado (página) —— */
 .cofrinhos-ledger {
     --cofrinhos-ledger-col-gap: 0.65rem;
-    --cofrinhos-ledger-cols: 3.65rem minmax(5rem, 0.92fr) minmax(6.25rem, 1.3fr) 5.15rem minmax(4.25rem, 0.88fr)
-        minmax(4.65rem, max-content) 1.85rem;
+    --cofrinhos-ledger-cols: 6rem minmax(5rem, 0.92fr) minmax(6.25rem, 1.3fr) 5.15rem minmax(4.25rem, 0.88fr)
+        minmax(4.65rem, max-content) 3.5rem;
     padding: 0.9rem 1rem 1rem;
     border-radius: var(--dash-surface-radius);
     border: 1px solid var(--dash-surface-border);
@@ -1242,12 +1246,17 @@
 }
 
 .cofrinhos-ledger__dot {
-    flex-shrink: 0;
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--cofrinho-accent, var(--cofrinhos-accent)) 78%, var(--dash-text-primary));
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cofrinho-accent, var(--cofrinhos-accent)) 18%, transparent);
+    display: block;
+    flex: 0 0 0.5rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    min-width: 0.5rem;
+    min-height: 0.5rem;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    align-self: center;
+    background: var(--cofrinho-accent, var(--cofrinhos-accent, #8b5cf6));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--cofrinho-accent, var(--cofrinhos-accent, #8b5cf6)) 32%, transparent);
 }
 
 .cofrinhos-ledger__bucket-name {
@@ -1265,6 +1274,10 @@
     font-variant-numeric: tabular-nums;
     color: var(--dash-text-secondary, var(--text-muted, #6b7280));
     white-space: nowrap;
+}
+
+.cofrinhos-ledger .cofrinho-statement__ref {
+    overflow: hidden;
 }
 
 .cofrinhos-ledger__flow-icon {
@@ -1294,6 +1307,7 @@
 }
 
 .cofrinhos-ledger__edit,
+.cofrinhos-ledger__transfer,
 .cofrinhos-ledger__delete {
     display: inline-flex;
     align-items: center;
@@ -1311,13 +1325,16 @@
 }
 
 .cofrinhos-ledger__row:hover .cofrinhos-ledger__edit,
+.cofrinhos-ledger__row:hover .cofrinhos-ledger__transfer,
 .cofrinhos-ledger__row:hover .cofrinhos-ledger__delete,
 .cofrinhos-ledger__edit:focus-visible,
+.cofrinhos-ledger__transfer:focus-visible,
 .cofrinhos-ledger__delete:focus-visible {
     opacity: 1;
 }
 
 .cofrinhos-ledger__edit:hover,
+.cofrinhos-ledger__transfer:hover,
 .cofrinhos-ledger__delete:hover {
     background: color-mix(in srgb, var(--dash-surface-border) 80%, transparent);
     color: var(--dash-text-primary);
@@ -1337,8 +1354,8 @@
     }
 
     #cofrinhos-page .cofrinhos-ledger {
-        --cofrinhos-ledger-cols: 3.35rem minmax(4.25rem, 1fr) minmax(4.85rem, 1.25fr) 0 minmax(3.85rem, 0.82fr)
-            minmax(4rem, max-content) 1.35rem;
+        --cofrinhos-ledger-cols: 5.85rem minmax(4.25rem, 1fr) minmax(4.85rem, 1.25fr) 0 minmax(3.85rem, 0.82fr)
+            minmax(4rem, max-content) 3.3rem;
     }
 
     .cofrinhos-ledger__header span:nth-child(4),

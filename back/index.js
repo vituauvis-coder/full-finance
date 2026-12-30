@@ -470,6 +470,19 @@ async function assertTripAccess(userId, tripId) {
     }
 }
 
+/** Saída de Viagens lançada em Saídas entra no orçamento da ficha. */
+async function importTripBudgetAfterExpenseWrite(expense) {
+    const tripId = String(expense?.tripId ?? expense?.trip_id ?? '').trim();
+    const category = String(expense?.category ?? '').trim();
+    if (!tripId || category.toLowerCase() !== 'viagens') return;
+    try {
+        const { persistImportedTripFinanceExpenses } = await import('./trip-finance-sync.js');
+        await persistImportedTripFinanceExpenses(tripId);
+    } catch (e) {
+        console.warn('import trip budget from expense', e?.message ?? e);
+    }
+}
+
 /** Série formal (`recurrence_group_id`): 1 cobrança por linha — nunca `installment_count` ≥ 2. */
 function normalizeMonthlySeriesExpenseFields(row) {
     const gid = row?.recurrenceGroupId ?? row?.recurrence_group_id;
@@ -1885,6 +1898,7 @@ app.post('/api/expenses', requireAuth, withWriteIdempotency('POST /api/expenses'
             if (!createData.paidFromCofrinho) {
                 await addLedgerEntryForMovement(uid, row, 'expense');
             }
+            await importTripBudgetAfterExpenseWrite(row);
             return normalizeMovement(row);
         });
         await safeUpsertBalanceSnapshot(uid);
@@ -2449,6 +2463,7 @@ const putExpenseHandler = async (req, res) => {
             updated?.recurrenceGroupId != null ? String(updated.recurrenceGroupId).trim() : '';
         if (gidAfter) await normalizeRecurrenceGroupInstallmentCounts(uid, gidAfter);
 
+        await importTripBudgetAfterExpenseWrite(updated);
         await safeUpsertBalanceSnapshot(uid);
         res.json(normalizeMovement(updated));
     } catch (e) {

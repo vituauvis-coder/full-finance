@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MaterialIcon } from '../../../../components/icons/MaterialIcon';
+import { flightTripKind, flightTripKindLabel, simulationRouteSummary } from '@motor/viagens/flight-simulation.js';
 import { formatFlightSchedule } from '../../domain/flightDisplay';
 import {
     hopsFromFlightPicks,
@@ -143,8 +144,10 @@ export function TripSimuladorFlightPickerSheet({ open, scenario, segments, onCha
                                                     />
                                                     <span className="viagens-sim-voos-pick__option-main">
                                                         <span className="viagens-sim-voos-pick__route">
-                                                            {sim.origin} → {sim.destination}
-                                                            {sim.isRoundTrip ? ' (ida e volta)' : ''}
+                                                            {simulationRouteSummary(sim)}
+                                                            {flightTripKind(sim) !== 'oneway'
+                                                                ? ` (${flightTripKindLabel(sim).toLowerCase()})`
+                                                                : ''}
                                                         </span>
                                                         <span className="viagens-sim-voos-pick__schedule">
                                                             {formatFlightSchedule(sim.departsAt, sim.arrivesAt)}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     buildFinanceExpenseDraft,
+    buildTripExpenseFromFinance,
     FINANCE_TRIP_CATEGORY,
     financeTripSubcategory,
     tripExpenseSubcategory
@@ -91,6 +92,44 @@ test('buildFinanceExpenseDraft exige conta e valor no cartão', () => {
     );
 });
 
+test('confirmar origem cofrinho no payload não altera o draft financeiro do cartão', () => {
+    const before = buildFinanceExpenseDraft(
+        {
+            id: 'e-origem',
+            amount: 900,
+            paymentMethod: 'credit_card',
+            accountId: 'card-1',
+            installments: 3,
+            description: 'Hotel teste',
+            spentOn: '2026-12-07',
+            paidFromCofrinho: false
+        },
+        'trip-1',
+        { tripTitle: 'Viagem teste' }
+    );
+    const after = buildFinanceExpenseDraft(
+        {
+            id: 'e-origem',
+            amount: 900,
+            paymentMethod: 'credit_card',
+            accountId: 'card-1',
+            installments: 3,
+            description: 'Hotel teste',
+            spentOn: '2026-12-07',
+            paidFromCofrinho: false,
+            fundingSource: 'cofrinho',
+            fundingConfirmed: true,
+            installmentFunding: { '1': 'cofrinho', '2': 'cofrinho', '3': 'cofrinho' }
+        },
+        'trip-1',
+        { tripTitle: 'Viagem teste' }
+    );
+    assert.deepEqual(after, before);
+    assert.equal(after.paidFromCofrinho, false);
+    assert.equal(after.isPaid, false);
+    assert.equal(after.tripExpenseId, 'e-origem');
+});
+
 test('buildFinanceExpenseDraft cartão ignora paidFromCofrinho (deve espelhar na fatura)', () => {
     const draft = buildFinanceExpenseDraft(
         {
@@ -136,4 +175,58 @@ test('buildFinanceExpenseDraft cartão usa nome da viagem como subcategoria', ()
     assert.equal(draft.tripId, 'trip-abc');
     assert.equal(draft.tripExpenseId, 'e1');
     assert.equal(draft.isPaid, false);
+});
+
+test('buildTripExpenseFromFinance espelha Pix pago do cofrinho em Extras', () => {
+    const line = buildTripExpenseFromFinance(
+        {
+            id: 'fin-passagens',
+            amount: 7668.36,
+            description: 'Passagens China',
+            date: '2026-12-25',
+            accountId: 'mp-1',
+            accountType: 'conta_corrente',
+            paidFromCofrinho: true,
+            installmentCount: 1
+        },
+        'te-passagens'
+    );
+    assert.ok(line);
+    assert.equal(line.id, 'te-passagens');
+    assert.equal(line.amount, 7668.36);
+    assert.equal(line.category, 'extras');
+    assert.equal(line.description, 'Passagens China');
+    assert.equal(line.spentOn, '2026-12-25');
+    assert.equal(line.paymentMethod, 'pix');
+    assert.equal(line.installments, 1);
+    assert.equal(line.accountId, 'mp-1');
+    assert.equal(line.financeExpenseId, 'fin-passagens');
+    assert.equal(line.paidFromCofrinho, true);
+    assert.equal(line.fundingSource, 'cofrinho');
+});
+
+test('buildTripExpenseFromFinance cartão usa parcelas e não marca cofrinho como Pix', () => {
+    const line = buildTripExpenseFromFinance(
+        {
+            id: 'fin-card',
+            amount: 3605,
+            description: 'Pontos Esfera',
+            date: new Date('2026-11-18T12:00:00Z'),
+            accountId: 'card-1',
+            accountType: 'cartao_credito',
+            installmentCount: 12,
+            paidFromCofrinho: false
+        },
+        'te-card'
+    );
+    assert.ok(line);
+    assert.equal(line.paymentMethod, 'credit_card');
+    assert.equal(line.installments, 12);
+    assert.equal(line.paidFromCofrinho, false);
+    assert.equal(line.spentOn, '2026-11-18');
+});
+
+test('buildTripExpenseFromFinance recusa valor inválido ou id vazio', () => {
+    assert.equal(buildTripExpenseFromFinance({ id: 'fin-1', amount: 0 }, 'te-1'), null);
+    assert.equal(buildTripExpenseFromFinance({ id: 'fin-1', amount: 10 }, ''), null);
 });

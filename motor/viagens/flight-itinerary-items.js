@@ -1,7 +1,7 @@
 /** Prefix dos itens de voo injetados no planner a partir da simulação escolhida. */
 export const FLIGHT_ITEM_PREFIX = 'rote-flight-';
 
-const MANAGED_FLIGHT_SUFFIX_RE = /-(ida|volta)-(partida|chegada)$/;
+const MANAGED_FLIGHT_SUFFIX_RE = /-(ida|volta|t\d+)-(partida|chegada)$/;
 
 export function isManagedFlightItemId(id) {
     const s = String(id ?? '');

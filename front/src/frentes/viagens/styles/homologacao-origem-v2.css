@@ -1,0 +1,132 @@
+#viagens-page.viagens-page--ficha:has(.homolog-origem) {
+    min-height: 100vh;
+}
+
+.homolog-origem {
+    padding: 20px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.homolog-origem__banner {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    border: 1px solid color-mix(in srgb, var(--v-turquesa, #2aa8a0) 35%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--v-turquesa, #2aa8a0) 8%, transparent);
+}
+
+.homolog-origem__kicker {
+    margin: 0 0 4px;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--v-legenda, #5b6b73);
+}
+
+.homolog-origem__banner h1 {
+    margin: 0 0 6px;
+    font-size: 1.35rem;
+}
+
+.homolog-origem__banner p {
+    margin: 0;
+    max-width: 46rem;
+}
+
+.homolog-origem__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.homolog-origem__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+}
+
+.homolog-origem__actions button {
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 14px;
+    background: var(--v-tinta, #16343c);
+    color: #fff;
+    cursor: pointer;
+}
+
+.homolog-origem__guide {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--v-tinta, #16343c) 12%, transparent);
+}
+
+.homolog-origem__guide h2 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+}
+
+.homolog-origem__guide ul {
+    margin: 0;
+    padding-left: 1.15rem;
+}
+
+.homolog-origem__guide li + li {
+    margin-top: 4px;
+}
+
+.homolog-origem__live {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+}
+
+.homolog-origem__live div {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--v-tinta, #16343c) 5%, transparent);
+}
+
+.homolog-origem__live span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--v-legenda, #5b6b73);
+}
+
+.homolog-origem__live strong {
+    font-size: 1rem;
+}
+
+.homolog-origem__finance {
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--v-tinta, #16343c) 12%, transparent);
+}
+
+.homolog-origem__finance h2 {
+    margin: 0 0 6px;
+    font-size: 1.05rem;
+}
+
+.homolog-origem__finance p {
+    margin: 0 0 12px;
+}
+
+.homolog-origem__finance table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.homolog-origem__finance th,
+.homolog-origem__finance td {
+    text-align: left;
+    padding: 8px 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--v-tinta, #16343c) 10%, transparent);
+}

@@ -102,6 +102,11 @@ export type TripGroundTransportKind =
     | 'metro'
     | 'other';
 
+export type TripGroundTransportScope = 'intercity' | 'local';
+export type TripGroundTransportStatus = 'previsto' | 'aguardando_vendas' | 'reservado' | 'comprado';
+export type TripGroundAmountMode = 'individual' | 'total';
+export type TripGroundFxSource = 'manual' | 'reference';
+
 export interface TripGroundTransport {
     id: string;
     kind?: TripGroundTransportKind | string;
@@ -116,6 +121,42 @@ export interface TripGroundTransport {
     departedOn?: string;
     departed_on?: string;
     notes?: string;
+    /** Ausente = registro legado, sem classificação automática. */
+    scope?: TripGroundTransportScope | null;
+    plannerScope?: TripGroundTransportScope | null;
+    periodEndOn?: string;
+    period_end_on?: string;
+    departTime?: string;
+    depart_time?: string;
+    arriveTime?: string;
+    arrive_time?: string;
+    passengers?: number;
+    travelClass?: string;
+    travel_class?: string;
+    currency?: string;
+    fxRate?: number;
+    fx_rate?: number;
+    fxSource?: TripGroundFxSource;
+    fx_source?: TripGroundFxSource;
+    fxAsOf?: string | null;
+    fx_as_of?: string | null;
+    amountMode?: TripGroundAmountMode;
+    amount_mode?: TripGroundAmountMode;
+    estimatedAmount?: number;
+    estimated_amount?: number;
+    contractedAmount?: number | null;
+    contracted_amount?: number | null;
+    contractedCurrency?: string;
+    contracted_currency?: string;
+    contractedFxRate?: number;
+    contracted_fx_rate?: number;
+    contractedFxSource?: TripGroundFxSource;
+    contractedAmountMode?: TripGroundAmountMode;
+    status?: TripGroundTransportStatus | string;
+    bookingURL?: string | null;
+    booking_url?: string | null;
+    expenseId?: string | null;
+    expense_id?: string | null;
 }
 
 export interface TripDocItem {
@@ -261,6 +302,17 @@ export interface TripFlightConnection {
     layoverMinutes?: number | null;
 }
 
+export type TripFlightTripKind = 'oneway' | 'roundtrip' | 'multicity';
+
+export interface TripFlightHop {
+    id: string;
+    origin: string;
+    destination: string;
+    departsAt?: string | null;
+    arrivesAt?: string | null;
+    connections: TripFlightConnection[];
+}
+
 export type TripFlightPayWith = 'cash' | 'points';
 
 export interface TripFlightMiles {
@@ -293,6 +345,8 @@ export interface TripFlightSimulation {
     returnDepartsAt?: string | null;
     returnArrivesAt?: string | null;
     returnConnections: TripFlightConnection[];
+    tripKind?: TripFlightTripKind;
+    hops?: TripFlightHop[];
     amount?: number | null;
     extrasAmount?: number | null;
     baggage?: { kg10: number; kg23: number; kg32: number };

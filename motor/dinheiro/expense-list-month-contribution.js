@@ -10,6 +10,7 @@ import { movementDateToJsDate } from './movement-date.js';
 import { applySplitNetToContribution } from './split-net.js';
 import { monthKeyFromDate } from './finance-preferences.js';
 import {
+    cardSubscriptionOccurrenceBilledInPeriod,
     expenseIndefiniteMonthlyRepeat,
     recurringMonthlyOccurrenceInPeriod
 } from './expense-list-period.js';
@@ -65,7 +66,7 @@ export function expenseContributionPaidThroughListMonthKey(
             const m = Number(monthKey.slice(5, 7)) - 1;
             const moStart = new Date(y, m, 1, 0, 0, 0, 0);
             const moEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
-            const occ = recurringMonthlyOccurrenceInPeriod(expense, moStart, moEnd, account);
+            const occ = cardSubscriptionOccurrenceBilledInPeriod(expense, account, moStart, moEnd);
             if (!occ) return 0;
             if (occ.getTime() > cutoffT) return 0;
             if (!expenseCountsAsCashOut(expense, account)) return 0;

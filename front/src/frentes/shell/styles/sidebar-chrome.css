@@ -106,6 +106,10 @@
     opacity: 0;
 }
 
+.sidebar.sidebar--modern .app-sidebar__avatar-img:not([src]) {
+    display: none;
+}
+
 .sidebar.sidebar--modern .app-sidebar__avatar:has(.app-sidebar__avatar-img[src]:not([src=''])) .app-sidebar__avatar-fallback {
     display: none;
 }

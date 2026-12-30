@@ -1,6 +1,7 @@
 import { greatCircleArc } from '@motor/viagens/great-circle.js';
 import { AIRPORTS_CATALOG } from '@motor/viagens/airports-catalog.js';
 import { extractIata, resolveFlightPlace } from '@motor/viagens/flight-route-geo.js';
+import { flightHops } from '@motor/viagens/flight-simulation.js';
 import {
     AUTO_FLIGHT_KM,
     estimateGroundDurationMin,
@@ -160,16 +161,19 @@ function flightPairFromPayload(
     const fromName = `${from.name} ${from.country ?? ''}`.toLowerCase();
     const toName = `${to.name} ${to.country ?? ''}`.toLowerCase();
     for (const sim of chosen) {
-        const o = `${sim.origin ?? ''}`.toLowerCase();
-        const d = `${sim.destination ?? ''}`.toLowerCase();
-        if (!o || !d) continue;
-        const hitForward =
-            (fromName.includes(o) || o.includes(from.name.toLowerCase())) &&
-            (toName.includes(d) || d.includes(to.name.toLowerCase()));
-        const hitBack =
-            (fromName.includes(d) || d.includes(from.name.toLowerCase())) &&
-            (toName.includes(o) || o.includes(to.name.toLowerCase()));
-        if (hitForward || hitBack) return true;
+        const hops = flightHops(sim) as Array<{ origin?: string; destination?: string }>;
+        for (const hop of hops) {
+            const o = `${hop.origin ?? ''}`.toLowerCase();
+            const d = `${hop.destination ?? ''}`.toLowerCase();
+            if (!o || !d) continue;
+            const hitForward =
+                (fromName.includes(o) || o.includes(from.name.toLowerCase())) &&
+                (toName.includes(d) || d.includes(to.name.toLowerCase()));
+            const hitBack =
+                (fromName.includes(d) || d.includes(from.name.toLowerCase())) &&
+                (toName.includes(o) || o.includes(to.name.toLowerCase()));
+            if (hitForward || hitBack) return true;
+        }
     }
     return false;
 }

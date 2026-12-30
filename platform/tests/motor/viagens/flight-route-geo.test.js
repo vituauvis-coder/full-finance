@@ -14,6 +14,9 @@ test('resolveFlightPlace entende Recife, IATA e cidade', () => {
     assert.ok(Math.abs(mad.lat - 40.47) < 0.5);
     const cn = resolveFlightPlace('China');
     assert.ok(cn.lat > 35);
+    const prg = resolveFlightPlace('Praga');
+    assert.ok(Math.abs(prg.lat - 50.1) < 0.5);
+    assert.ok(Math.abs(prg.lng - 14.26) < 0.5);
 });
 
 test('tripFlightPaths monta ida com trechos e volta inferida', () => {

@@ -1,11 +1,10 @@
 import { isInstallmentDuePaidForCashOut } from '@motor/dinheiro/credit-installments.js';
-import {
-    expenseDueInListPeriod,
-    type ExpenseListPeriod
-} from '../../../lib/expenseRowCashOut';
+import { type ExpenseListPeriod } from '../../../lib/expenseRowCashOut';
 import { expenseIsFiniteFixedCommitment } from '@motor/dinheiro/expense-fixed-commitment.js';
 import {
+    expenseAnchorDueInListPeriod,
     expenseListDisplayDueDate,
+    isCardInvoiceLinePaidInListPeriod,
     resolveCreditBillingDays
 } from '@motor/dinheiro/expense-list-period.js';
 import { isCreditCardType } from '../../../lib/accounts';
@@ -13,7 +12,10 @@ import { expenseListDisplayAmount } from '../../../lib/filterExpensesInPeriod';
 import { parseCashOutConfirmedPeriods } from '../../../lib/financePreferences';
 import type { Account, Movement, UserProfile } from '../../../lib/types/finance';
 import { EXPENSE_COFRINHO_CATEGORY } from './cofrinhoConstants';
-import { isExpenseInstallmentTableRow } from './expenseInstallmentTableRows';
+import {
+    isExpenseInstallmentTableRow,
+    type ExpenseInstallmentTableRow
+} from './expenseInstallmentTableRows';
 
 export const EXPENSE_INVOICE_ROW_PREFIX = 'invoice::';
 
@@ -143,9 +145,40 @@ function resolveExpenseForInvoiceLine(
     return allExpenses?.find((e) => e.id === baseId) ?? m;
 }
 
+/** Vencimento usado no status da fatura: o mesmo da confirmação de caixa, não a data exibida da cobrança. */
+function invoiceLineDueForPaidStatus(
+    m: Movement,
+    expense: Movement,
+    acc: Account,
+    displayDateIso: (m: Movement) => string,
+    userProfile: UserProfile | null | undefined,
+    now: Date,
+    periodStart?: Date,
+    periodEnd?: Date
+): Date | null {
+    if (isExpenseInstallmentTableRow(m)) {
+        const due = (m as ExpenseInstallmentTableRow).__instDueDate;
+        if (due && !Number.isNaN(due.getTime())) return due;
+    }
+    if (periodStart && periodEnd) {
+        const anchor = expenseAnchorDueInListPeriod(
+            expense,
+            acc,
+            periodStart,
+            periodEnd,
+            userProfile,
+            now
+        );
+        if (anchor && !Number.isNaN(anchor.getTime())) return anchor;
+    }
+    const iso = displayDateIso(m);
+    const fallback = iso && !Number.isNaN(new Date(iso).getTime()) ? new Date(iso) : null;
+    return fallback;
+}
+
 /**
  * Linha da fatura no período listado aparece como paga.
- * Com `listPeriod`, paridade com Extrato (`expenseDueInListPeriod` + cashOut).
+ * Com `listPeriod`, a fatura quitada marca todas as linhas daquele mês.
  */
 export function expenseInvoiceLineAppearsPaid(
     m: Movement,
@@ -161,13 +194,30 @@ export function expenseInvoiceLineAppearsPaid(
     const accountId = String(expense.accountId ?? m.accountId ?? '');
     const acc = accountId ? accountById.get(accountId) : undefined;
     if (acc && isCreditCardType(acc.type)) {
-        if (listPeriod) {
-            const due = expenseDueInListPeriod(expense, acc, userProfile, listPeriod, now);
-            if (!due) return false;
-            return !!isInstallmentDuePaidForCashOut(expense, acc, due, userProfile, now);
+        if (
+            listPeriod &&
+            isCardInvoiceLinePaidInListPeriod(
+                expense,
+                acc,
+                listPeriod.startDate,
+                listPeriod.endDate,
+                userProfile,
+                now,
+                allExpenses
+            )
+        ) {
+            return true;
         }
-        const iso = displayDateIso(m);
-        const due = iso && !Number.isNaN(new Date(iso).getTime()) ? new Date(iso) : null;
+        const due = invoiceLineDueForPaidStatus(
+            m,
+            expense,
+            acc,
+            displayDateIso,
+            userProfile,
+            now,
+            listPeriod?.startDate,
+            listPeriod?.endDate
+        );
         if (due) {
             return !!isInstallmentDuePaidForCashOut(expense, acc, due, userProfile, now);
         }

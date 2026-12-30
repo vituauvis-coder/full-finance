@@ -83,7 +83,7 @@
 
 .voos-resumo {
     display: grid;
-    grid-template-columns: minmax(16.5rem, 0.78fr) minmax(0, 1.55fr);
+    grid-template-columns: 1fr;
     align-items: stretch;
     gap: 0.65rem;
 }
@@ -601,8 +601,9 @@
 }
 
 .voos-sim-card--chosen {
-    background: color-mix(in srgb, var(--v-turquesa) 12%, var(--v-painel));
-    border-color: color-mix(in srgb, var(--v-turquesa) 50%, var(--v-borda));
+    background: color-mix(in srgb, #3ecf8e 16%, var(--v-painel));
+    border-color: color-mix(in srgb, #3ecf8e 48%, var(--v-borda));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, #3ecf8e 22%, transparent);
 }
 
 .voos-sim-card--discarded {
@@ -683,8 +684,8 @@
 
 .voos-when {
     display: grid;
-    grid-template-columns: 2.1rem minmax(0, 1fr);
-    gap: 0.1rem 0.38rem;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.1rem 0.55rem;
     align-items: center;
     width: 100%;
     padding: 0.22rem 0.42rem 0.24rem;
@@ -704,8 +705,9 @@
 .voos-when__kicker {
     font-size: 0.52rem;
     font-weight: 600;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
+    white-space: nowrap;
     color: var(--v-legenda);
 }
 
@@ -1516,6 +1518,15 @@ a.voos-icon-btn {
     backdrop-filter: blur(5px);
 }
 
+.voos-overlay:has(.voos-editor--voo) {
+    overflow: hidden;
+    align-items: center;
+}
+
+.voos-overlay--sheet {
+    z-index: 2450;
+}
+
 .voos-editor {
     width: min(640px, 100%);
     margin: auto;
@@ -1528,6 +1539,37 @@ a.voos-icon-btn {
     background: var(--v-painel);
     color: var(--v-tinta);
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+}
+
+.carteira-wallet-pop {
+    width: min(42rem, calc(100vw - 2rem));
+    max-height: min(40rem, calc(100dvh - 2rem));
+    overflow: hidden;
+}
+
+.carteira-wallet-pop .voos-editor__head {
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.carteira-wallet-pop__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+
+.carteira-wallet-pop__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-height: 0;
+    overflow: auto;
+}
+
+.carteira-wallet-pop .carteira-resumo__grid {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
 }
 
 .voos-editor__head,
@@ -1696,6 +1738,12 @@ a.voos-icon-btn {
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 
+.voos-suggest--portal {
+    position: fixed;
+    z-index: 2600;
+    right: auto;
+}
+
 .voos-suggest button {
     width: 100%;
     display: grid;
@@ -1832,11 +1880,31 @@ a.voos-icon-btn {
 
 .voos-editor--voo {
     width: min(70rem, calc(100vw - 2.5rem));
+    min-height: 0;
     max-height: calc(100dvh - 2rem);
-    overflow: visible;
+    overflow: hidden;
     gap: 0.65rem;
     padding: 0.85rem 1rem 0.85rem;
     margin: 0;
+}
+
+.voos-editor--voo .voos-editor__head,
+.voos-editor--voo .voos-editor__foot {
+    flex-shrink: 0;
+}
+
+.voos-editor--voo .voos-editor__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding-right: 0.15rem;
+}
+
+.voos-editor--voo .voos-editor__foot {
+    justify-content: flex-end;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--v-borda);
+    background: var(--v-painel);
 }
 
 .voos-editor__identity {
@@ -1938,11 +2006,61 @@ a.voos-icon-btn {
     color: var(--v-turquesa);
 }
 
+.voos-kind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.voos-kind [role='radio'] {
+    border: 1px solid var(--v-borda);
+    background: var(--v-janela);
+    color: var(--v-legenda);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 0.32rem 0.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.voos-kind [role='radio'].is-on {
+    border-color: color-mix(in srgb, var(--v-turquesa) 50%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-turquesa) 16%, var(--v-janela));
+    color: var(--v-turquesa);
+}
+
+.voos-kind .voos-pax {
+    margin-left: auto;
+}
+
+.voos-multi {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.voos-multi__hop {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.voos-multi__add {
+    align-self: flex-start;
+}
+
 .voos-leg__route {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.45rem minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.4rem;
     align-items: end;
+}
+
+.voos-leg__route--multi {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 
 .voos-leg__rt {
@@ -2810,10 +2928,16 @@ a.voos-icon-btn {
         overflow: auto;
     }
 
+    .voos-overlay:has(.voos-editor--voo) {
+        overflow: hidden;
+        align-items: center;
+    }
+
     .voos-editor--voo {
         width: min(42rem, calc(100vw - 1.5rem));
-        max-height: none;
-        overflow: visible;
+        min-height: 0;
+        max-height: calc(100dvh - 1.5rem);
+        overflow: hidden;
         margin: 0.25rem 0 1rem;
     }
 
@@ -2821,8 +2945,13 @@ a.voos-icon-btn {
         grid-template-columns: 1fr;
     }
 
-    .voos-leg__route {
-        grid-template-columns: minmax(0, 1fr) 2.45rem minmax(0, 1fr) auto;
+    .voos-leg__route,
+    .voos-leg__route--multi {
+        grid-template-columns: 1fr;
+    }
+
+    .voos-kind .voos-pax {
+        margin-left: 0;
     }
 
     .voos-leg__dates,

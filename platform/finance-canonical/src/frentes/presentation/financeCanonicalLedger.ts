@@ -412,7 +412,14 @@ function mapExpenseLine(
     const net = roundMoneyHalfUp(
         getExpenseSummaryContributionAmount(m, acc, splitRequests, allExpenses, monthKey)
     );
-    const appearsPaid = expenseRowAppearsPaid(m, acc, ctx.userProfile, ctx.listPeriod, ctx.now);
+    const appearsPaid = expenseRowAppearsPaid(
+        m,
+        acc,
+        ctx.userProfile,
+        ctx.listPeriod,
+        ctx.now,
+        allExpenses
+    );
     const dueDate = expenseDueInPeriod(m, acc, ctx);
     const dueDay = civilDayFromDate(dueDate);
     const competenceDay = expenseCompetenceDay(m, acc, ctx);

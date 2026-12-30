@@ -56,3 +56,25 @@ export function missingLinkedPlasticTypes(account, accounts) {
     }
     return missing;
 }
+
+/**
+ * Plástico do mesmo tipo, titular e nome que ainda não está ligado a uma conta.
+ * Usado para religar um cartão órfão em vez de criar outro.
+ */
+export function findOrphanPlasticToLink(account, accounts, plasticType) {
+    const id = String(account?.id ?? '').trim();
+    if (!id) return null;
+    const nameKey = normalizeInstitutionKey(account?.name);
+    const holder = holderId(account);
+    const list = Array.isArray(accounts) ? accounts : [];
+    return (
+        list.find((other) => {
+            if (String(other?.id ?? '') === id) return false;
+            if (String(other?.type ?? '') !== plasticType) return false;
+            if (linkedId(other)) return false;
+            if (!nameKey || normalizeInstitutionKey(other?.name) !== nameKey) return false;
+            const otherHolder = holderId(other);
+            return !holder || !otherHolder || otherHolder === holder;
+        }) ?? null
+    );
+}

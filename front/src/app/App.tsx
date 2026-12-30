@@ -4,6 +4,8 @@ import { FinanceDataProvider } from './FinanceDataProvider';
 import { LegacyAppShell } from '../components/layout/LegacyAppShell';
 import { LoginPage } from '../frentes/auth/LoginPage';
 import { RegisterPage } from '../frentes/auth/RegisterPage';
+import { OrigemV2HomologacaoPage } from '../frentes/viagens/pages/OrigemV2HomologacaoPage';
+import { TransporteTerrestreHomologacaoPage } from '../frentes/viagens/pages/TransporteTerrestreHomologacaoPage';
 import { dashboardRoutes } from '../frentes/dashboard/routes';
 import { dinheiroRoutes } from '../frentes/dinheiro/routes';
 import { viagensRoutes } from '../frentes/viagens/routes';
@@ -28,6 +30,12 @@ export function App() {
             <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            {import.meta.env.DEV ? (
+                <>
+                    <Route path="/homologacao/origem-v2" element={<OrigemV2HomologacaoPage />} />
+                    <Route path="/homologacao/transporte-terrestre" element={<TransporteTerrestreHomologacaoPage />} />
+                </>
+            ) : null}
             <Route
                 path="/"
                 element={

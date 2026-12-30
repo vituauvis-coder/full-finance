@@ -1,6 +1,6 @@
 import { extractIata, resolveFlightPlace } from './flight-route-geo.js';
 import { haversineKm } from './geo-distance.js';
-import { tripFlightSegments } from './flight-simulation.js';
+import { flightHops, flightTripKind, tripFlightSegments } from './flight-simulation.js';
 
 function str(v) {
     return v == null ? '' : String(v).trim();
@@ -23,20 +23,23 @@ export function chosenArrivalAirports(trip) {
     const seen = new Set();
 
     for (const sim of chosenSimulations(payload)) {
-        const destLabel = str(sim.destination);
-        const iata = extractIata(destLabel) || extractIata(sim.origin);
-        const pt = resolveFlightPlace(destLabel, destinations);
-        if (!pt || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) continue;
-        const key = `${Math.round(pt.lng * 100)}:${Math.round(pt.lat * 100)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({
-            iata: iata || str(pt.label).slice(0, 3).toUpperCase(),
-            label: pt.label || destLabel || 'Aeroporto',
-            lat: pt.lat,
-            lng: pt.lng,
-            tripDestinationId: sim.tripDestinationId ?? sim.trip_destination_id ?? null
-        });
+        const hops = flightTripKind(sim) === 'multicity' ? flightHops(sim) : [{ destination: sim.destination, origin: sim.origin }];
+        for (const hop of hops) {
+            const destLabel = str(hop.destination);
+            const iata = extractIata(destLabel) || extractIata(hop.origin);
+            const pt = resolveFlightPlace(destLabel, destinations);
+            if (!pt || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) continue;
+            const key = `${Math.round(pt.lng * 100)}:${Math.round(pt.lat * 100)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({
+                iata: iata || str(pt.label).slice(0, 3).toUpperCase(),
+                label: pt.label || destLabel || 'Aeroporto',
+                lat: pt.lat,
+                lng: pt.lng,
+                tripDestinationId: sim.tripDestinationId ?? sim.trip_destination_id ?? null
+            });
+        }
     }
     return out;
 }

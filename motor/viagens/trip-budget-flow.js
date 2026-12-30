@@ -4,8 +4,15 @@ import {
     parseCashOutConfirmedPeriods
 } from '../dinheiro/cash-out-periods.js';
 import { getInstallmentDueDates } from '../dinheiro/credit-installments.js';
-import { monthKeyFromDate, monthKeyFromDayKey, monthKeysInclusive } from './trip-reserve-pace-engine.js';
+import {
+    availabilityDay,
+    contributionMonthKeys,
+    monthKeyFromDayKey,
+    monthKeysInclusive
+} from './trip-reserve-pace-engine.js';
 import { installmentCount, expenseAmount, paidFromCofrinho } from './trip-expense-payment.js';
+
+export { availabilityDay, contributionMonthKeys };
 
 const SOURCES = new Set(['cofrinho', 'renda_mensal', 'outra']);
 
@@ -52,6 +59,29 @@ function shareDueKeys(start, count, expense, cardAccount) {
     return keys;
 }
 
+/** Identidade estável da parcela: número 1..n, independente do vencimento. */
+export function installmentIndexKey(index) {
+    return String(index + 1);
+}
+
+function fundingMap(expense) {
+    const map = expense?.installmentFunding ?? expense?.installment_funding;
+    return map && typeof map === 'object' ? map : {};
+}
+
+/**
+ * Lê a origem gravada da parcela.
+ * Ordem: número da parcela, dueKey atual. Não herda aniversário da compra.
+ */
+export function mappedInstallmentSource(expense, dueKey, index) {
+    const map = fundingMap(expense);
+    const byIndex = map[installmentIndexKey(index)];
+    if (SOURCES.has(byIndex)) return byIndex;
+    const byDue = map[dueKey];
+    if (SOURCES.has(byDue)) return byDue;
+    return undefined;
+}
+
 export function suggestedFunding(expense) {
     if (paidFromCofrinho(expense)) {
         return { fundingSource: 'cofrinho', fundingConfirmed: true };
@@ -62,6 +92,29 @@ export function suggestedFunding(expense) {
     };
 }
 
+function mappedSourcesForExpense(expense, dueKeys, n) {
+    const sources = [];
+    for (let i = 0; i < n; i += 1) {
+        const mapped = mappedInstallmentSource(expense, dueKeys[i], i);
+        if (mapped) sources.push(mapped);
+    }
+    return sources;
+}
+
+/** Origem da compra: vale para todas as parcelas, salvo histórico com fontes diferentes. */
+function purchaseWideSource(expense, dueKeys, n) {
+    if (n <= 1) return null;
+    const mapped = mappedSourcesForExpense(expense, dueKeys, n);
+    const unique = [...new Set(mapped)];
+    if (unique.length > 1) return null;
+    if (unique.length === 1) return unique[0];
+    if (expense?.fundingConfirmed === true) {
+        return sourceOf(expense?.fundingSource, suggestedFunding(expense).fundingSource);
+    }
+    if (paidFromCofrinho(expense)) return 'cofrinho';
+    return null;
+}
+
 export function installmentShares(expense, cardAccount = null) {
     const total = expenseAmount(expense);
     const n = installmentCount(expense);
@@ -70,24 +123,80 @@ export function installmentShares(expense, cardAccount = null) {
     const lastCents = n > 0 ? totalCents - baseCents * (n - 1) : totalCents;
     const start = String(expense?.spentOn ?? expense?.spent_on ?? '2026-01-01').slice(0, 10);
     const suggested = suggestedFunding(expense);
-    const map = expense?.installmentFunding ?? {};
     const dueKeys = shareDueKeys(start, n, expense, cardAccount);
+    const wholeSource = purchaseWideSource(expense, dueKeys, n);
     const shares = [];
     for (let i = 0; i < n; i += 1) {
         const dueKey = dueKeys[i];
-        const anniversaryKey = addMonths(start, i);
-        const mapped = map[dueKey] ?? (anniversaryKey !== dueKey ? map[anniversaryKey] : undefined);
-        const source = sourceOf(mapped, suggested.fundingSource);
-        const confirmed = mapped ? true : suggested.fundingConfirmed;
+        const mapped = n > 1 ? mappedInstallmentSource(expense, dueKey, i) : undefined;
+        const source = sourceOf(mapped, wholeSource ?? suggested.fundingSource);
+        let confirmed = false;
+        if (n <= 1) {
+            confirmed = suggested.fundingConfirmed;
+        } else if (mapped || wholeSource) {
+            confirmed = true;
+        }
         const shareCents = i === n - 1 ? lastCents : baseCents;
         shares.push({
+            index: i + 1,
+            indexKey: installmentIndexKey(i),
             dueKey,
             amount: shareCents / 100,
             source,
-            confirmed
+            confirmed,
+            suggested: !mapped && !wholeSource && n > 1
         });
     }
     return shares;
+}
+
+export function rekeyInstallmentFunding(expense, nextExpense, cardAccount = null, nextCardAccount = cardAccount) {
+    const n = installmentCount(nextExpense);
+    if (n <= 1) return {};
+    const oldShares = installmentShares(expense, cardAccount);
+    const nextMap = {};
+    for (let i = 0; i < n; i += 1) {
+        const previous = oldShares[i];
+        if (!previous?.confirmed) continue;
+        const source = mappedInstallmentSource(expense, previous.dueKey, i) ?? previous.source;
+        if (SOURCES.has(source)) nextMap[installmentIndexKey(i)] = source;
+    }
+    return nextMap;
+}
+
+export function confirmOriginPatch(expense, cardAccount, draft) {
+    const n = installmentCount(expense);
+    const defaultSource = sourceOf(draft?.defaultSource, suggestedFunding(expense).fundingSource);
+    if (n <= 1) {
+        return {
+            fundingSource: defaultSource,
+            fundingConfirmed: true
+        };
+    }
+    const shares = installmentShares(expense, cardAccount);
+    const draftShares = draft?.shares ?? {};
+    const installmentFunding = {};
+    for (const share of shares) {
+        const drafted = draftShares[share.indexKey] ?? draftShares[share.dueKey];
+        if (SOURCES.has(drafted)) {
+            installmentFunding[share.indexKey] = drafted;
+            continue;
+        }
+        if (share.confirmed) {
+            const kept = mappedInstallmentSource(expense, share.dueKey, share.index - 1) ?? share.source;
+            if (SOURCES.has(kept)) installmentFunding[share.indexKey] = kept;
+        }
+    }
+    const confirmedSources = shares
+        .map((share) => installmentFunding[share.indexKey])
+        .filter((source) => SOURCES.has(source));
+    const allConfirmed = confirmedSources.length === shares.length;
+    const unanimous = allConfirmed && confirmedSources.every((source) => source === confirmedSources[0]);
+    return {
+        fundingSource: unanimous ? confirmedSources[0] : defaultSource,
+        fundingConfirmed: allConfirmed,
+        installmentFunding
+    };
 }
 
 export function externalConfirmedAmount(expense, cardAccount = null) {
@@ -118,49 +227,170 @@ export function accumulationFigures({ totalCaps, expenses, saldoDisponivel, usad
     };
 }
 
-export function availabilityDay(deposits) {
-    const counts = new Map();
-    let latestKey = '';
-    let latestDay = 1;
-    for (const deposit of deposits ?? []) {
-        const key = String(deposit.recordedOn ?? deposit.recorded_on ?? '');
-        const day = Number(key.slice(8, 10));
-        if (day < 1 || day > 31) continue;
-        counts.set(day, (counts.get(day) ?? 0) + 1);
-        if (key >= latestKey) {
-            latestKey = key;
-            latestDay = day;
+export function fundingFigures({ expenses, cardAccountFor, retiradaEfetiva = 0 }) {
+    let origemCofrinhoConfirmada = 0;
+    let origemExternaConfirmada = 0;
+    let origemPendente = 0;
+    for (const expense of expenses ?? []) {
+        const card = typeof cardAccountFor === 'function' ? cardAccountFor(expense) : null;
+        for (const share of installmentShares(expense, card)) {
+            if (!share.confirmed) origemPendente += share.amount;
+            else if (share.source === 'cofrinho') origemCofrinhoConfirmada += share.amount;
+            else origemExternaConfirmada += share.amount;
         }
     }
-    if (!counts.size) return 1;
-    let bestDay = latestDay;
-    let bestCount = -1;
-    for (const [day, count] of counts) {
-        if (count > bestCount) {
-            bestDay = day;
-            bestCount = count;
+    return {
+        origemCofrinhoConfirmada: roundMoney(origemCofrinhoConfirmada),
+        retiradaEfetiva: roundMoney(Math.max(0, Number(retiradaEfetiva) || 0)),
+        origemExternaConfirmada: roundMoney(origemExternaConfirmada),
+        origemPendente: roundMoney(origemPendente)
+    };
+}
+
+export function monthFundingDues(expenses, monthKey, cardAccountFor = () => null) {
+    let rendaDue = 0;
+    let outraDue = 0;
+    let origemCofrinhoConfirmada = 0;
+    let origemPendente = 0;
+    for (const expense of expenses ?? []) {
+        const card = typeof cardAccountFor === 'function' ? cardAccountFor(expense) : null;
+        for (const share of installmentShares(expense, card)) {
+            if (!share.dueKey.startsWith(monthKey)) continue;
+            if (!share.confirmed) origemPendente += share.amount;
+            else if (share.source === 'renda_mensal') rendaDue += share.amount;
+            else if (share.source === 'outra') outraDue += share.amount;
+            else if (share.source === 'cofrinho') origemCofrinhoConfirmada += share.amount;
         }
     }
-    const tied = [...counts.entries()].filter(([, count]) => count === bestCount);
-    if (tied.length > 1) return latestDay;
-    return bestDay;
+    rendaDue = roundMoney(rendaDue);
+    outraDue = roundMoney(outraDue);
+    origemCofrinhoConfirmada = roundMoney(origemCofrinhoConfirmada);
+    origemPendente = roundMoney(origemPendente);
+    return {
+        rendaDue,
+        outraDue,
+        externalDue: roundMoney(rendaDue + outraDue),
+        origemCofrinhoConfirmada,
+        origemPendente,
+        cofrinhoDue: roundMoney(origemCofrinhoConfirmada + origemPendente)
+    };
 }
 
-export function contributionMonthKeys({ now, startsOn, deposits }) {
-    const from = monthKeyFromDate(now);
-    const tripMonth = monthKeyFromDayKey(startsOn);
-    if (!tripMonth) return [];
-    const day = availabilityDay(deposits);
-    const embarkDay = Number(String(startsOn).slice(8, 10));
-    const lastMonth = embarkDay >= day ? tripMonth : previousMonthKey(tripMonth);
-    if (!lastMonth || lastMonth < from) return [];
-    return monthKeysInclusive(from, lastMonth);
+export function retiradasEfetivasByMonth(financeLines = []) {
+    const byMonth = {};
+    for (const line of financeLines ?? []) {
+        if (line?.ledgerKind !== 'gasto_cofrinho' || !line?.tripExpenseId) continue;
+        const month = String(line.date ?? '').slice(0, 7);
+        if (month.length !== 7) continue;
+        byMonth[month] = roundMoney((byMonth[month] ?? 0) + (Number(line.amount) || 0));
+    }
+    return byMonth;
 }
 
-function previousMonthKey(monthKey) {
-    const [year, month] = monthKey.split('-').map(Number);
-    if (month === 1) return `${year - 1}-12`;
-    return `${year}-${String(month - 1).padStart(2, '0')}`;
+function minMonthKey(a, b) {
+    return String(a).localeCompare(String(b)) <= 0 ? a : b;
+}
+
+function maxMonthKey(a, b) {
+    return String(a).localeCompare(String(b)) >= 0 ? a : b;
+}
+
+export function monthlyPlanMonthKeys({
+    expenses,
+    currentMonthKey,
+    endsOn,
+    cardAccountFor = () => null
+} = {}) {
+    const set = new Set();
+    for (const expense of expenses ?? []) {
+        const card = typeof cardAccountFor === 'function' ? cardAccountFor(expense) : null;
+        for (const share of installmentShares(expense, card)) {
+            const month = String(share.dueKey ?? '').slice(0, 7);
+            if (month.length === 7) set.add(month);
+        }
+    }
+    const fallback = currentMonthKey || monthKeyFromDayKey(endsOn) || '';
+    if (!set.size && fallback) set.add(fallback);
+    const shareMonths = [...set].sort();
+    const firstShare = shareMonths[0] ?? fallback;
+    const lastShare = shareMonths.at(-1) ?? fallback;
+    const tripEnd = monthKeyFromDayKey(endsOn) ?? lastShare;
+    const from = minMonthKey(currentMonthKey || firstShare, firstShare);
+    const to = maxMonthKey(tripEnd || lastShare, lastShare);
+    if (!from || !to) return [];
+    return monthKeysInclusive(from, to);
+}
+
+export function buildMonthlyPlanRows({
+    expenses,
+    financeLines = [],
+    depositsByMonth = {},
+    contributionMonthKeys: contributionKeys = [],
+    monthlyNeed = 0,
+    currentMonthKey,
+    startsOn,
+    endsOn,
+    cardAccountFor = () => null
+} = {}) {
+    const contributionSet = new Set(contributionKeys);
+    const embarkMonth = monthKeyFromDayKey(startsOn);
+    const retiradas = retiradasEfetivasByMonth(financeLines);
+    return monthlyPlanMonthKeys({
+        expenses,
+        currentMonthKey,
+        endsOn,
+        cardAccountFor
+    }).map((monthKey) => {
+        const dues = monthFundingDues(expenses, monthKey, cardAccountFor);
+        const aporteRealizado = roundMoney(Number(depositsByMonth[monthKey]) || 0);
+        const aportePrevisto = contributionSet.has(monthKey) ? roundMoney(Number(monthlyNeed) || 0) : 0;
+        const effort = monthEffort({
+            aporteRealizado,
+            aportePrevisto,
+            externalDue: dues.externalDue,
+            cofrinhoDue: 0
+        });
+        return {
+            monthKey,
+            embark: embarkMonth === monthKey,
+            contributionMonth: contributionSet.has(monthKey),
+            aportePrevisto,
+            aporteRealizado,
+            externalDue: dues.externalDue,
+            origemCofrinhoConfirmada: dues.origemCofrinhoConfirmada,
+            origemPendente: dues.origemPendente,
+            retiradaEfetiva: roundMoney(Number(retiradas[monthKey]) || 0),
+            effort: effort.effort
+        };
+    });
+}
+
+export function expenseLaunchView(expense, cardAccount = null, financeLine = null) {
+    const shares = installmentShares(expense, cardAccount);
+    const pendingCount = shares.filter((share) => !share.confirmed).length;
+    const confirmed = shares.filter((share) => share.confirmed);
+    const sources = [...new Set(confirmed.map((share) => share.source))];
+    let originLabel = 'Origem pendente';
+    if (pendingCount === 0 && sources.length === 1) {
+        originLabel =
+            sources[0] === 'cofrinho' ? 'Cofrinho' : sources[0] === 'renda_mensal' ? 'Renda mensal' : 'Outra fonte';
+    } else if (pendingCount === 0 && sources.length > 1) {
+        originLabel = 'Origens mistas';
+    } else if (pendingCount > 0 && confirmed.length > 0) {
+        originLabel = 'Origem parcial';
+    }
+    const confirmationLabel =
+        pendingCount === 0 ? 'Confirmada' : confirmed.length === 0 ? 'Pendente' : 'Parcial';
+    const paid = paidAmount(expense, financeLine, cardAccount);
+    const total = expenseAmount(expense);
+    const financeLabel = paid <= 0 ? 'A pagar' : paid + 0.009 >= total ? 'Pago' : 'Parcialmente pago';
+    return {
+        originLabel,
+        confirmationLabel,
+        pending: pendingCount > 0,
+        paid,
+        financeLabel
+    };
 }
 
 export function monthEffort({ aporteRealizado, aportePrevisto, externalDue, cofrinhoDue }) {

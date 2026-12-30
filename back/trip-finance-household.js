@@ -174,7 +174,7 @@ export async function listTripFinanceMovements(userId, tripId) {
 
     const { rows: snapRows } = await query(
         `SELECT mb.bucket_id AS "bucketId",
-                mb.reference_month AS "referenceMonth",
+                mb.reference_month::text AS "referenceMonth",
                 mb.principal_amount AS "principalAmount",
                 mb.balance_with_yield AS "balanceWithYield"
          FROM cofrinho_monthly_balances mb

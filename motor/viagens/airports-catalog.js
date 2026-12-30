@@ -28,6 +28,7 @@ export const AIRPORTS_CATALOG = [
     { iata: 'BRU', name: 'Brussels', city: 'Bruxelas', country: 'Bélgica' },
     { iata: 'FCO', name: 'Fiumicino', city: 'Roma', country: 'Itália' },
     { iata: 'MXP', name: 'Malpensa', city: 'Milão', country: 'Itália' },
+    { iata: 'PRG', name: 'Václav Havel', city: 'Praga', country: 'Tchéquia', aliases: ['Prague', 'Praha'] },
     { iata: 'LHR', name: 'Heathrow', city: 'Londres', country: 'Reino Unido' },
     { iata: 'LGW', name: 'Gatwick', city: 'Londres', country: 'Reino Unido' },
     { iata: 'FRA', name: 'Frankfurt', city: 'Frankfurt', country: 'Alemanha' },
@@ -68,7 +69,7 @@ export function searchAirportsCatalog(query, limit = 8) {
         .replace(/\p{M}/gu, '');
     if (q.length < 1) return [];
     const scored = AIRPORTS_CATALOG.map((a) => {
-        const hay = `${a.iata} ${a.city} ${a.name} ${a.country}`
+        const hay = `${a.iata} ${a.city} ${a.name} ${a.country} ${(a.aliases ?? []).join(' ')}`
             .toLowerCase()
             .normalize('NFD')
             .replace(/\p{M}/gu, '');
@@ -109,7 +110,8 @@ export function resolveAirportLabelFromQuery(query) {
     const hit = hits[0];
     const city = foldAscii(hit.city);
     const iata = hit.iata.toLowerCase();
-    if (fold === iata || fold === city || city.startsWith(fold) || city.includes(fold)) {
+    const aliasHit = (hit.aliases ?? []).some((alias) => foldAscii(alias) === fold);
+    if (fold === iata || fold === city || aliasHit || city.startsWith(fold) || city.includes(fold)) {
         return airportLabel(hit);
     }
     return raw;

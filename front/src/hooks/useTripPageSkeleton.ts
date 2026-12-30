@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { isTransporteTabRouteChange } from '@motor/viagens/viagens-route-skeleton.js';
 import { VIAGENS_SKELETON_MIN_MS } from '../lib/skeletonTiming';
 import { useViagensRouteShellGate } from './useViagensRouteShellGate';
 
@@ -7,11 +8,19 @@ import { useViagensRouteShellGate } from './useViagensRouteShellGate';
 export function useTripPageSkeleton(tripLoading: boolean) {
     const { pathname, search } = useLocation();
     const routeKey = `${pathname}${search}`;
+    const prevPath = useRef(pathname);
+    const tabSwap = isTransporteTabRouteChange(prevPath.current, pathname);
     const [modulePulse, setModulePulse] = useState(true);
 
     useEffect(() => {
+        const from = prevPath.current;
+        prevPath.current = pathname;
+        if (isTransporteTabRouteChange(from, pathname)) {
+            setModulePulse(false);
+            return;
+        }
         setModulePulse(true);
-    }, [routeKey]);
+    }, [pathname]);
 
     useEffect(() => {
         if (tripLoading) return;
@@ -19,5 +28,5 @@ export function useTripPageSkeleton(tripLoading: boolean) {
         return () => window.clearTimeout(t);
     }, [tripLoading, routeKey]);
 
-    return useViagensRouteShellGate(tripLoading || modulePulse);
+    return useViagensRouteShellGate(tripLoading || (modulePulse && !tabSwap));
 }

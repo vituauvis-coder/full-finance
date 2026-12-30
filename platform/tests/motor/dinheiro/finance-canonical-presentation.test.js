@@ -394,7 +394,7 @@ test('fatura parcial: parcela com cashOut confirmado conta no mês; restante abe
             {
                 id: 'exp-sub',
                 amount: 120,
-                date: '2026-11-05',
+                date: '2026-11-26',
                 isPaid: false,
                 accountId: 'card-1',
                 installmentCount: 1,
@@ -610,7 +610,7 @@ test('5A.2: assinatura cartão com cashOut no vencimento de dez → paga na fatu
             {
                 id: 'exp-sub',
                 amount: 120,
-                date: '2026-11-05',
+                date: '2026-11-26',
                 isPaid: false,
                 accountId: 'card-1',
                 installmentCount: 1,

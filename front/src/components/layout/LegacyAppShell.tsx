@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
 import { bootstrapReactShell } from '../../legacy/bootstrapShell';
@@ -86,7 +86,7 @@ export function LegacyAppShell() {
                 <TarefasHeaderSlotProvider>
                     <UiChipsHydrator />
                     <div id="app" className="app-container">
-                        <motionMain id="main-content" className="main-content">
+                        <MotionMain id="main-content" className="main-content">
                             <LegacySidebar />
                             <main
                                 className={`page-content page-content--with-ambient page-content--dashboard-modern${
@@ -104,7 +104,7 @@ export function LegacyAppShell() {
                                 </RouteTransitionProvider>
                             </main>
                             <DashboardCategoryDrawer />
-                        </motionMain>
+                        </MotionMain>
                     </div>
                 </TarefasHeaderSlotProvider>
                 </EstudosHeaderSlotProvider>
@@ -119,7 +119,7 @@ export function LegacyAppShell() {
     );
 }
 
-function motionMain({ children, className, id }: { children: React.ReactNode; className?: string; id?: string }) {
+function MotionMain({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
     return (
         <div id={id} className={className}>
             {children}

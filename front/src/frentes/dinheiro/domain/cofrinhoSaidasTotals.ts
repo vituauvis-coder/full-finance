@@ -65,7 +65,8 @@ export function sumCofrinhoLedgerInflowsByBucket(
         base,
         input.monthlyBalances,
         input.buckets,
-        scope
+        scope,
+        input.accounts
     );
     const subTotals = new Map<string, number>();
     const accountFilter = input.accountFilterId?.trim() || '';

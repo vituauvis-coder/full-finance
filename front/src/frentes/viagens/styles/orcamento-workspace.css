@@ -1263,6 +1263,18 @@
     color: color-mix(in srgb, var(--v-turquesa) 30%, transparent);
 }
 
+#viagens-page .orc-donut--budget .orc-donut__center-tag--paid {
+    color: color-mix(in srgb, var(--v-turquesa) 92%, transparent);
+}
+
+#viagens-page .orc-donut--budget .orc-donut__center-tag--topay {
+    color: color-mix(in srgb, var(--v-ouro) 92%, transparent);
+}
+
+#viagens-page .orc-donut--budget .orc-donut__center-tag--free {
+    color: color-mix(in srgb, var(--v-tinta) 55%, transparent);
+}
+
 #viagens-page .orc-donut--categories .orc-donut__center-val--coral {
     color: color-mix(in srgb, var(--v-coral) 90%, var(--v-tinta));
 }
@@ -1337,6 +1349,21 @@
     background: color-mix(in srgb, var(--v-turquesa) 6%, var(--v-janela));
 }
 
+#viagens-page .orc-donut--budget .orc-donut__chip--paid.is-active {
+    border-color: color-mix(in srgb, var(--v-turquesa) 45%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-turquesa) 10%, var(--v-janela));
+}
+
+#viagens-page .orc-donut--budget .orc-donut__chip--topay.is-active {
+    border-color: color-mix(in srgb, var(--v-ouro) 42%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-ouro) 12%, var(--v-janela));
+}
+
+#viagens-page .orc-donut--budget .orc-donut__chip--free.is-active {
+    border-color: color-mix(in srgb, var(--v-tinta) 28%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-tinta) 8%, var(--v-janela));
+}
+
 #viagens-page .orc-donut--categories .orc-donut__chip--cat.is-active {
     border-color: color-mix(in srgb, var(--v-coral) 42%, var(--v-borda));
     background: color-mix(in srgb, var(--v-coral) 10%, var(--v-janela));
@@ -1386,6 +1413,29 @@
 
 #viagens-page .orc-donut--goal .orc-donut__chip--still .orc-donut__chip-dot {
     background: color-mix(in srgb, var(--v-turquesa) 30%, transparent);
+}
+
+#viagens-page .orc-donut--budget .orc-donut__chip--paid .orc-donut__chip-dot {
+    background: color-mix(in srgb, var(--v-turquesa) 92%, var(--v-janela));
+}
+
+#viagens-page .orc-donut--budget .orc-donut__chip--topay .orc-donut__chip-dot {
+    background: color-mix(in srgb, var(--v-ouro) 92%, var(--v-janela));
+}
+
+#viagens-page .orc-donut--budget .orc-donut__chip--free .orc-donut__chip-dot {
+    background: color-mix(in srgb, var(--v-tinta) 28%, transparent);
+}
+
+#viagens-page .orc-block--budget .orc-donut,
+#viagens-page .orc-block--goal .orc-donut {
+    min-height: 12.5rem;
+}
+
+#viagens-page .orc-block--budget .orc-donut__figure,
+#viagens-page .orc-block--goal .orc-donut__figure {
+    width: min(100%, 11.5rem);
+    height: min(100%, 11.5rem);
 }
 
 #viagens-page .orc-donut__chip-name {
@@ -1791,6 +1841,7 @@
 #viagens-page .orc-pay-chips--grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
     gap: 0.45rem;
     width: 100%;
 }
@@ -1802,12 +1853,18 @@
     padding: 0.16rem 0.5rem;
 }
 
+#viagens-page .orc-pay-chips--grid > .orc-pay-chip {
+    height: 100%;
+}
+
 #viagens-page .orc-pay-chips--grid .orc-pay-chips__card-wrap {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: center;
     gap: 0.14rem;
     min-width: 0;
+    height: 100%;
 }
 
 #viagens-page .orc-pay-chips__hint {
@@ -2600,6 +2657,13 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: color-mix(in srgb, var(--v-tinta) 58%, transparent);
+    white-space: nowrap;
+}
+
+#viagens-page .orc-ledger-table__progress-pct.is-over {
+    color: var(--v-coral);
+    font-size: 0.62rem;
+    letter-spacing: -0.01em;
 }
 
 #viagens-page .orc-ledger-table__progress {
@@ -2832,17 +2896,24 @@
 
 #viagens-page.viagens-page--ficha .orc-workspace {
     flex: 1 1 auto;
-    min-height: calc(100dvh - 7.5rem);
-    gap: 0.52rem;
-    overflow: hidden;
-    padding-bottom: 0.15rem;
+    min-height: 0;
+    gap: 0.75rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 1.25rem;
     display: flex;
     flex-direction: column;
 }
 
+#viagens-page.viagens-page--ficha .orc-workspace > * {
+    flex-shrink: 0;
+}
+
 #viagens-page.viagens-page--ficha .orc-overview {
     flex-shrink: 0;
-    min-height: 10.75rem;
+    min-height: 0;
     margin-bottom: 0.12rem;
     gap: 0.62rem;
 }
@@ -2906,24 +2977,16 @@
 }
 
 #viagens-page.viagens-page--ficha .orc-tables-stack {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
     padding-right: 0.1rem;
 }
 
 #viagens-page.viagens-page--ficha .orc-panel__scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
-    scrollbar-gutter: stable;
+    flex: 0 0 auto;
+    min-height: auto;
+    overflow: visible;
 }
 
 #viagens-page .orc-panel--categories .orc-cat-foot-total {
@@ -3838,6 +3901,39 @@
     width: 100%;
 }
 
+#viagens-page .orc-exp-card--edit .orc-exp-date .ui-date-picker__trigger.ui-control {
+    box-sizing: border-box;
+    min-height: 1.85rem;
+    height: 1.85rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--v-borda) 65%, transparent);
+    background: var(--v-janela);
+    color: var(--v-tinta);
+    font-size: 0.75rem;
+    font-weight: 650;
+    box-shadow: none;
+}
+
+#viagens-page .orc-exp-card--edit .orc-exp-date .ui-date-picker__label {
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+#viagens-page .orc-exp-card--edit .orc-exp-date .ui-date-picker__icon {
+    width: 0.95rem;
+    height: 0.95rem;
+    color: var(--v-ouro);
+    opacity: 1;
+}
+
+#viagens-page .orc-exp-card--edit .orc-exp-date.is-open .ui-date-picker__trigger,
+#viagens-page .orc-exp-card--edit .orc-exp-date .ui-date-picker__trigger:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--v-ouro) 55%, var(--v-borda));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--v-ouro) 18%, transparent);
+}
+
 #viagens-page .orc-exp-date__trigger {
     display: flex;
     align-items: center;
@@ -4024,13 +4120,20 @@
 }
 
 #viagens-page .orc-exp-edit__row--main {
-    grid-template-columns: minmax(0, 1.65fr) minmax(4.75rem, 0.72fr) minmax(5.5rem, 0.88fr);
+    grid-template-columns: minmax(0, 1fr) 9rem 11.5rem;
+    align-items: end;
 }
 
 #viagens-page .orc-exp-edit__row--meta {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
     padding-top: 0.35rem;
     border-top: 1px solid color-mix(in srgb, var(--v-borda) 42%, transparent);
+}
+
+#viagens-page .orc-exp-edit__row--meta .orc-exp-edit__fund {
+    min-width: 0;
+    gap: 0.15rem;
 }
 
 #viagens-page .orc-exp-edit__row--meta-cofrinho {
@@ -4058,7 +4161,9 @@
 
 #viagens-page .orc-exp-edit__input {
     width: 100%;
+    box-sizing: border-box;
     min-height: 1.85rem;
+    height: 1.85rem;
     padding: 0.3rem 0.45rem;
     border-radius: 0.45rem;
     border: 1px solid color-mix(in srgb, var(--v-borda) 65%, transparent);
@@ -4067,6 +4172,16 @@
     font-size: 0.75rem;
     font-weight: 650;
     font-family: inherit;
+}
+
+#viagens-page .orc-exp-card--edit select.orc-exp-edit__input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 1.55rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239a8b62' d='M1.2 1.4 6 6.2l4.8-4.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.45rem center;
+    background-size: 0.62rem;
 }
 
 #viagens-page .orc-exp-card--edit .orc-exp-edit__input:focus {
@@ -4099,7 +4214,16 @@
 }
 
 #viagens-page .orc-exp-edit__row--pay .orc-exp-pay--inline {
-    max-width: 12rem;
+    max-width: none;
+    width: 100%;
+    min-height: 1.85rem;
+    height: 1.85rem;
+    padding: 0.12rem;
+    box-sizing: border-box;
+}
+
+#viagens-page .orc-exp-edit__row--pay .orc-exp-pay--inline .orc-exp-pay__opt {
+    padding: 0.18rem 0.35rem;
 }
 
 #viagens-page .orc-exp-edit__fund {
@@ -4110,9 +4234,6 @@
     min-width: min(100%, 18rem);
 }
 
-#viagens-page .orc-exp-edit__fund .orc-exp-edit__field-label {
-    font-size: 0.625rem;
-}
 
 #viagens-page .orc-exp-fund.orc-exp-pay--inline {
     max-width: none;
@@ -4185,6 +4306,147 @@
     font-variant-numeric: tabular-nums;
 }
 
+#viagens-page .orc-exp-fund-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+#viagens-page .orc-exp-fund-v2__head,
+#viagens-page .orc-exp-fund-v2__item-row,
+#viagens-page .orc-exp-fund-v2__preview,
+#viagens-page .orc-exp-fund-v2__save,
+#viagens-page .orc-exp-fund-v2__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+
+#viagens-page .orc-exp-fund-v2__state {
+    font-size: 0.5625rem;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 58%, transparent);
+}
+
+#viagens-page .orc-exp-fund-v2__state.is-sugerida {
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-exp-fund-v2__state.is-selecionada {
+    color: var(--v-tinta);
+}
+
+#viagens-page .orc-exp-fund-v2__state.is-confirmada {
+    color: color-mix(in srgb, var(--v-ouro) 70%, var(--v-tinta));
+}
+
+#viagens-page .orc-exp-fund__opt.is-sugerida.orc-exp-fund__opt--active {
+    border-style: dashed;
+    background: transparent;
+    box-shadow: none;
+}
+
+#viagens-page .orc-exp-fund__opt.is-selecionada.orc-exp-fund__opt--active {
+    border-style: solid;
+}
+
+#viagens-page .orc-exp-fund-v2__link {
+    border: 0;
+    background: transparent;
+    color: var(--v-tinta);
+    font: inherit;
+    font-size: 0.625rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.12rem;
+}
+
+#viagens-page .orc-exp-fund-v2__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+#viagens-page .orc-exp-fund-v2__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    padding: 0.35rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--v-borda) 80%, transparent);
+}
+
+#viagens-page .orc-exp-fund-v2__item-row select {
+    min-width: 8.5rem;
+}
+
+#viagens-page .orc-exp-fund-v2__preview {
+    font-size: 0.625rem;
+    font-weight: 650;
+    color: color-mix(in srgb, var(--v-tinta) 72%, transparent);
+}
+
+#viagens-page .orc-exp-fund-simple {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+}
+
+#viagens-page .orc-exp-fund-simple__exceptions {
+    align-self: flex-start;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: color-mix(in srgb, var(--v-tinta) 62%, transparent);
+    font: inherit;
+    font-size: 0.625rem;
+    font-weight: 650;
+    cursor: pointer;
+    text-align: left;
+}
+
+#viagens-page .orc-exp-fund-simple__exceptions:hover {
+    color: var(--v-tinta);
+}
+
+#viagens-page .orc-exp-fund-simple__meta {
+    margin: 0;
+    font-size: 0.625rem;
+    font-weight: 650;
+    color: color-mix(in srgb, var(--v-tinta) 68%, transparent);
+}
+
+#viagens-page .orc-exp-fund-simple__confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0.55rem 0.7rem 0;
+    padding: 0.5rem 0.55rem;
+    border-radius: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--v-ouro) 28%, var(--v-borda));
+    background: color-mix(in srgb, var(--v-ouro) 8%, var(--v-janela));
+}
+
+#viagens-page .orc-exp-fund-simple__confirm p {
+    margin: 0;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+}
+
+#viagens-page .orc-exp-fund-simple__confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+
 #viagens-page .orc-exp-pay--inline {
     width: 100%;
     justify-content: stretch;
@@ -4197,15 +4459,41 @@
 }
 
 #viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
+    display: grid;
+    grid-template-columns: 12.25rem minmax(0, 1fr);
+    align-items: end;
+    gap: 0.4rem 0.55rem;
 }
 
-#viagens-page .orc-exp-edit__row--pay .orc-exp-edit__inst {
-    flex: 1;
-    min-width: min(100%, 10rem);
+#viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack.is-card {
+    grid-template-columns: 12.25rem minmax(0, 1fr) 11.5rem;
+}
+
+#viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack.is-pix .orc-exp-edit__field--account {
+    grid-column: 2 / -1;
+}
+
+#viagens-page .orc-exp-edit__row--pay .orc-exp-edit__fund {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+#viagens-page .orc-exp-edit__installments {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+#viagens-page .orc-exp-edit__installments .orc-exp-edit__input--inst {
+    width: 3.1rem;
+    min-height: 1.85rem;
+    height: 1.85rem;
+    flex: 0 0 3.1rem;
+}
+
+#viagens-page .orc-exp-edit__installments .orc-exp-edit__pay-hint {
+    flex: 1 1 auto;
 }
 
 #viagens-page .orc-exp-edit__field--cofrinho {
@@ -4465,8 +4753,24 @@
     max-height: min(85vh, 560px);
 }
 
+#viagens-page .orc-pop--ledger .orc-pop__foot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.45rem;
+}
+
+#viagens-page .orc-pop--ledger .orc-pop__foot .viagens-btn {
+    min-height: 2.45rem;
+    justify-content: center;
+}
+
+#viagens-page .orc-pop--history {
+    width: min(420px, 100%);
+}
+
 #viagens-page .orc-ledger__head {
-    align-items: flex-start;
+    align-items: center;
     gap: 0.55rem;
 }
 
@@ -4501,13 +4805,16 @@
 #viagens-page .orc-ledger__summary {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
     gap: 0.4rem;
 }
 
 #viagens-page .orc-ledger-stat {
     display: flex;
     flex-direction: column;
-    gap: 0.05rem;
+    justify-content: space-between;
+    gap: 0.2rem;
+    min-height: 3.35rem;
     padding: 0.45rem 0.5rem;
     border-radius: 0.55rem;
     background: var(--v-campo);
@@ -4522,12 +4829,27 @@
 }
 
 #viagens-page .orc-ledger-stat strong {
+    margin-top: auto;
     font-size: 0.8125rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 #viagens-page .orc-ledger-stat--coral strong {
+    color: var(--v-coral);
+}
+
+#viagens-page .orc-ledger-stat > span {
+    white-space: normal;
+    line-height: 1.25;
+}
+
+#viagens-page .orc-ledger__over {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 650;
     color: var(--v-coral);
 }
 
@@ -4546,12 +4868,32 @@
 
 #viagens-page .orc-ledger-row {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.45rem;
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: center;
     padding: 0.55rem 0.6rem;
     border-radius: 0.6rem;
     background: color-mix(in srgb, var(--v-campo) 95%, transparent);
+}
+
+#viagens-page .orc-ledger-row__hit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: center;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#viagens-page .orc-ledger-row:has(.orc-ledger-row__hit):hover {
+    background: color-mix(in srgb, var(--v-turquesa) 10%, var(--v-campo));
 }
 
 #viagens-page .orc-ledger-row--stay,
@@ -4580,10 +4922,11 @@
 }
 
 #viagens-page .orc-ledger-row__side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.15rem;
+    display: grid;
+    grid-template-columns: minmax(5.6rem, auto) 5.35rem;
+    align-items: center;
+    justify-items: end;
+    gap: 0.4rem;
 }
 
 #viagens-page .orc-ledger-row__side strong {
@@ -4591,13 +4934,20 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--v-tinta);
+    white-space: nowrap;
 }
 
 #viagens-page .orc-ledger-row__pay {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
     font-size: 0.6rem;
     font-weight: 750;
     padding: 0.12rem 0.35rem;
     border-radius: 999px;
+    white-space: nowrap;
 }
 
 #viagens-page .orc-ledger-row__pay--pix {
@@ -4669,6 +5019,10 @@
     font-size: 0.8125rem;
 }
 
+#viagens-page .orc-pop--history .orc-pop__row {
+    grid-template-columns: auto minmax(0, 1fr) auto 1.15rem;
+}
+
 #viagens-page .orc-pop__when {
     display: inline-flex;
     align-items: center;
@@ -4703,6 +5057,37 @@
 #viagens-page .orc-pop__row strong {
     font-variant-numeric: tabular-nums;
     color: var(--v-turquesa);
+}
+
+#viagens-page .orc-pop__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    min-width: 0;
+}
+
+#viagens-page .orc-pop__kind {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-pop__desc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--v-texto);
+}
+
+#viagens-page .orc-pop__row--retirada .orc-pop__kind,
+#viagens-page .orc-pop__row--retirada strong {
+    color: var(--v-coral);
+}
+
+#viagens-page .orc-pop__del-spacer {
+    width: 1.15rem;
+    height: 1.15rem;
 }
 
 #viagens-page .orc-pop__del {
@@ -4802,8 +5187,9 @@
         grid-template-columns: 1fr;
     }
 
-    #viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack {
-        flex-direction: column;
+    #viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack,
+    #viagens-page .orc-exp-edit__row--pay .orc-exp-edit__pay-stack.is-card {
+        grid-template-columns: 1fr;
         align-items: stretch;
     }
 
@@ -5035,4 +5421,827 @@
     border-color: var(--orc-swatch);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--orc-swatch) 35%, transparent);
     transform: scale(1.06);
+}
+
+#viagens-page .orc-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: stretch;
+    min-height: 0;
+}
+
+#viagens-page .orc-overview .orc-block--budget,
+#viagens-page .orc-overview .orc-block--goal,
+#viagens-page .orc-overview .orc-block--plan {
+    min-height: 22.5rem;
+}
+
+#viagens-page .orc-overview .orc-donut__chip-name {
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+@media (min-width: 1181px) {
+    #viagens-page .orc-overview .orc-donut__stage,
+    #viagens-page.viagens-page--ficha .orc-overview .orc-donut__stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        justify-items: stretch;
+        align-items: center;
+        gap: 0.7rem;
+        min-height: 0;
+    }
+
+    #viagens-page .orc-overview .orc-block--budget .orc-donut__figure,
+    #viagens-page .orc-overview .orc-block--goal .orc-donut__figure,
+    #viagens-page.viagens-page--ficha .orc-overview .orc-donut__figure {
+        width: min(100%, 10.75rem);
+        height: min(100%, 10.75rem);
+    }
+
+    #viagens-page .orc-overview .orc-donut__legend,
+    #viagens-page.viagens-page--ficha .orc-overview .orc-donut__legend {
+        width: 100%;
+        height: auto;
+        border-left: 0;
+        padding: 0;
+        gap: 0.35rem;
+    }
+
+    #viagens-page .orc-overview .orc-donut__chip,
+    #viagens-page.viagens-page--ficha .orc-overview .orc-donut__chip {
+        min-height: 2.35rem;
+        padding: 0.34rem 0.5rem;
+    }
+}
+
+@media (min-width: 961px) and (max-width: 1180px) {
+    #viagens-page .orc-overview .orc-block--budget .orc-donut__figure,
+    #viagens-page .orc-overview .orc-block--goal .orc-donut__figure,
+    #viagens-page.viagens-page--ficha .orc-overview .orc-donut__figure {
+        width: min(100%, 11.25rem);
+        height: min(100%, 11.25rem);
+    }
+}
+
+#viagens-page .orc-block {
+    min-width: 0;
+    padding: 0.85rem 0.95rem 0.95rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--v-borda, rgba(255, 255, 255, 0.1));
+    background: var(--v-painel, #1c1c20);
+}
+
+#viagens-page .orc-block__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.55rem;
+}
+
+#viagens-page .orc-block__title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+#viagens-page .orc-block__hint,
+#viagens-page .orc-block__meta,
+#viagens-page .orc-block__kicker {
+    margin: 0.15rem 0 0;
+    font-size: 0.75rem;
+    color: var(--v-legenda, rgba(244, 244, 246, 0.58));
+}
+
+#viagens-page .orc-block__hero {
+    display: block;
+    margin: 0.15rem 0 0.7rem;
+    font-size: 1.55rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+}
+
+#viagens-page .orc-block__hero--falta {
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-block__metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 0.85rem;
+    margin: 0.75rem 0 0;
+}
+
+#viagens-page .orc-block--budget .orc-block__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#viagens-page .orc-support {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+    margin-top: auto;
+    padding-top: 0.7rem;
+}
+
+#viagens-page .orc-support--pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#viagens-page .orc-support__item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.45rem 0.55rem;
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--v-tinta) 4%, transparent);
+}
+
+#viagens-page .orc-support__label {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-support__value {
+    font-size: 0.82rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+#viagens-page .orc-block__metrics dt {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 50%, transparent);
+}
+
+#viagens-page .orc-block__metrics dd {
+    margin: 0.12rem 0 0;
+    font-size: 0.95rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+#viagens-page .orc-block {
+    display: flex;
+    flex-direction: column;
+}
+
+#viagens-page .orc-block__foot {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+#viagens-page .orc-block__foot span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 50%, transparent);
+}
+
+#viagens-page .orc-block__foot strong {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#viagens-page .orc-block__foot--falta strong {
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-segbar__used {
+    background: var(--v-ouro);
+}
+
+#viagens-page .orc-segbar__saved {
+    background: var(--v-turquesa);
+}
+
+#viagens-page .orc-segbar__still {
+    background: color-mix(in srgb, var(--v-tinta) 22%, transparent);
+}
+
+#viagens-page .orc-plan__need {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 0 0.85rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--v-turquesa) 10%, transparent);
+}
+
+#viagens-page .orc-plan__need span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 58%, transparent);
+}
+
+#viagens-page .orc-plan__need strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-plan__more {
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: color-mix(in srgb, var(--v-tinta) 58%, transparent);
+    padding: 0.28rem 0 0.12rem;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 650;
+}
+
+#viagens-page .orc-ledger-table.orc-ledger-table--categories,
+#viagens-page .orc-ledger-table.orc-ledger-table--expenses {
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+#viagens-page .orc-ledger-table--expenses .orc-ledger-table__header,
+#viagens-page .orc-ledger-table--expenses .orc-ledger-table__row,
+#viagens-page .orc-ledger-table--expenses .orc-ledger-table__footer {
+    min-width: 68rem;
+}
+
+#viagens-page .orc-ledger-table--categories .orc-ledger-table__header,
+#viagens-page .orc-ledger-table--categories .orc-ledger-table__row,
+#viagens-page .orc-ledger-table--categories .orc-ledger-table__footer {
+    min-width: 42rem;
+}
+
+#viagens-page .orc-compose {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    flex: 1 1 auto;
+}
+
+#viagens-page .orc-segbar-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+#viagens-page .orc-segbar {
+    display: flex;
+    width: 100%;
+    height: 0.55rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--v-tinta) 8%, transparent);
+}
+
+#viagens-page .orc-segbar-row .orc-segbar {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#viagens-page .orc-segbar__pct {
+    flex: 0 0 auto;
+    min-width: 2.4rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-segbar--interactive {
+    height: 0.85rem;
+}
+
+#viagens-page .orc-segbar__seg {
+    display: block;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    transition: opacity 0.16s ease, filter 0.16s ease, transform 0.16s ease;
+}
+
+#viagens-page .orc-compose.is-active .orc-segbar__seg {
+    opacity: 0.38;
+}
+
+#viagens-page .orc-compose.is-active .orc-segbar__seg.is-active {
+    opacity: 1;
+    filter: brightness(1.12);
+}
+
+#viagens-page .orc-legend {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#viagens-page .orc-legend__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 0.4rem;
+    row-gap: 0.08rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.4rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--v-tinta) 4%, transparent);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+#viagens-page .orc-legend__swatch {
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+}
+
+#viagens-page .orc-legend__label {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-legend__value {
+    font-size: 0.82rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+#viagens-page .orc-legend__item--paid .orc-legend__swatch,
+#viagens-page .orc-legend__item--saved .orc-legend__swatch {
+    background: var(--v-turquesa);
+}
+
+#viagens-page .orc-legend__item--topay .orc-legend__swatch,
+#viagens-page .orc-legend__item--used .orc-legend__swatch {
+    background: var(--v-ouro);
+}
+
+#viagens-page .orc-legend__item--free .orc-legend__swatch,
+#viagens-page .orc-legend__item--still .orc-legend__swatch {
+    background: color-mix(in srgb, var(--v-tinta) 42%, transparent);
+}
+
+#viagens-page .orc-legend__item--still.is-active .orc-legend__value,
+#viagens-page .orc-legend__item--free.is-active .orc-legend__value {
+    color: var(--v-tinta);
+}
+
+#viagens-page .orc-legend__item--saved.is-active .orc-legend__value,
+#viagens-page .orc-legend__item--paid.is-active .orc-legend__value {
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-legend__item--used.is-active .orc-legend__value,
+#viagens-page .orc-legend__item--topay.is-active .orc-legend__value {
+    color: var(--v-ouro);
+}
+
+#viagens-page .orc-compose.is-active .orc-legend__item {
+    opacity: 0.55;
+}
+
+#viagens-page .orc-compose.is-active .orc-legend__item.is-active,
+#viagens-page .orc-legend__item:hover,
+#viagens-page .orc-legend__item:focus-visible {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--v-tinta) 16%, transparent);
+    background: color-mix(in srgb, var(--v-tinta) 8%, transparent);
+}
+
+#viagens-page .orc-segbar__paid {
+    background: var(--v-turquesa);
+}
+
+#viagens-page .orc-segbar__topay {
+    background: var(--v-ouro);
+}
+
+#viagens-page .orc-segbar__free {
+    background: color-mix(in srgb, var(--v-tinta) 22%, transparent);
+}
+
+#viagens-page .orc-block--plan {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+}
+
+#viagens-page .orc-block--plan .orc-block__head {
+    align-items: center;
+    margin-bottom: 0.45rem;
+}
+
+#viagens-page .orc-block--plan .orc-aportes__tools {
+    flex-shrink: 0;
+}
+
+#viagens-page .orc-plan__month-label {
+    font-size: 0.75rem;
+    font-weight: 550;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-plan__months {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.15rem;
+    min-height: 1.7rem;
+    margin: 0 0 0.85rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+#viagens-page .orc-plan__month-link,
+#viagens-page .orc-plan__more {
+    min-width: 2rem;
+    padding: 0.22rem 0.42rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+}
+
+#viagens-page .orc-plan__month-link {
+    text-transform: capitalize;
+}
+
+#viagens-page .orc-plan__stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex: 1;
+    min-height: 0;
+}
+
+#viagens-page .orc-plan__hero {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+}
+
+#viagens-page .orc-plan__value {
+    display: block;
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+}
+
+#viagens-page .orc-plan__kicker {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-plan__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+#viagens-page .orc-plan__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 1.85rem;
+    padding: 0.38rem 0;
+    border-top: 1px solid color-mix(in srgb, var(--v-borda) 55%, transparent);
+}
+
+#viagens-page .orc-plan__row span {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--v-tinta) 58%, transparent);
+}
+
+#viagens-page .orc-plan__row strong {
+    font-size: 0.86rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#viagens-page .orc-plan__row em {
+    font-style: normal;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--v-tinta) 48%, transparent);
+}
+
+#viagens-page .orc-plan__row--ok strong {
+    color: var(--v-turquesa);
+}
+
+#viagens-page .orc-plan__row--warn strong {
+    color: var(--v-ouro);
+}
+
+#viagens-page .orc-plan__row.is-empty strong {
+    color: color-mix(in srgb, var(--v-tinta) 38%, transparent);
+    font-weight: 550;
+}
+
+#viagens-page .orc-plan__aporte-bar {
+    height: 0.18rem;
+    margin: -0.12rem 0 0.28rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--v-tinta) 8%, transparent);
+}
+
+#viagens-page .orc-plan__aporte-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--v-turquesa);
+}
+
+#viagens-page .orc-plan__empty {
+    margin: 0.45rem 0 0;
+    padding-top: 0.45rem;
+    border-top: 1px solid color-mix(in srgb, var(--v-borda) 55%, transparent);
+    font-size: 0.78rem;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-plan__month-link:hover,
+#viagens-page .orc-plan__month-link:focus-visible,
+#viagens-page .orc-plan__more:hover,
+#viagens-page .orc-plan__more:focus-visible {
+    color: var(--v-tinta);
+    background: color-mix(in srgb, var(--v-tinta) 6%, transparent);
+}
+
+#viagens-page .orc-plan__month-link.is-selected {
+    color: var(--v-turquesa);
+    background: color-mix(in srgb, var(--v-turquesa) 14%, transparent);
+}
+
+#viagens-page .orc-plan__month-link.is-embark:not(.is-selected) {
+    color: var(--v-ouro);
+}
+
+#viagens-page .is-previsto {
+    color: color-mix(in srgb, var(--v-tinta) 72%, var(--v-legenda));
+}
+
+#viagens-page .is-realizado {
+    color: var(--v-turquesa);
+}
+
+#viagens-page .is-pendente {
+    color: var(--v-ouro);
+}
+
+#viagens-page .orc-pay-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.45rem;
+    margin: 0 0 0.7rem;
+}
+
+#viagens-page .orc-pay-strip__lead,
+#viagens-page .orc-pay-strip__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    min-width: 7.25rem;
+    flex: 1 1 8.5rem;
+    margin: 0;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--v-tinta) 4%, transparent);
+}
+
+#viagens-page .orc-pay-strip__lead span,
+#viagens-page .orc-pay-strip__item span,
+#viagens-page .orc-pay-strip__item small,
+#viagens-page .orc-pay-strip__empty {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--v-tinta) 52%, transparent);
+}
+
+#viagens-page .orc-pay-strip__lead strong,
+#viagens-page .orc-pay-strip__item strong {
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#viagens-page .orc-pay-strip__list {
+    display: contents;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#viagens-page .orc-pay-strip__item {
+    border-left: 3px solid var(--orc-pay, var(--v-borda));
+}
+
+#viagens-page .orc-pay-strip__item small {
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+#viagens-page .orc-pay-strip__empty {
+    margin: 0;
+    align-self: center;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+#viagens-page .orc-ledger-table__row--expense.is-editing {
+    background: color-mix(in srgb, var(--v-ouro) 8%, transparent);
+}
+
+#viagens-page .orc-exp-dialog {
+    align-items: center;
+    padding: 1.25rem;
+}
+
+#viagens-page .orc-exp-dialog__panel {
+    width: min(44rem, 100%);
+    max-width: min(44rem, 100%);
+    max-height: min(88vh, 46rem);
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    overflow: auto;
+    border-radius: 0.9rem;
+    background: var(--v-painel);
+}
+
+#viagens-page .orc-exp-dialog .orc-exp-edit__body {
+    padding: 0.75rem 0.9rem 0.7rem;
+    gap: 0.55rem;
+}
+
+#viagens-page .orc-exp-dialog .orc-exp-edit__foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--v-painel);
+}
+
+#viagens-page .orc-exp-sheet {
+    align-items: flex-end;
+    padding: 0;
+}
+
+#viagens-page .orc-exp-sheet__panel {
+    width: 100%;
+    max-width: 100%;
+    max-height: min(92dvh, 100%);
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    overflow: auto;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--v-painel);
+}
+
+#viagens-page .orc-exp-sheet .orc-exp-edit__row--main,
+#viagens-page .orc-exp-sheet .orc-exp-edit__row--meta,
+#viagens-page .orc-exp-sheet .orc-exp-edit__row--pay {
+    grid-template-columns: 1fr;
+}
+
+#viagens-page .orc-exp-sheet .orc-exp-edit__row--pay .orc-exp-edit__pay-stack,
+#viagens-page .orc-exp-sheet .orc-exp-edit__row--pay .orc-exp-edit__pay-stack.is-card,
+#viagens-page .orc-exp-sheet .orc-exp-fund__bar {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+#viagens-page .orc-exp-sheet .orc-exp-fund.orc-exp-pay--inline {
+    grid-template-columns: 1fr;
+}
+
+#viagens-page .orc-exp-sheet .orc-exp-edit__input--amount {
+    text-align: left;
+}
+
+#viagens-page .orc-exp-sheet .orc-exp-edit__foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--v-painel);
+}
+
+#viagens-page .orc-ledger-table--expenses {
+    --orc-ledger-cols:
+        minmax(8rem, 1.2fr) minmax(4.6rem, 0.62fr) minmax(4.4rem, 0.55fr) minmax(5.4rem, 0.7fr)
+        minmax(4.6rem, 0.55fr) minmax(4.8rem, 0.58fr) minmax(4.4rem, 0.52fr) minmax(4.1rem, 0.48fr)
+        minmax(4.8rem, 0.58fr) minmax(4.4rem, 0.52fr) 5.5rem;
+}
+
+#viagens-page .orc-ledger-table__cell--pending,
+#viagens-page .orc-exp-view__chip--pending {
+    color: var(--v-ouro);
+}
+
+@media (max-width: 1100px) {
+    #viagens-page .orc-plan__value {
+        font-size: 1.35rem;
+    }
+}
+
+@media (max-width: 1180px) {
+    #viagens-page .orc-overview {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    #viagens-page .orc-overview .orc-block--plan {
+        grid-column: 1 / -1;
+        min-height: 0;
+    }
+}
+
+@media (max-width: 720px) {
+    #viagens-page .orc-plan__value {
+        font-size: 1.25rem;
+    }
+}
+
+@media (max-width: 960px) {
+    #viagens-page .orc-overview {
+        grid-template-columns: 1fr;
+    }
+
+    #viagens-page .orc-overview .orc-block--budget,
+    #viagens-page .orc-overview .orc-block--goal,
+    #viagens-page .orc-overview .orc-block--plan {
+        min-height: 0;
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 430px) {
+    #viagens-page .orc-block__metrics,
+    #viagens-page .orc-block--budget .orc-block__metrics {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    #viagens-page .orc-legend {
+        grid-template-columns: 1fr;
+    }
+
+    #viagens-page .orc-block__head,
+    #viagens-page .orc-block__foot {
+        flex-wrap: wrap;
+    }
+
+    #viagens-page .orc-block__hero {
+        font-size: 1.3rem;
+    }
 }
