@@ -50,8 +50,9 @@ export function findShadowInstallmentContract(allRows, peers) {
     const acc = accountIdFromRow(template);
     if (!key) return null;
 
+    const peerMonthly = Number(template.amount) || 0;
     let best = null;
-    let bestN = 0;
+    let bestScore = Number.POSITIVE_INFINITY;
     for (const row of allRows ?? []) {
         const n = installmentCountFromRow(row);
         if (n < 2) continue;
@@ -59,12 +60,42 @@ export function findShadowInstallmentContract(allRows, peers) {
         if (gid != null && String(gid).trim()) continue;
         if (normalizeDescKey(row) !== key) continue;
         if (acc && accountIdFromRow(row) !== acc) continue;
-        if (n > bestN) {
-            bestN = n;
+        const shadowMonthly = (Number(row.amount) || 0) / n;
+        const tol = Math.max(0.05, peerMonthly * 0.005);
+        const monthlyDelta = peerMonthly <= 0 ? 0 : Math.abs(shadowMonthly - peerMonthly);
+        if (peerMonthly > 0 && monthlyDelta > tol) continue;
+        const startShadow = movementCivilDate(row.date);
+        const startPeer = movementCivilDate(template.date);
+        const sameStartMonth =
+            !Number.isNaN(startShadow.getTime()) &&
+            !Number.isNaN(startPeer.getTime()) &&
+            startShadow.getFullYear() === startPeer.getFullYear() &&
+            startShadow.getMonth() === startPeer.getMonth();
+        const score = monthlyDelta * 1_000_000 + n + (sameStartMonth ? 0 : 0.25);
+        if (score < bestScore) {
+            bestScore = score;
             best = row;
         }
     }
     return best;
+}
+
+/** Classificação para manutenção / homologação (sem efeito colateral). */
+export function classifyFormalRecurrenceSeries(peers, allRows) {
+    if (!Array.isArray(peers) || peers.length < 2) return { kind: 'insufficient_peers' };
+    if (peers.some((p) => p?.recurringMonthly || p?.recurring_monthly)) {
+        return { kind: 'infinite_recurring_flag_on_formal_group' };
+    }
+    const shadow = findShadowInstallmentContract(allRows, peers);
+    const bounds = computeFormalSeriesBounds(peers, allRows);
+    if (shadow) {
+        return {
+            kind: 'finite_with_shadow_contract',
+            installmentCount: installmentCountFromRow(shadow),
+            contractEndOrd: bounds.contractEndOrd
+        };
+    }
+    return { kind: 'finite_implicit_last_month', contractEndOrd: bounds.contractEndOrd };
 }
 
 export function formalSeriesAnchorDay(peers) {
