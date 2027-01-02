@@ -438,6 +438,8 @@ export function enrichLedgerExtratoItemsForYear(params: {
     splitBundle?: SplitBundle;
     year: number;
     pendingCashOuts?: PendingCashOutItem[];
+    now?: Date;
+    financeData?: FinanceData;
 }): EnrichedLedgerItem[] {
     const byMonth = new Map<number, LedgerItem[]>();
     for (const it of params.items) {
@@ -495,6 +497,12 @@ export function enrichLedgerExtratoItems(params: {
     filterDay?: number | null;
     /** Evita recomputar `listPendingCashOutForProfile` na mesma request. */
     pendingCashOuts?: PendingCashOutItem[];
+    /** Paridade com `buildFinanceStatementLedgerPresentation` / relógio civil da leitura. */
+    now?: Date;
+    /** Bundle completo; senão monta com `expenseSplitRequests` do splitBundle. */
+    financeData?: FinanceData;
+    /** Carry já arredondado canonicamente — evita segundo cálculo divergente. */
+    carryAmount?: number;
 }): EnrichedLedgerItem[] {
     try {
         return enrichLedgerExtratoItemsCore(params);
@@ -515,8 +523,12 @@ function enrichLedgerExtratoItemsCore(params: {
     monthIndex: number;
     filterDay?: number | null;
     pendingCashOuts?: PendingCashOutItem[];
+    now?: Date;
+    financeData?: FinanceData;
+    carryAmount?: number;
 }): EnrichedLedgerItem[] {
     const { expenses, gains, accounts, userProfile, splitBundle, year, monthIndex, filterDay } = params;
+    const now = params.now ?? new Date();
     const accountById = new Map(accounts.map((a) => [String(a.id), a]));
     const expenseById = new Map(expenses.map((e) => [String(e.id), e]));
     let pending: PendingCashOutItem[] = params.pendingCashOuts ?? [];
@@ -548,13 +560,19 @@ function enrichLedgerExtratoItemsCore(params: {
 
     const out: EnrichedLedgerItem[] = filteredBase.map((it) => ({ ...it }));
 
-    const financeData = {
-        userExpenses: expenses,
-        userGains: gains,
-        userAccounts: accounts,
-        userProfile
-    } as FinanceData;
-    const carry = walletMonthFlowCarryBeforeCivilMonth(financeData, year, monthIndex);
+    const financeData: FinanceData =
+        params.financeData ??
+        ({
+            userExpenses: expenses,
+            userGains: gains,
+            userAccounts: accounts,
+            userProfile,
+            expenseSplitRequests: splitBundle ?? { outgoing: [], incoming: [] }
+        } as FinanceData);
+    const carry =
+        params.carryAmount != null
+            ? params.carryAmount
+            : walletMonthFlowCarryBeforeCivilMonth(financeData, year, monthIndex, undefined, now);
     const carryItem = buildMonthCarryLedgerItem(carry, year, monthIndex);
     if (carryItem) {
         out.push({ ...carryItem, bucket: resolveLedgerVisualBucket(carryItem, expenses, gains, accounts) });
@@ -594,7 +612,6 @@ function enrichLedgerExtratoItemsCore(params: {
         } else if (item.kind === 'invoice') {
             const cardId = ledgerInvoiceCardIdFromItemId(item.id);
             if (!cardId) continue;
-            const now = new Date();
             const state = collectCardInvoiceCashOutPlans(
                 cardId,
                 year,
@@ -652,7 +669,6 @@ function enrichLedgerExtratoItemsCore(params: {
     }
 
     const listPeriod = ledgerListPeriod(year, monthIndex, filterDay);
-    const now = new Date();
     for (const item of out) {
         if (item.ledgerCarryMonth) continue;
         if (item.cashOutConfirm) continue;

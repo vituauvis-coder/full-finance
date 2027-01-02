@@ -5,6 +5,7 @@ import type { BuildDayDetailOptions } from './cashHeatmap';
 import { resolveCashBalanceMonthAsOfDay } from './cashBalanceMonthHistory';
 import { compareExtratoLedgerItems } from './ledgerItemSort';
 import { walletMonthReceivesCarryFromPreviousMonth } from './walletMonthFlowSaldo';
+import { roundMoneyHalfUp } from '../../presentation/canonicalMoney';
 
 /** Dias exibidos no extrato: passado inteiro; corrente até hoje; futuro = mês inteiro (planejamento). */
 export function ledgerMonthDayNumbers(year: number, monthIndex: number, now = new Date()): number[] {
@@ -24,14 +25,15 @@ export function buildMonthCarryLedgerItem(
     year: number,
     monthIndex: number
 ): LedgerItem | null {
-    if (!Number.isFinite(carryAmount) || carryAmount === 0) return null;
+    const rounded = roundMoneyHalfUp(carryAmount);
+    if (!Number.isFinite(rounded) || rounded === 0) return null;
     if (!walletMonthReceivesCarryFromPreviousMonth(year, monthIndex)) return null;
-    const positive = carryAmount > 0;
+    const positive = rounded > 0;
     return {
         id: `carry-${year}-${monthIndex}`,
         kind: positive ? 'gain' : 'expense',
         title: positive ? 'Saldo do mês anterior' : 'Saldo negativo herdado',
-        amount: Math.abs(carryAmount),
+        amount: Math.abs(rounded),
         bank: '',
         tag: 'Herdado · caixa',
         status: 'Confirmado',

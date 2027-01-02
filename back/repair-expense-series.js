@@ -1,17 +1,20 @@
 import crypto from 'node:crypto';
 import { referenceOnlyForUserMovement } from './reference-only.js';
+import { groupExpensesByRecurrenceGroupId } from '../motor/dinheiro/recurrence-group-maintenance-scan.js';
+import {
+    civilDateAtAnchorDay,
+    isFormalMonthlySeriesMember,
+    planFormalSeriesMonthsToMaterialize
+} from '../motor/dinheiro/formal-recurrence-series-maintenance.js';
 
 /**
  * Corrige séries quebradas no banco (divisão de aluguel sem grupo, contrato 12× duplicado no meio da série).
  */
-export async function repairUserExpenseSeries(uid, queryFn) {
+export async function repairUserExpenseSeries(uid, queryFn, opts = {}) {
     await repairMisclassifiedCardAssinaturaContracts(uid, queryFn);
     await repairLegacySplitRentApartamento906b(uid, queryFn);
     await removeDuplicateInstallmentAnchorInRecurrenceGroup(uid, queryFn);
-    await ensureMonthlySeriesThroughCurrentMonth(uid, queryFn, {
-        descriptionLike: 'Emprestimo da reforma do apartamento%',
-        anchorDay: 1
-    });
+    await ensureFormalRecurrenceSeriesThroughCurrentMonth(uid, queryFn, opts);
 }
 
 /**
@@ -86,62 +89,45 @@ async function removeDuplicateInstallmentAnchorInRecurrenceGroup(uid, queryFn) {
     );
 }
 
+const FORMAL_SERIES_SELECT = `SELECT
+    id,
+    account_id AS "accountId",
+    category,
+    subcategory,
+    amount,
+    description,
+    date,
+    installment_count AS "installmentCount",
+    recurring_monthly AS "recurringMonthly",
+    recurrence_group_id AS "recurrenceGroupId",
+    is_cofrinho AS "isCofrinho",
+    is_fixed AS "isFixed",
+    cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
+ FROM expenses
+ WHERE user_id = $1`;
+
 /**
- * Série mensal formal: se o último mês é o mês anterior ao civil atual, cria a linha faltante.
+ * Preenche meses faltantes em séries formais mensais, respeitando contrato sombra (N×) e sem estender
+ * além do fim contratado ou do último mês materializado.
  */
-async function ensureMonthlySeriesThroughCurrentMonth(
-    uid,
-    queryFn,
-    { descriptionLike, anchorDay = 1 }
-) {
-    const { rows: groups } = await queryFn(
-        `SELECT recurrence_group_id AS gid, COUNT(*)::int AS n, MAX(date) AS last_date
-         FROM expenses
-         WHERE user_id = $1
-           AND recurrence_group_id IS NOT NULL
-           AND description ILIKE $2
-           AND COALESCE(installment_count, 1) <= 1
-         GROUP BY recurrence_group_id
-         HAVING COUNT(*) >= 2`,
-        [uid, descriptionLike]
-    );
-    if (!groups.length) return;
+export async function ensureFormalRecurrenceSeriesThroughCurrentMonth(uid, queryFn, opts = {}) {
+    const now = opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
+    const { rows: allRows } = await queryFn(FORMAL_SERIES_SELECT, [uid]);
+    if (!allRows.length) return;
 
-    const now = new Date();
-    const curOrd = now.getFullYear() * 12 + now.getMonth();
+    const groups = groupExpensesByRecurrenceGroupId(allRows.filter(isFormalMonthlySeriesMember));
 
-    for (const g of groups) {
-        const gid = String(g.gid ?? '').trim();
-        if (!gid) continue;
-        const last = g.last_date instanceof Date ? g.last_date : new Date(g.last_date);
-        if (Number.isNaN(last.getTime())) continue;
-        const lastOrd = last.getFullYear() * 12 + last.getMonth();
-        if (lastOrd >= curOrd) continue;
+    for (const [gid, peers] of groups) {
+        if (!gid || peers.length < 2) continue;
+        const plan = planFormalSeriesMonthsToMaterialize(peers, allRows, now);
+        if (!plan.length) continue;
 
-        const { rows: templateRows } = await queryFn(
-            `SELECT
-                account_id AS "accountId",
-                category,
-                subcategory,
-                amount,
-                description,
-                is_cofrinho AS "isCofrinho",
-                is_fixed AS "isFixed"
-             FROM expenses
-             WHERE user_id = $1 AND recurrence_group_id = $2
-             ORDER BY date DESC
-             LIMIT 1`,
-            [uid, gid]
-        );
-        const template = templateRows[0];
-        if (!template) continue;
+        const template = [...peers].sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        )[peers.length - 1];
 
-        for (let ord = lastOrd + 1; ord <= curOrd; ord += 1) {
-            const y = Math.floor(ord / 12);
-            const m = ord % 12;
-            const lastDay = new Date(y, m + 1, 0).getDate();
-            const day = Math.min(Math.max(1, anchorDay), lastDay);
-            const d = new Date(y, m, day, 12, 0, 0, 0);
+        for (const slot of plan) {
+            const d = civilDateAtAnchorDay(slot.year, slot.monthIndex, slot.anchorDay);
             const { rows: exists } = await queryFn(
                 `SELECT id FROM expenses
                  WHERE user_id = $1 AND recurrence_group_id = $2
@@ -150,6 +136,7 @@ async function ensureMonthlySeriesThroughCurrentMonth(
                 [uid, gid, d]
             );
             if (exists.length) continue;
+
             const refOnly = await referenceOnlyForUserMovement(uid, d);
             await queryFn(
                 `INSERT INTO expenses (

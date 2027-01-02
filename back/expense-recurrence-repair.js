@@ -13,6 +13,11 @@ import {
     monthKeyFromDate
 } from '../motor/dinheiro/cash-out-periods.js';
 import { movementCivilDate } from '../motor/dinheiro/movement-date.js';
+import {
+    findShadowInstallmentContract,
+    installmentCountFromRow
+} from '../motor/dinheiro/formal-recurrence-series-maintenance.js';
+import { cashOutConfirmedJsonForSeriesCompetence } from '../motor/dinheiro/shadow-installment-cash-out.js';
 
 function sortSiblingsByDate(siblings) {
     return [...siblings].sort(
@@ -20,34 +25,39 @@ function sortSiblingsByDate(siblings) {
     );
 }
 
-/** Mês novo da série herda o pagamento se o contrato N× da mesma compra já confirmou aquele mês. */
-async function confirmedMonthFromShadowContract(uid, template, date) {
+/** Herda confirmação só para a mesma competência civil (contrato sombra N×). */
+async function confirmedMonthFromShadowContract(uid, template, date, siblingsForLookup = null) {
     const d = date instanceof Date ? date : new Date(date);
     if (Number.isNaN(d.getTime())) return null;
-    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const { rows } = await query(
-        `SELECT cash_out_confirmed_periods AS confirmed
+        `SELECT
+            id,
+            account_id AS "accountId",
+            description,
+            date,
+            installment_count AS "installmentCount",
+            recurrence_group_id AS "recurrenceGroupId",
+            cash_out_confirmed_periods AS "cashOutConfirmedPeriods"
          FROM expenses
-         WHERE user_id = $1
-           AND account_id = $2
-           AND description = $3
-           AND recurrence_group_id IS NULL
-           AND COALESCE(installment_count, 1) >= 2`,
-        [uid, template.accountId, template.description]
+         WHERE user_id = $1`,
+        [uid]
     );
-    for (const row of rows) {
-        let arr = [];
-        try {
-            arr = JSON.parse(row.confirmed || '[]');
-        } catch {
-            arr = [];
-        }
-        if (!Array.isArray(arr)) continue;
-        if (arr.some((key) => String(key) === month || String(key).startsWith(`${month}-`))) {
-            return JSON.stringify([month]);
-        }
-    }
-    return null;
+    const peers =
+        siblingsForLookup ??
+        rows.filter((r) => String(r.recurrenceGroupId ?? '') === String(template?.recurrenceGroupId ?? ''));
+    const shadow = findShadowInstallmentContract(rows, peers.length ? peers : [template]);
+    if (!shadow) return null;
+    const startPeer = peers.length ? peers : [template];
+    const nContract = installmentCountFromRow(shadow);
+    const sorted = [...startPeer].sort(
+        (a, b) => movementCivilDate(a.date).getTime() - movementCivilDate(b.date).getTime()
+    );
+    const startOrd = movementCivilDate(sorted[0]?.date);
+    const competenceOrd =
+        d.getFullYear() * 12 + d.getMonth() - (startOrd.getFullYear() * 12 + startOrd.getMonth());
+    if (competenceOrd < 0 || competenceOrd >= nContract) return null;
+
+    return cashOutConfirmedJsonForSeriesCompetence([shadow], d);
 }
 
 /** Corrige mês fantasma / falta no fim da série formal (ex. Bruna: remove 2025, cria dez/2026). */
@@ -98,7 +108,7 @@ export async function repairRecurrenceGroupSchedule(uid, recurrenceGroupId, opts
         const exp = row.expense;
         const refOnly = await referenceOnlyForUserMovement(uid, exp.date);
         const expenseId = crypto.randomUUID();
-        const inheritedConfirmed = await confirmedMonthFromShadowContract(uid, template, exp.date);
+        const inheritedConfirmed = await confirmedMonthFromShadowContract(uid, template, exp.date, siblings);
         await query(
             `INSERT INTO expenses (
                 id, user_id, account_id, category, subcategory, amount, description,

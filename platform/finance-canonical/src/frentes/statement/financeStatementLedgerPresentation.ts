@@ -216,6 +216,11 @@ export function buildFinanceStatementLedgerPresentation(
     markPerf(scratch, 'ledgerBuildItemsMs', tItemsEnd - tLedger0);
 
     const withBuckets = enrichLedgerItems(raw, expenses, gains, accounts);
+    const carryAmount = roundMoneyHalfUp(
+        walletMonthFlowCarryBeforeCivilMonth(data, civilYear, monthIndex, undefined, now)
+    );
+    const carryItem = buildMonthCarryLedgerItem(carryAmount, civilYear, monthIndex);
+
     const tEnrich0 = performance.now();
     const enriched: EnrichedLedgerItem[] =
         scope === 'year' && params.fullCivilYear
@@ -227,7 +232,9 @@ export function buildFinanceStatementLedgerPresentation(
                   userProfile: data.userProfile,
                   splitBundle,
                   year: civilYear,
-                  pendingCashOuts
+                  pendingCashOuts,
+                  now,
+                  financeData: data
               })
             : enrichLedgerExtratoItems({
                   items: withBuckets,
@@ -239,12 +246,12 @@ export function buildFinanceStatementLedgerPresentation(
                   year: civilYear,
                   monthIndex,
                   filterDay: scope === 'day' ? filterDay ?? null : filterDay ?? null,
-                  pendingCashOuts
+                  pendingCashOuts,
+                  now,
+                  financeData: data,
+                  carryAmount
               });
     markPerf(scratch, 'ledgerEnrichMs', performance.now() - tEnrich0);
-
-    const carryAmount = walletMonthFlowCarryBeforeCivilMonth(data, civilYear, monthIndex, undefined, now);
-    const carryItem = buildMonthCarryLedgerItem(carryAmount, civilYear, monthIndex);
 
     const tSer0 = performance.now();
     const lines = enriched.map((it) => serializeLine(it, data, civilYear, monthIndex, now));
