@@ -38,21 +38,30 @@ function accountIdFromRow(row) {
     return String(row?.accountId ?? row?.account_id ?? '').trim();
 }
 
-/**
- * Contrato parcelado total (sombra): `installment_count` ≥ 2, sem grupo, mesma conta e descrição.
- */
-export function findShadowInstallmentContract(allRows, peers) {
-    if (!Array.isArray(peers) || peers.length < 1) return null;
-    const template = [...peers].sort(
+function sortedPeers(peers) {
+    return [...peers].sort(
         (a, b) => movementCivilDate(a.date).getTime() - movementCivilDate(b.date).getTime()
-    )[0];
+    );
+}
+
+function distinctPeerMonthCount(peers) {
+    const set = new Set(
+        peers
+            .map((p) => civilMonthOrdinalFromDate(p.date))
+            .filter((ord) => Number.isFinite(ord))
+    );
+    return set.size;
+}
+
+function shadowCandidatesByMonthlyMatch(allRows, peers) {
+    if (!Array.isArray(peers) || peers.length < 1) return { template: null, candidates: [] };
+    const template = sortedPeers(peers)[0];
     const key = normalizeDescKey(template);
     const acc = accountIdFromRow(template);
-    if (!key) return null;
+    if (!key) return { template, candidates: [] };
 
     const peerMonthly = Number(template.amount) || 0;
-    let best = null;
-    let bestScore = Number.POSITIVE_INFINITY;
+    const candidates = [];
     for (const row of allRows ?? []) {
         const n = installmentCountFromRow(row);
         if (n < 2) continue;
@@ -64,20 +73,62 @@ export function findShadowInstallmentContract(allRows, peers) {
         const tol = Math.max(0.05, peerMonthly * 0.005);
         const monthlyDelta = peerMonthly <= 0 ? 0 : Math.abs(shadowMonthly - peerMonthly);
         if (peerMonthly > 0 && monthlyDelta > tol) continue;
+        candidates.push(row);
+    }
+    return { template, candidates };
+}
+
+/**
+ * Resolve contrato sombra sem escolher prazo arbitrário entre candidatos equivalentes.
+ * @returns {{ status: 'none'|'unique'|'ambiguous', contract: object|null, candidates: object[] }}
+ */
+export function resolveShadowInstallmentContract(allRows, peers) {
+    const { template, candidates } = shadowCandidatesByMonthlyMatch(allRows, peers);
+    if (!candidates.length) return { status: 'none', contract: null, candidates: [] };
+    if (candidates.length === 1) {
+        return { status: 'unique', contract: candidates[0], candidates };
+    }
+
+    const monthSpan = distinctPeerMonthCount(peers);
+    const bySpan = monthSpan >= 2 ? candidates.filter((c) => installmentCountFromRow(c) === monthSpan) : [];
+    if (bySpan.length === 1) {
+        return { status: 'unique', contract: bySpan[0], candidates };
+    }
+
+    const startPeer = movementCivilDate(template.date);
+    const byStart = candidates.filter((row) => {
         const startShadow = movementCivilDate(row.date);
-        const startPeer = movementCivilDate(template.date);
-        const sameStartMonth =
+        return (
             !Number.isNaN(startShadow.getTime()) &&
             !Number.isNaN(startPeer.getTime()) &&
             startShadow.getFullYear() === startPeer.getFullYear() &&
-            startShadow.getMonth() === startPeer.getMonth();
-        const score = monthlyDelta * 1_000_000 + n + (sameStartMonth ? 0 : 0.25);
-        if (score < bestScore) {
-            bestScore = score;
-            best = row;
+            startShadow.getMonth() === startPeer.getMonth()
+        );
+    });
+    if (byStart.length === 1) {
+        return { status: 'unique', contract: byStart[0], candidates };
+    }
+
+    const gid = String(peers[0]?.recurrenceGroupId ?? peers[0]?.recurrence_group_id ?? '').trim();
+    if (gid) {
+        const byRef = candidates.filter((row) => {
+            const ref = String(row?.externalRef ?? row?.external_ref ?? '');
+            return ref.includes(gid);
+        });
+        if (byRef.length === 1) {
+            return { status: 'unique', contract: byRef[0], candidates };
         }
     }
-    return best;
+
+    return { status: 'ambiguous', contract: null, candidates };
+}
+
+/**
+ * Contrato parcelado total (sombra): vínculo inequívoco apenas; ambiguidade não força prazo.
+ */
+export function findShadowInstallmentContract(allRows, peers) {
+    const resolved = resolveShadowInstallmentContract(allRows, peers);
+    return resolved.status === 'unique' ? resolved.contract : null;
 }
 
 /** Classificação para manutenção / homologação (sem efeito colateral). */
@@ -86,13 +137,20 @@ export function classifyFormalRecurrenceSeries(peers, allRows) {
     if (peers.some((p) => p?.recurringMonthly || p?.recurring_monthly)) {
         return { kind: 'infinite_recurring_flag_on_formal_group' };
     }
-    const shadow = findShadowInstallmentContract(allRows, peers);
+    const resolved = resolveShadowInstallmentContract(allRows, peers);
     const bounds = computeFormalSeriesBounds(peers, allRows);
-    if (shadow) {
+    if (resolved.status === 'unique' && resolved.contract) {
         return {
             kind: 'finite_with_shadow_contract',
-            installmentCount: installmentCountFromRow(shadow),
+            installmentCount: installmentCountFromRow(resolved.contract),
             contractEndOrd: bounds.contractEndOrd
+        };
+    }
+    if (resolved.status === 'ambiguous') {
+        return {
+            kind: 'shadow_contract_ambiguous',
+            contractEndOrd: bounds.contractEndOrd,
+            candidateIds: resolved.candidates.map((c) => c.id).filter(Boolean)
         };
     }
     return { kind: 'finite_implicit_last_month', contractEndOrd: bounds.contractEndOrd };

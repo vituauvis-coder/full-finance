@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import {
     classifyFormalRecurrenceSeries,
     findShadowInstallmentContract,
-    planFormalSeriesMonthsToMaterialize
+    planFormalSeriesMonthsToMaterialize,
+    resolveShadowInstallmentContract
 } from '../../../../motor/dinheiro/formal-recurrence-series-maintenance.js';
 import { buildFinanceStatementLedgerPresentation } from '../../../../platform/finance-canonical/src/frentes/statement/financeStatementLedgerPresentation.ts';
 import { roundMoneyHalfUp } from '../../../../platform/finance-canonical/src/frentes/presentation/canonicalMoney.ts';
@@ -39,8 +40,8 @@ test('A — recorrência infinita não passa por manutenção formal', () => {
     assert.equal(classifyFormalRecurrenceSeries(peers, peers).kind, 'infinite_recurring_flag_on_formal_group');
 });
 
-test('B — contratos sombra com parcela diferente não colidem', () => {
-    const peers = [peer(1, 2026, 50)];
+test('B — parcela mensal igual e prazos distintos: ambiguidade sem escolha arbitrária', () => {
+    const peers = [peer(1, 2026, 50), peer(2, 2026, 50)];
     const all = [
         ...peers,
         {
@@ -60,8 +61,37 @@ test('B — contratos sombra com parcela diferente não colidem', () => {
             recurrenceGroupId: null
         }
     ];
-    const shadow = findShadowInstallmentContract(all, peers);
-    assert.equal(shadow.id, 's12');
+    assert.equal(findShadowInstallmentContract(all, peers), null);
+    const resolved = resolveShadowInstallmentContract(all, peers);
+    assert.equal(resolved.status, 'ambiguous');
+    const klass = classifyFormalRecurrenceSeries(peers, all);
+    assert.equal(klass.kind, 'shadow_contract_ambiguous');
+});
+
+test('B — vínculo inequívoco quando span da série coincide com N do contrato', () => {
+    const peers = Array.from({ length: 12 }, (_, i) => peer(i + 1, 2026, 50));
+    const all = [
+        ...peers,
+        {
+            id: 's12',
+            accountId: ACC,
+            description: 'Serviço A',
+            amount: 600,
+            installmentCount: 12,
+            date: '2026-01-01',
+            recurrenceGroupId: null
+        },
+        {
+            id: 's24',
+            accountId: ACC,
+            description: 'Serviço A',
+            amount: 1200,
+            installmentCount: 24,
+            date: '2026-01-01',
+            recurrenceGroupId: null
+        }
+    ];
+    assert.equal(findShadowInstallmentContract(all, peers)?.id, 's12');
 });
 
 test('C — saldo final dez = carry/jan dia 1 (antes de movimentos do dia)', () => {
